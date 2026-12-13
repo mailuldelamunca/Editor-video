@@ -52,3 +52,4 @@ Bibliotecile și uneltele incluse sunt descrise în `THIRD_PARTY_NOTICES.txt`.
 - Butonul „🧭 Propune momente” (tab-ul 01) împarte filmarea în momente după pauzele în care toate camerele au fost oprite (implicit peste 15 minute) și arată câte 3 cadre din fiecare moment. Scrii numele (cu sugestii) sau apeși „🤖 Numește cu AI”, apoi „✔ Pune în tabelul de momente”.
 - „🤖 Numește cu AI” trimite cadre mici la Anthropic (Claude, modelul `claude-opus-5-5`), doar la apăsare. Cere o cheie API Anthropic (sau `ant auth login`). Cheia se poate ține minte criptat (Windows DPAPI) în `%APPDATA%\OrganizareMedia\Varianta07\cheie_anthropic.bin`.
 - Cadrele stau în `%LOCALAPPDATA%\OrganizareMedia\Varianta07\cadre`; în folderul media nu se scrie nimic.
+- Iconița programului e acum emblema „Moments in Time”. Codul sursă și installerul sunt și în repo-ul privat GitHub `Editor-video` (Releases).

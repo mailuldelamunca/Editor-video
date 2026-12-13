@@ -40,6 +40,8 @@ Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci
 - Apelurile de scripting în Resolve sunt limitate la 60 s: joburile lungi se pornesc detașat și se verifică într-un jurnal.
 
 ## Backup GitHub
+Repo privat separat pentru Varianta 07: `mailuldelamunca/Editor-video` (`main` + release-uri cu EXE/installer), clona `%LOCALAPPDATA%\Temp\EditorVideo-repo`. După schimbări în `help_text.py`: `python export_help.py` (refacere `HELP.md`). Iconița: `assets/ICON_SOURCE.txt`.
+
 Repo privat `mailuldelamunca/Organizare_Media-11`, ramura `backup/varianta-06-v6.0` (doar surse, fără `dist/`, `build/`, EXE). Ramura `main` nu se atinge. Mesajele de commit se încheie cu liniile `Co-Authored-By` ale sesiunii. Folderul de lucru nu e repo Git: se urcă din clona `%LOCALAPPDATA%\Temp\OrganizareMedia-Backup-V04` (se copiază sursele din `Varianta 05` în `Varianta 05/` din clonă; ramura Variantei 04 este `backup/varianta-04-sync-v4.0`).
 
 ## Starea la 2026-11-28

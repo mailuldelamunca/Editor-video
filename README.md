@@ -1,17 +1,72 @@
-# Editor video — Organizare Media (Varianta 07, v7.1.0)
+# Editor video — Organizare Media (Varianta 07)
 
-Aplicație desktop pentru Windows (Python / PyQt6) care pregătește materialul unei nunți sau al unui botez în **DaVinci Resolve Studio**:
+**Versiunea curentă: 7.1.0** · Windows 10/11 · necesită **DaVinci Resolve Studio**
 
-- importă clipurile și sunetele **fără să le copieze sau să le mute** (fișierele rămân pe disc);
-- le împarte pe **momente** (Keywords → Smart Bins, culoare pe moment, „00 MOMENTE WOW”);
-- face timeline-uri sincronizate (timecode + waveform): Sincron, pe momente (Sincronizat / Lipite), Highlights și Best Moment, cu fiecare clip legat (Link) de sunetul lui;
-- **🧭 Propune momente**: găsește singur momentele după pauzele de filmare și arată câte 3 cadre din fiecare;
-- tabelul de momente se salvează automat; Help complet în română și engleză (F1).
+Aplicație desktop care pregătește materialul unei nunți sau al unui botez (camere, lavaliere, recordere, dronă) direct în DaVinci Resolve. Fișierele tale **nu se copiază, nu se mută și nu se modifică**: rămân pe disc exact unde sunt.
+
+[English below](#english)
+
+## Ce face
+- **Momente**: împarte materialul pe momente (pregătiri, biserică, ședință foto, petrecere...). În Resolve fiecare moment devine un Smart Bin (din Keywords) cu video și sunete, plus „00 MOMENTE WOW” pentru clipurile speciale. Culoarea momentului e Clip Color.
+- **🧭 Propune momente**: găsește singur momentele după pauzele în care toate camerele au fost oprite și îți arată câte 3 cadre din fiecare, ca să le pui nume.
+- **Sincronizare**: timecode, waveform sau ambele. Ceasurile greșite ale recorderelor se corectează din sunet.
+- **Timeline-uri**: Sincron (toată ziua), pe moment („Sincronizat” sau „Lipite”), Highlights și Best Moment, cu durata aleasă de tine. Fiecare clip video e legat (Link) de sunetul lui; timeline-urile nu au markere.
+- **Drona**: tot ce e în folderul „Drona” merge la finalul timeline-ului mare.
+- **Programul de momente se salvează singur**, pe fiecare folder sursă; poate fi scris și în `Momente.txt`.
+- **Help complet** în română și engleză, în aplicație (tasta F1) și în [HELP.md](HELP.md).
 
 ## Instalare
-Installerul și executabilul sunt la **Releases**. Detalii în `INSTALARE.md`.
+1. Descarcă de la **[Releases](../../releases/latest)** fișierul `OrganizareMedia-Varianta07-v7.1.0-Setup.exe`.
+2. Rulează-l: se instalează doar pentru utilizatorul tău, fără drepturi de administrator, separat de variantele anterioare.
+3. Pornește „Organizare Media Varianta 07” din Start.
 
-## Build
-`powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1` → `dist\` (PyInstaller + Inno Setup). Detalii pentru dezvoltare în `CLAUDE.md`, istoric în `HANDOFF.md`, ce e amânat în `TODO.md`.
+Alternativ, `OrganizareMedia-Varianta07-v7.1.0.exe` rulează direct, fără instalare. Detalii: [INSTALARE.md](INSTALARE.md).
 
-Licențe terțe: `THIRD_PARTY_NOTICES.txt` (FFmpeg GPLv3, PyQt6 GPLv3).
+În DaVinci Resolve Studio: *Preferences › System › General › External scripting using* = **Local**.
+
+## Pe scurt
+1. Alegi **Folderul sursă**.
+2. Tab-ul **01 Program**: pui momentele (cel mai simplu cu **🧭 Propune momente**). Aici corectezi momentele.
+3. **🔍 1. Scanează și Aplică**.
+4. Verifici tab-urile **02 Momente** și **03 Fișiere** (⭐ WOW).
+5. Cu proiectul deschis în Resolve: **📥 2. Importă** și/sau **🎞 3. Timeline**.
+
+Ghidul complet, pas cu pas: **[HELP.md](HELP.md)**.
+
+## Documente
+| Fișier | Ce conține |
+|---|---|
+| [HELP.md](HELP.md) | Ghidul utilizatorului, română + engleză (același ca în aplicație) |
+| [INSTALARE.md](INSTALARE.md) | Instalare, build, noutățile fiecărei versiuni |
+| [HANDOFF.md](HANDOFF.md) | Istoricul dezvoltării: ce s-a schimbat, ce s-a verificat, ce a rămas |
+| [TODO.md](TODO.md) | Ce e amânat |
+| [CLAUDE.md](CLAUDE.md) | Note tehnice și reguli de proiect pentru dezvoltare |
+| [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) | Bibliotecile și uneltele incluse |
+
+## Pentru dezvoltare
+- Python 3.13+ cu `pip install -r requirements.txt`; interfața: `python app_gui.py`.
+- Build EXE + installer: `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1` (PyInstaller + Inno Setup 7) → `dist\`.
+- Teste: `python test_<nume>.py` (testele de fereastră cer PyQt6; rulează-le cu `APPDATA` pus pe un folder temporar).
+- După orice schimbare în `help_text.py`: `python export_help.py` (refacere `HELP.md`).
+
+## Confidențialitate
+Programul nu trimite nimic pe internet. Singura excepție, opțională și amânată (vezi [TODO.md](TODO.md)), e butonul „🤖 Numește cu AI”, care trimite cadre mici la Anthropic doar când îl apeși și doar cu cheia ta API.
+
+## Licență
+[GNU General Public License v3.0](LICENSE). Aplicația include PyQt6 și FFmpeg, ambele sub GPLv3; vezi [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+---
+
+## English
+
+**Editor video — Media Organizer (Version 07), v7.1.0.** A Windows desktop app that prepares wedding and christening footage (cameras, lavalier mics, recorders, drone) in **DaVinci Resolve Studio**, without copying, moving or changing your files.
+
+- Splits footage into **moments**: Smart Bins from Keywords, a color per moment, plus “00 MOMENTE WOW”.
+- **Suggest moments**: finds moments from the breaks when all cameras were off and shows 3 frames of each.
+- **Sync** by timecode, waveform or both; wrong recorder clocks are fixed from the audio.
+- **Timelines**: full-day sync, per moment (synced or butted), Highlights and Best Moment; every video clip is linked to its sound; no markers.
+- The moment program **saves itself** per source folder. Full **help in Romanian and English** (F1 in the app, or [HELP.md](HELP.md)).
+
+**Install:** download `OrganizareMedia-Varianta07-v7.1.0-Setup.exe` from [Releases](../../releases/latest) and run it (per-user install). In Resolve set *External scripting using* = **Local**.
+
+**License:** [GPL-3.0](LICENSE).

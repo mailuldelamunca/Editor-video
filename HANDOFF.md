@@ -822,3 +822,19 @@ Cerinta utilizatorului: „Da, fă-l” — butonul care propune singur momentel
 
 — Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: v7.1.0 — Propune momente (pauze + cadre + nume cu Claude).
 - 2026-12-14: utilizatorul a testat „🧭 Propune momente” (merge) și a AMÂNAT partea cu AI / cheie API Anthropic → trecută în `TODO.md`. Codul AI rămâne în program, nefolosit (nu trimite nimic fără click).
+
+## 2026-12-14 (3) — Varianta 07 v7.1.0: iconiță nouă + repo GitHub „Editor-video” (Claude Code, PC utilizator)
+
+Cerința utilizatorului: „urcă-l separat în GitHub cu numele Editor video”, apoi „vreau alt ICO la executabil”, apoi „Handoff, Readme, Licence și help”.
+
+### Schimbări
+- `assets/app.ico`: emblema din logo-ul „Moments in Time” (decupaj pătrat din `Desktop\Timelineuri\MOMENTS_IN_Time_Logo_4K.png`, 16–256 px; detalii în `assets/ICON_SOURCE.txt`). Iconița veche „M” rămâne în variantele 03–06 și se poate regenera cu `assets/create_icon.py`.
+- EXE + installer 7.1.0 reconstruite cu iconița nouă (verificat: iconița extrasă din EXE e emblema; EXE-ul pornește).
+- `HELP.md` (nou): Help-ul din aplicație, RO + EN, generat cu `export_help.py` din `help_text.py`.
+- `README.md` (nou, RO + EN), `LICENSE` (GPL-3.0, pentru că EXE-ul include PyQt6 și FFmpeg, ambele GPLv3).
+- Repo GitHub **privat** `mailuldelamunca/Editor-video` (ramura `main`): sursele + documentele, fără `dist/`, `build/` și fără media de test. Release `v7.1.0` cu installerul și EXE-ul. Clona de lucru: `%LOCALAPPDATA%\Temp\EditorVideo-repo` (se copiază sursele din `Varianta 07`).
+
+### Neverificat
+- Installerul nu a fost rulat. Iconița pe Desktop/Start apare după reinstalare (Windows poate ține iconița veche în cache).
+
+— Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: iconiță Moments in Time + repo Editor-video cu README, LICENSE, HELP, release.

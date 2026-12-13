@@ -1,0 +1,3 @@
+app.ico (din v7.1.0) = emblema din logo-ul „Moments in Time”
+(Desktop\Timelineuri\MOMENTS_IN_Time_Logo_4K.png, decupaj 1260x1260 de la x=1302, y=230),
+salvată la 16-256 px. Iconița veche „M” e generată de create_icon.py.

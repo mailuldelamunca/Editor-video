@@ -1,0 +1,305 @@
+<!-- Generat din help_text.py cu export_help.py; nu edita de mână. -->
+
+[Română](#organizare-media--varianta-07--ghid-complet) · [English](#media-organizer--version-07--complete-guide)
+
+# Organizare Media · Varianta 07 — Ghid complet
+
+Programul ia materialul unei nunți sau al unui botez (camere, lavaliere, recordere, dronă), îl împarte pe **momente** și îl pregătește în **DaVinci Resolve Studio**: import, etichete pe momente, culori și timeline-uri sincronizate. **Fișierele tale nu se copiază, nu se mută și nu se modifică.** Rămân pe disc exact unde sunt.
+
+> **Pe scurt, în 6 pași:**
+>  1. Alegi **Folderul sursă** (sus, „01 PROIECT”).
+>  2. În tab-ul **01 Program** pui momentele: numele și ora la care începe fiecare. *Aici corectezi momentele.*
+>  3. Apeși **„🔍 1. Scanează și Aplică”**.
+>  4. Verifici tab-ul **02 Momente** (și 03 Fișiere pentru clipurile ⭐ WOW).
+>  5. Deschizi proiectul în DaVinci Resolve Studio.
+>  6. Apeși **„📥 2. Importă”** și/sau **„🎞 3. Timeline”**.
+
+## 1. Înainte să începi
+
+- **DaVinci Resolve Studio** trebuie să fie pornit, cu proiectul în care vrei materialul deja deschis. Varianta gratuită nu permite controlul din alt program.
+- În Resolve: *Preferences › System › General › External scripting using* = **Local**.
+- **Folderul sursă** este folderul cu tot materialul evenimentului. Exemplu bun:
+
+```
+D:\Nunta Ana si Mihai\
+   C0553.MP4, C0554.MP4 ...          (camerele)
+   Sunet\Lavaliere\01\ ...           (lavaliera 1)
+   Sunet\Lavaliere\02\ ...           (lavaliera 2)
+   Sunet\ZOOM_H6essential_Recorder_Ambiental\ ...
+   Drona\ ...                        (tot ce e în „Drona” = filmări cu drona)
+   Momente.txt                       (opțional: lista momentelor)
+```
+
+- Folderele *Proxy*, *Cache* și alte copii mici ale camerelor sunt sărite automat.
+
+## 2. Momentele — unde le pui și unde le corectezi
+
+**Locul unic este tabelul din tab-ul „01 Program”.** Un rând = un moment:
+
+| Coloană | Ce înseamnă |
+|---|---|
+| Nume Moment | Numele care apare în DaVinci Resolve (Smart Bin, timeline). Ex.: `01_Pregatiri_Mireasa`. |
+| Ora Start | Ora la care **începe** momentul (ora:minut:secundă). Momentul ține până la ora rândului următor. Ordinea rândurilor nu contează: programul le sortează după oră. |
+| Reper Video / Lavaliere / DJ / Ambiental | Opțional. Numele unui fișier de la care începe momentul pe acel aparat, folosit doar când fișierele nu au oră. |
+| Culoare DaVinci | Culoarea clipurilor acestui moment în Resolve (Clip Color). |
+| ✖ | Șterge rândul. |
+
+### Cum completezi tabelul (alege una dintre metode)
+
+1. **🧭 Propune momente (recomandat)**: programul citește fișierele și împarte filmarea în momente acolo unde **toate camerele au fost oprite** mai mult de 15 minute (pragul se poate schimba). Se deschide o fereastră cu fiecare moment: ora, câte clipuri are și **3 cadre** (început, mijloc, sfârșit). Tu scrii numele uitându-te la cadre (îți sugerează nume tipice când începi să scrii) sau apeși **🤖 Numește cu AI**. Debifezi „Folosește” la un bloc care nu e moment separat: se lipește de cel dinainte. **✔ Pune în tabelul de momente** le scrie în tab-ul 01, cu ora de început pusă cu câteva minute înaintea primului clip.
+2. **💒 Nuntă / 👶 Botez**: pune o listă tipică de momente cu ore aproximative. **Trebuie să corectezi orele!** Dacă ora e greșită, clipurile ajung în momentul greșit. Exemplu: mireasa s-a pregătit la 11:30 și mirele la 12:49, dar lista tipică are „Mire 11:00, Mireasa 12:30”. Atunci schimbi orele sau numele între ele.
+3. **⚡ Preluare Automată din Fișiere**: programul caută pauzele în care toate camerele au fost oprite (peste 15 minute) și face un moment din fiecare bucată, cu ora exactă de început. Numele sunt generice (`01_Moment_11-30`), deci le redenumești tu.
+4. **📝 Din fișierul Momente**: citește fișierul text `Momente` din folderul sursă (vezi mai jos).
+5. **➕ Adaugă Rând** și scrii manual.
+
+### Corecturile se păstrează
+
+- Tabelul se **salvează singur**, la fiecare modificare, separat pentru fiecare folder sursă. Când redeschizi programul sau alegi din nou același folder, tabelul revine exact cum l-ai lăsat. Sub butoane apare „✔ Salvat automat la …”.
+- Dacă schimbi **numele sau culoarea în tab-ul 02 Momente**, schimbarea se scrie și în tab-ul 01, deci nu se pierde la o nouă scanare.
+- Alegerile din tab-ul 02 (Sincronizat / Lipite, minim / maxim Best Moment) se păstrează după numele momentului.
+- **💾 Salvează în fișierul Momente** scrie tabelul și în fișierul text `Momente.txt` din folderul sursă, ca să ai lista lângă material (și pe alt calculator). Programul îți cere confirmarea înainte.
+- Dacă la scanare există un fișier `Momente`, programul te întreabă o singură dată dacă îl folosește. „Anulează” păstrează tabelul tău. Te întreabă din nou doar dacă fișierul se schimbă.
+- **Important:** după ce corectezi tabelul, apasă din nou **„1. Scanează și Aplică”**. Doar așa se reîmpart clipurile pe momente.
+
+### Fișierul text „Momente”
+
+Un fișier text numit `Momente` (sau `momente.txt`, `MOMENTE.TXT`; literele mari/mici nu contează), pus în folderul sursă. Un moment pe linie, întâi ora, apoi numele:
+
+```
+11:30 Pregatiri Mireasa
+12:49 Pregatiri Mire
+14:00 - Luatul miresei
+16:10 Cununia religioasa
+2026:11:27:18:15:00 - Sedinta foto     (an:lună:zi:oră:min:sec - nume)
+19:30 Petrecere
+```
+
+Liniile fără oră la început (titluri, „-----”) sunt ignorate. Numerotarea `01_`, `02_` se pune singură.
+
+### 🤖 Numește cu AI — ce trebuie să știi
+
+- Trimite la **Anthropic (Claude)**, prin internet, câte 2-3 cadre mici (480 px) din fiecare moment, plus orele. Pozele conțin oamenii de la eveniment, deci folosește butonul doar dacă ești de acord cu asta (și clienții tăi). Nimic nu pleacă până nu apeși butonul.
+- Ai nevoie de o cheie API Anthropic (de pe `platform.claude.com`, cont separat de claude.ai) sau de comanda `ant auth login` dată o dată pe calculator. Cheia se scrie în câmpul „Cheie API Anthropic”. „Ține minte cheia” o păstrează criptată, doar pentru utilizatorul tău Windows; dacă o debifezi, cheia se șterge.
+- Costul e de câțiva cenți pe eveniment (o singură cerere cu toate cadrele).
+- AI-ul poate greși: verifică numele, mai ales Mire / Mireasă, înainte să le pui în tabel.
+- Fără cheie sau fără internet, fereastra funcționează la fel; doar scrii tu numele.
+
+## 3. Scanează și Aplică (butonul 1)
+
+- Citește toate fișierele din folderul sursă: ora, durata, timecode-ul, aparatul și tipul (video, sunet, foto).
+- Împarte fișierele pe momentele din tabel, după ora la care au fost filmate.
+- Dacă există sunet extern, verifică din sunet ceasul recorderelor (poate dura un minut-două) și mută o înregistrare în momentul ei real, chiar dacă ceasul aparatului era greșit.
+- La final se deschide tab-ul 02 Momente.
+
+## 4. Verificarea: tab-urile 02 și 03
+
+### 02 Momente
+
+- **Nume** și **Culoare**: le poți schimba aici (dublu-click pe nume).
+- **Interval / Surse / Dispozitive**: ce a intrat în fiecare moment (de la ce oră la ce oră, câte clipuri și sunete). **Dacă un moment arată greșit, corectează ora lui în tab-ul 01 și scanează din nou.**
+- **Best Moment minim / maxim (s)**: cât de scurte / lungi pot fi bucățile luate din acest moment în timeline-ul Best Moment.
+- **Timeline separat**: nimic bifat = momentul nu primește timeline propriu. **Sincronizat** = clipurile la ora lor reală, camerele una peste alta, sunetele întregi. **Lipite** = clipurile unul după altul, fără pauze, fiecare sunet tăiat cât clipul de deasupra. Click din nou pe bifa aleasă ca s-o scoți.
+
+### 03 Fișiere
+
+Lista tuturor fișierelor. Bifezi **⭐ WOW** la clipurile speciale: devin verzi în Resolve și apar și în Smart Bin-ul „00 MOMENTE WOW”, împreună cu sunetele lor. Marker-ele puse din camera FX6 sunt bifate automat.
+
+## 5. Setările timeline-ului (panourile 02, 03, 04)
+
+| Setare | Ce face |
+|---|---|
+| Nume timeline | Numele timeline-ului mare. Folosește un nume nou: timeline-urile existente nu sunt atinse niciodată. |
+| Sincronizare | **TC + Waveform (recomandat)**: timecode-ul ca reper și sunetul pentru diferențele dintre aparate. **Timecode**: doar TC (când toate aparatele au fost sincronizate). **Waveform**: doar după sunet. **Metadate**: doar după ora din fișier. |
+| Sursă audio de bază | Ce sunet e folosit cu prioritate ca reper (lavaliere, DJ, ambiental). |
+| Pauză între grupuri și Drona | Spațiul gol dintre eveniment, sunetele fără video, clipurile fără sunet și dronă. |
+| Sunetul camerelor pe piste separate | Fiecare cameră are pista ei audio. |
+| Canal audio cameră | Canalul din fișierul camerei pus pe stânga și dreapta. |
+| Ignoră canalul cu timecode (LTC) | Canalul cu „țiuitul” de timecode nu ajunge în sunet. |
+| Aliniere fină audio | Corectează deriva ceasurilor recorderelor (±0,2 s). |
+| Clip complet / Durată maximă segment | Pune clipurile întregi sau doar câte o bucată din fiecare. |
+| Momentul Drona la sfârșit | Clipurile din folderul „Drona” la finalul timeline-ului mare, lipite. |
+| Sunet întreg (căsuțe pe surse) | Bifat: înregistrarea rămâne netăiată. Debifat: rămâne doar sub clipurile video. |
+| 03 Highlight-uri | Timeline scurt cu bucăți din fiecare moment. Alegi durata totală și lungimea maximă a unei bucăți. |
+| 04 Best Moment | Selecție mai lungă, concentrată pe momente. Limitele din tab-ul 02 se respectă. |
+
+## 6. În DaVinci Resolve (butoanele 2 și 3)
+
+- **📥 2. Importă**: pune clipurile și sunetele în Media Pool, cu *Keywords* (numele momentului) și culori. Nu face timeline-uri.
+- **🎞 3. Timeline**: face importul, dacă nu l-ai făcut, apoi timeline-urile: cel mare, cele pe momente (Sincronizat / Lipite), Highlights și Best Moment.
+- **Media Pool:** clipurile stau în rădăcină. Singurul folder creat este `Timelines`, cu toate timeline-urile.
+- **Momentele:** în Media Pool, panoul *Smart Bins › Keywords*, câte unul pe moment, plus „00 MOMENTE WOW”. Resolve le face singur. Dacă panoul e mic, trage-i marginea de sus.
+- **Pe timeline:** fiecare clip video e legat (Link) de sunetul lui. La „Lipite”, Highlights și Best Moment și bucățile de sunet extern de sub clip sunt legate de el. Clipurile au culoarea momentului. Timeline-ul nu are markere.
+- **⛔ Anulează** oprește operația în curs. Ce s-a importat rămâne. Un timeline neterminat rămâne cu numele `…_ANULAT`.
+
+## 7. Probleme frecvente
+
+| Problema | Ce faci |
+|---|---|
+| Momentele nu se rețin | Din versiunea 7.0.2 se salvează singure pentru fiecare folder sursă. Verifică să fie același folder sursă (exact aceeași cale). Pentru siguranță apasă și „💾 Salvează în fișierul Momente”. |
+| Clipurile sunt în momentul greșit (ex. Mire / Mireasa inversate) | Orele din tab-ul 01 nu se potrivesc cu ce s-a filmat. Folosește „🧭 Propune momente” ca să vezi orele reale și cadrele fiecărui bloc, pune numele potrivite și apasă din nou butonul 1. |
+| „Nu mă pot conecta la DaVinci Resolve” | Pornește Resolve Studio, deschide un proiect și setează *External scripting* = Local. |
+| Nu văd Smart Bins | Media Pool › panoul Smart Bins (stânga jos) › Keywords. |
+| Media Offline | Nu muta și nu redenumi fișierele după import și nu schimba Start TC-ul clipurilor folosite deja în timeline-uri. |
+| Vreau o nouă variantă de timeline | Schimbă numele timeline-ului și apasă din nou butonul 3. Cele vechi rămân neatinse. |
+
+## 8. Unde salvează programul
+
+- Programul de momente: `%APPDATA%\OrganizareMedia\Varianta07\program_momente.json`
+- Cheia API (dacă ai bifat „Ține minte”), criptată: `%APPDATA%\OrganizareMedia\Varianta07\cheie_anthropic.bin`
+- Cadrele scoase pentru „Propune momente”: `%LOCALAPPDATA%\OrganizareMedia\Varianta07\cadre` (le poți șterge oricând)
+- Planurile timeline-urilor (pentru verificare): `%LOCALAPPDATA%\OrganizareMedia\Varianta07\planuri`
+- În folderul tău media se scrie doar `Momente.txt`, și numai când apeși „💾 Salvează în fișierul Momente”.
+
+Tasta **F1** deschide oricând acest ghid.
+
+---
+
+# Media Organizer · Version 07 — Complete Guide
+
+The program takes the footage of a wedding or a christening (cameras, lavalier mics, recorders, drone), splits it into **moments** and prepares it in **DaVinci Resolve Studio**: import, moment labels, colors and synchronized timelines. **Your files are never copied, moved or changed.** They stay on disk exactly where they are.
+
+> **In short, 6 steps:**
+>  1. Choose the **Source folder** (top, “01 PROIECT”).
+>  2. In tab **01 Program** enter the moments: the name and the time each one starts. *This is where you correct moments.*
+>  3. Click **“🔍 1. Scanează și Aplică”** (Scan and Apply).
+>  4. Check tab **02 Momente** (Moments) and tab 03 Fișiere (Files) for ⭐ WOW clips.
+>  5. Open your project in DaVinci Resolve Studio.
+>  6. Click **“📥 2. Importă”** (Import) and/or **“🎞 3. Timeline”**.
+
+## 1. Before you start
+
+- **DaVinci Resolve Studio** must be running, with the target project already open. The free edition cannot be controlled by another program.
+- In Resolve: *Preferences › System › General › External scripting using* = **Local**.
+- The **Source folder** holds all the footage of the event. A good example:
+
+```
+D:\Wedding Ana and Mihai\
+   C0553.MP4, C0554.MP4 ...          (cameras)
+   Sunet\Lavaliere\01\ ...           (lavalier 1)
+   Sunet\Lavaliere\02\ ...           (lavalier 2)
+   Sunet\ZOOM_H6essential_Recorder_Ambiental\ ...
+   Drona\ ...                        (everything in “Drona” = drone footage)
+   Momente.txt                       (optional: the list of moments)
+```
+
+- *Proxy*, *Cache* and other small camera copies are skipped automatically.
+
+## 2. Moments — where you enter and correct them
+
+**The one place is the table in tab “01 Program”.** One row = one moment:
+
+| Column | Meaning |
+|---|---|
+| Nume Moment (Moment name) | The name shown in DaVinci Resolve (Smart Bin, timeline). E.g. `01_Bride_Getting_Ready`. |
+| Ora Start (Start time) | The time the moment **starts** (hour:minute:second). It lasts until the next row's time. Row order does not matter: rows are sorted by time. |
+| Reper Video / Lavaliere / DJ / Ambiental (Cues) | Optional. The name of a file where the moment starts on that device, used only when the files have no time. |
+| Culoare DaVinci (Color) | The Clip Color of this moment's clips in Resolve. |
+| ✖ | Deletes the row. |
+
+### How to fill the table (pick one method)
+
+1. **🧭 Propune momente — Suggest moments (recommended)**: the program reads the files and splits the footage into moments wherever **all cameras were off** for more than 15 minutes (adjustable). A window opens with each moment: its time, number of clips and **3 frames** (start, middle, end). Type a name while looking at the frames (typical names are suggested as you type) or click **🤖 Numește cu AI (Name with AI)**. Untick “Folosește” (Use) on a block that is not a separate moment: it joins the one before. **✔ Pune în tabelul de momente (Put in the table)** writes them to tab 01, with the start time a few minutes before the first clip.
+2. **💒 Nuntă (Wedding) / 👶 Botez (Christening)**: loads a typical list of moments with approximate times. **You must correct the times!** A wrong time puts clips in the wrong moment. Example: the bride got ready at 11:30 and the groom at 12:49, but the typical list says “Groom 11:00, Bride 12:30”. Then swap the times or the names.
+3. **⚡ Preluare Automată din Fișiere (Auto from files)**: finds the breaks when all cameras were off (longer than 15 minutes) and makes one moment from each block, with its exact start time. Names are generic (`01_Moment_11-30`), so rename them.
+4. **📝 Din fișierul Momente (From the Momente file)**: reads the text file `Momente` in the source folder (see below).
+5. **➕ Adaugă Rând (Add row)** and type it yourself.
+
+### Your corrections are kept
+
+- The table **saves itself** on every change, separately for each source folder. When you reopen the program or pick the same folder again, the table comes back exactly as you left it. Below the buttons you see “✔ Salvat automat la …” (auto-saved at …).
+- If you change a **name or color in tab 02 Momente**, the change is written to tab 01 too, so a new scan does not lose it.
+- Tab 02 choices (Sincronizat / Lipite, Best Moment min / max) are kept by moment name.
+- **💾 Salvează în fișierul Momente (Save to Momente file)** also writes the table to `Momente.txt` in the source folder, so the list travels with the footage (and to another computer). The program asks you to confirm first.
+- If a `Momente` file exists when you scan, the program asks once whether to use it. “Anulează” (Cancel) keeps your table. It asks again only if the file changes.
+- **Important:** after correcting the table, click **“1. Scanează și Aplică”** again. Only then are the clips re-assigned to moments.
+
+### The “Momente” text file
+
+A text file named `Momente` (or `momente.txt`, `MOMENTE.TXT`; case does not matter) in the source folder. One moment per line, time first, then the name:
+
+```
+11:30 Bride getting ready
+12:49 Groom getting ready
+14:00 - Picking up the bride
+16:10 Church ceremony
+2026:11:27:18:15:00 - Photo session     (year:month:day:hour:min:sec - name)
+19:30 Party
+```
+
+Lines that do not start with a time (titles, “-----”) are ignored. The `01_`, `02_` numbering is added automatically.
+
+### 🤖 Name with AI — what you should know
+
+- It sends to **Anthropic (Claude)**, over the internet, 2-3 small frames (480 px) from each moment, plus the times. The pictures show the people at the event, so use the button only if you (and your clients) agree. Nothing is sent until you click it.
+- You need an Anthropic API key (from `platform.claude.com`, an account separate from claude.ai) or the command `ant auth login` run once on the computer. Paste the key into “Cheie API Anthropic”. “Ține minte cheia” (Remember the key) stores it encrypted, for your Windows user only; unticking it deletes the key.
+- The cost is a few cents per event (one request with all frames).
+- AI can be wrong: check the names, especially groom / bride, before putting them in the table.
+- Without a key or internet the window works the same; you just type the names yourself.
+
+## 3. Scan and Apply (button 1)
+
+- Reads every file in the source folder: time, duration, timecode, device and type (video, sound, photo).
+- Assigns files to the moments in the table, by the time they were recorded.
+- If there is external sound, it checks the recorders' clocks from the audio (may take a minute or two) and moves a recording to its real moment even if the device clock was wrong.
+- Then tab 02 Momente opens.
+
+## 4. Checking: tabs 02 and 03
+
+### 02 Momente (Moments)
+
+- **Name** and **Color**: you can change them here (double-click the name).
+- **Interval / Sources / Devices**: what went into each moment (from when to when, how many clips and sounds). **If a moment looks wrong, fix its time in tab 01 and scan again.**
+- **Best Moment min / max (s)**: how short / long the pieces taken from this moment can be in the Best Moment timeline.
+- **Timeline separat (Separate timeline)**: nothing ticked = no own timeline. **Sincronizat (Synced)** = clips at their real time, cameras stacked, whole sounds. **Lipite (Butted)** = clips one after another, no gaps, each sound cut to the clip above it. Click the ticked choice again to clear it.
+
+### 03 Fișiere (Files)
+
+All files. Tick **⭐ WOW** on special clips: they turn green in Resolve and also appear in the “00 MOMENTE WOW” Smart Bin with their sounds. FX6 camera markers are ticked automatically.
+
+## 5. Timeline settings (panels 02, 03, 04)
+
+| Setting | What it does |
+|---|---|
+| Nume timeline (Timeline name) | Name of the main timeline. Use a new name: existing timelines are never touched. |
+| Sincronizare (Sync) | **TC + Waveform (recommended)**: timecode as reference and audio for the offsets between devices. **Timecode**: TC only (when all devices were jam-synced). **Waveform**: audio only. **Metadate**: file time only. |
+| Sursă audio de bază (Base audio) | Which sound is preferred as reference (lavalier, DJ, ambient). |
+| Pauză între grupuri și Drona (Gap) | Empty space between the event, sounds without video, clips without sound and the drone. |
+| Sunetul camerelor pe piste separate | Each camera gets its own audio track. |
+| Canal audio cameră (Camera channel) | The camera file channel placed on left and right. |
+| Ignoră canalul cu timecode (LTC) | The timecode “beep” channel is kept out of the sound. |
+| Aliniere fină audio (Fine alignment) | Corrects recorder clock drift (±0.2 s). |
+| Clip complet / Durată maximă segment | Whole clips, or only one piece of each. |
+| Momentul Drona la sfârșit (Drone at end) | Clips from the “Drona” folder at the end of the main timeline, butted. |
+| Sunet întreg (Whole sound, per source) | Ticked: the recording stays uncut. Unticked: only under the video clips. |
+| 03 Highlight-uri | Short timeline with pieces of every moment. Choose total length and max piece length. |
+| 04 Best Moment | Longer selection, focused on moments. Tab 02 limits are respected. |
+
+## 6. In DaVinci Resolve (buttons 2 and 3)
+
+- **📥 2. Importă (Import)**: puts clips and sounds in the Media Pool, with *Keywords* (the moment name) and colors. No timelines.
+- **🎞 3. Timeline**: imports if not done yet, then builds the timelines: the main one, per-moment ones (Synced / Butted), Highlights and Best Moment.
+- **Media Pool:** clips sit in the root. The only folder created is `Timelines`, with all timelines.
+- **Moments:** in the Media Pool, the *Smart Bins › Keywords* panel, one per moment plus “00 MOMENTE WOW”. Resolve creates them itself. If the panel is small, drag its top edge.
+- **On the timeline:** every video clip is linked to its own sound. In Butted, Highlights and Best Moment the external sound pieces under a clip are linked to it as well. Clips carry the moment color. The timeline has no markers.
+- **⛔ Anulează (Cancel)** stops the running operation. What was imported stays. An unfinished timeline keeps the name `…_ANULAT`.
+
+## 7. Common problems
+
+| Problem | What to do |
+|---|---|
+| Moments are not kept | Since version 7.0.2 they save themselves for each source folder. Make sure it is the same source folder (exactly the same path). To be safe, also click “💾 Salvează în fișierul Momente”. |
+| Clips are in the wrong moment (e.g. groom / bride swapped) | The times in tab 01 do not match what was filmed. Use “🧭 Propune momente” to see the real times and frames of each block, set the right names, and click button 1 again. |
+| “Cannot connect to DaVinci Resolve” | Start Resolve Studio, open a project and set *External scripting* = Local. |
+| I can't see Smart Bins | Media Pool › Smart Bins panel (bottom left) › Keywords. |
+| Media Offline | Do not move or rename files after import, and do not change the Start TC of clips already used in timelines. |
+| I want a new timeline version | Change the timeline name and click button 3 again. Old ones stay untouched. |
+
+## 8. Where the program saves
+
+- Moment program: `%APPDATA%\OrganizareMedia\Varianta07\program_momente.json`
+- API key (if “Remember” is ticked), encrypted: `%APPDATA%\OrganizareMedia\Varianta07\cheie_anthropic.bin`
+- Frames taken for “Suggest moments”: `%LOCALAPPDATA%\OrganizareMedia\Varianta07\cadre` (safe to delete anytime)
+- Timeline plans (for checking): `%LOCALAPPDATA%\OrganizareMedia\Varianta07\planuri`
+- The only thing written to your media folder is `Momente.txt`, and only when you click “💾 Salvează în fișierul Momente”.
+
+Press **F1** anytime to open this guide.
