@@ -1,0 +1,36 @@
+Organizare Media — notificări pentru biblioteci și unelte distribuite
+
+FFmpeg / FFprobe
+----------------
+Build: FFmpeg 9.0.2 full build pentru Windows, obținut din pachetul Gyan.FFmpeg
+instalat local prin WinGet. Build-ul folosit este static și licențiat GPLv3.
+FFmpeg este un proiect independent; nu este afiliat cu Organizare Media.
+
+Licență: GNU General Public License v3 sau versiune ulterioară.
+Textul licenței: https://www.gnu.org/licenses/gpl-3.0.txt
+Cod sursă FFmpeg: https://ffmpeg.org/download.html
+Arhiva codului sursă pentru versiunea inclusă: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+Build-uri și detalii pentru Windows: https://www.gyan.dev/ffmpeg/builds/
+Scripturile de build Gyan: https://github.com/GyanD/codexffmpeg
+Textul integral GPL-3.0 este instalat în subfolderul licenses.
+
+PyQt6 / Qt
+----------
+Aplicația folosește PyQt6 și Qt. Distribuția PyQt6 folosită în build este
+publicată sub GPLv3; Qt conține module cu licențe open-source proprii.
+Textele licențelor sunt incluse în distribuțiile upstream:
+https://www.riverbankcomputing.com/software/pyqt/license
+https://www.qt.io/licensing/open-source-lgpl-obligations
+
+Anthropic Python SDK
+--------------------
+Biblioteca „anthropic” (MIT License), folosită doar de butonul „Numește cu AI”.
+https://github.com/anthropics/anthropic-sdk-python/blob/main/LICENSE
+
+Pillow și NumPy
+---------------
+Pillow: HPND License — https://pillow.readthedocs.io/en/stable/about.html#license
+NumPy: BSD 3-Clause License — https://numpy.org/license.html
+
+Aceste notificări identifică dependențele folosite; condițiile upstream se aplică
+componentelor respective.

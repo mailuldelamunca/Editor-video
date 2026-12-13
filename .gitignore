@@ -1,0 +1,10 @@
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc
+*.pkl
+test_resolve_v7/
+test_clipuri_mute/
+test_detectare_momente/*.jpg
+test_detectare_momente/frames/

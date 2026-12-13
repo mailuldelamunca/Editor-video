@@ -1,0 +1,65 @@
+# Organizare Media — Varianta 07 (v7.1.0)
+
+Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci Resolve fără să-l copieze sau să-l mute (fișierele rămân pe disc), îl etichetează pe momente (Keywords → Smart Bins, Clip Color) și construiește timeline-uri în DaVinci Resolve Studio (sincron, highlights, Best Moment). Din v7.0.1: fiecare clip video legat (Link) de sunetele lui, fără markere pe timeline. Limba de lucru cu utilizatorul: română.
+
+## Înainte de orice
+1. Citește `TODO.md` (ce e amânat) și `HANDOFF.md` din acest folder (istoric complet; ultima secțiune, 2026-12-03, e cea mai nouă). Consultă și `C:\Users\gugum\.agents\HANDOFF.md` dacă există.
+2. Lucrează DOAR în `Varianta 07`. `Varianta 06` (v6.0.0), `Varianta 05` (v5.0.3), `Varianta 04` (v4.0.1) și `Varianta 03` (v3.3) rămân neatinse ca referință.
+3. La finalul unei sesiuni de lucru adaugă la `HANDOFF.md` o intrare datată, semnată cu platforma și cu „Ultimul task: …”. Nu șterge istoricul.
+4. Proces cerut de utilizator: citește-i datele, fă un rezumat al înțelegerii, începe doar când scrie „Analizează” (sau confirmă clar).
+
+## Structură
+- `moment_detect.py` — „Propune momente”: blocuri după pauzele de filmare (`detect_blocks`), cadre cu ffmpeg în %LOCALAPPDATA% (`extract_frames`), nume din imagini cu Claude (`name_blocks_with_claude`, `claude-opus-5-5`, JSON schema, fallback la refuz).
+- `propose_dialog.py` — fereastra „🧭 Propune momente” + cheia API criptată cu DPAPI.
+- `help_text.py` — textul ferestrei Help / Ajutor (HTML, română + engleză). Actualizează-l când se schimbă fereastra.
+- `app_gui.py` — fereastra PyQt6, thread-uri (scanare / organizare / timeline), butonul Anulează, fișierul Momente (butonul „Din fișierul Momente”).
+- `media_organizer.py` — scanare, clustering pe momente, `media_tags` (Keywords + culoare pe fișier, `WOW_KEYWORD`), `MomentCluster.timeline_mode`, `find_moments_file` / `parse_moments_text`, `OperationCancelled`.
+- `resolve_timeline.py` — planul timeline-ului (sync TC / waveform GCC-PHAT / combinat, aliniere fină audio) și construirea în Resolve (`build_plan`, `build_in_resolve`, highlights, best moment), `tag_in_resolve` (import în rădăcină + Keywords + culori + bin `Timelines`), `moment_plan` (timeline pe moment: Sincronizat / Lipite).
+- `build.ps1`, `installer.iss` — EXE (PyInstaller, generează și `.spec`-ul) + installer (Inno Setup). Ieșirea e în `dist\`.
+- Teste: `test_moments.py`, `test_ltc_channels.py`, `test_proxy_filter.py` (rulează cu `python <fișier>`), `test_timeline_plan.py` (trece din 2026-11-28; așteaptă audio extern întreg și plafonul Best Moment de 4 s), `test_resolve_cancel.py` (anularea în Resolve, cu Resolve simulat; cazul GUI rulează doar în Python 3.14 cu PyQt6).
+- `test_propune_momente.py` (v7.1.0; fereastra doar în 3.14): blocuri, cadre, Claude simulat, cheia criptată, tabelul. Nu apelează API-ul real.
+- `test_program_salvat.py` (v7.0.2, doar Python 3.14): salvarea/revenirea tabelului de momente, sincronizarea tab 02 → 01, Momente.txt, Help. Testele GUI se rulează cu `APPDATA` pus pe un folder temporar, ca să nu atingă salvarea reală a utilizatorului.
+- `test_drona_durata.py` (Varianta 05): folderul Drona, plasarea lipită, durata totală; partea de fereastră doar în Python 3.14.
+
+## Reguli de proiect
+- Drona: recunoscută după numele folderului, nu după fișier (`is_drone`). În v7 e un Keyword „Drona” (Smart Bin), nu folder. Doar în timeline-ul principal (`append_drone`), niciodată în Highlight-uri / Best Moment; nu se sincronizează.
+- Durata din 03/04 = tot timeline-ul (`highlight_total_seconds`, `best_total_seconds`); „Max. segment” = o bucată dintr-un clip; minimul e 1,5 s. `None` = comportamentul vechi (toate clipurile).
+- v7: NICIODATĂ nu copia/muta materialul pe disc; doar import în Resolve. Media Pool: clipurile în rădăcină + un singur folder `Timelines` cu toate timeline-urile. Momentele = Smart Bins automate pe Keywords (Resolve 21 le creează singur în Smart Bins › Keywords; verificat 2026-12-13).
+- Un singur obiect `resolve` pe toată rularea: clipurile luate printr-o conexiune nu pot fi puse pe timeline prin alta (`AppendToTimeline` întoarce 0, fără eroare).
+- Proxy-urile camerelor nu se folosesc ca material și nu intră pe timeline.
+- Nu atinge timeline-urile existente din Resolve (SyncronV18 etc.); creează unele noi cu alt nume (ex. SyncronV19).
+- Fișierul `Momente`: nume case-insensitive, linii `ORA:MIN Nume` sau `AAAA:LL:ZZ:HH:MM:SS - Nume`.
+- Anulare: confirmările au „Anulează” implicit; operațiile lungi verifică un flag `cancelled`. „Anulează” oprește ce rulează în acel moment, inclusiv construirea în Resolve (între loturile de 40 de clipuri); timeline-ul nou neterminat rămâne `<nume>_ANULAT` (alegerea utilizatorului: se păstrează, nu se șterge).
+- „Ora telefonului” = fișierul text `Momente` (deja făcut). Speech-to-text NU e cerut.
+- AI (Numește cu AI): nimic nu pleacă la Anthropic fără click explicit al utilizatorului; pozele conțin oameni (clienți). Cheia nu se scrie niciodată în clar și nu se cere în chat.
+
+## Mediu (PC-ul utilizatorului, Windows)
+- Python 3.13 (numpy, Pillow): `C:\Users\gugum\AppData\Local\Programs\Python\Python313\python.exe`. PyQt6 e în Python 3.14 (teste GUI) și în mediul de build.
+- Mediu build: `%LOCALAPPDATA%\OrganizareMedia\Varianta07\build-env`. `build.ps1` se rulează cu `powershell -File` (din PowerShell direct, stderr-ul PyInstaller oprește scriptul).
+- ffmpeg: `C:\Users\gugum\AppData\Local\Microsoft\WinGet\Links\ffmpeg.exe`. Inno Setup 7: `%LOCALAPPDATA%\Programs\Inno Setup 7\ISCC.exe`.
+- Apelurile de scripting în Resolve sunt limitate la 60 s: joburile lungi se pornesc detașat și se verifică într-un jurnal.
+
+## Backup GitHub
+Repo privat `mailuldelamunca/Organizare_Media-11`, ramura `backup/varianta-06-v6.0` (doar surse, fără `dist/`, `build/`, EXE). Ramura `main` nu se atinge. Mesajele de commit se încheie cu liniile `Co-Authored-By` ale sesiunii. Folderul de lucru nu e repo Git: se urcă din clona `%LOCALAPPDATA%\Temp\OrganizareMedia-Backup-V04` (se copiază sursele din `Varianta 05` în `Varianta 05/` din clonă; ramura Variantei 04 este `backup/varianta-04-sync-v4.0`).
+
+## Starea la 2026-11-28
+- Sincron reparat (momentul teal: decalaj maxim 1,48 s → 0,04 s în SyncronV19).
+- Momente + Anulează + v4.0.0 implementate; EXE și installer construite.
+- v4.0.1: „Anulează” oprește și construirea în Resolve; `test_timeline_plan.py` reparat.
+- Rămas: testarea manuală a butoanelor în fereastra reală și o anulare reală în Resolve (testată doar cu Resolve simulat); 11 vs 12 piste audio în SyncronV19 (neinvestigat).
+
+## Starea la 2026-12-03
+- Varianta 05 v5.0.1: Drona și durata totală, implementate și testate; EXE și installer construite; test mic reușit în Resolve real.
+- v5.0.1: clipurile dintre 06:00 și 12:00 rămân în ziua evenimentului; doar cele dinainte de 06:00 pot fi socotite „a doua zi” (`NIGHT_END_HOUR`). Varianta 04 are încă regula veche (ora 12).
+- v5.0.1: TC-ul „Rec Run” al camerei (nu e oră) e detectat și ignorat (`_rec_run_groups`); axa timeline-ului acoperă 24 h, fără poziții tăiate la 0; clipurile fără TC se aliniază individual după sunet când potrivirea e sigură.
+- v5.0.2: ceasul fiecărui recorder se măsoară din sunet pe toată ziua (`_correct_clocks`, `_measure_clocks`), chiar dacă e greșit cu ore; contează acordul dintre clipuri, nu cel mai mare vârf. Apoi toate clipurile și înregistrările se potrivesc împreună (`_settle_together`). Valabil la Waveform și TC + Waveform. Test: `test_ceasuri.py`.
+- v5.0.3: imediat după scanare, `correct_moments` (în `ClockThread`) mută înregistrările cu ceas greșit în momentul real, deci tabelul, folderele, `00_MOMENTE_WOW` și timeline-ul folosesc aceleași momente. `MediaFile.clock_offset` = secunde până la ora camerei; `start_time` rămâne cel din fișier. „Anulează” sare peste verificare.
+- Varianta 06 v6.0.0: `arrange_main` (doar timeline-ul mare) lasă fiecare sursă de sunet întreagă sau o taie cât clipurile (`cut_audio_sources`, căsuțe în fereastră) și pune compact, înaintea dronei, sunetele fără video și clipurile fără sunet și fără timecode. Highlights și Best Moment se fac tot din planul neschimbat al lui `build_plan`. Test: `test_sunet.py`.
+
+## Starea la 2026-12-13
+- Varianta 07 v7.0.0: fără folder destinație / metodă de scriere; import + Keywords + Clip Color; folder unic `Timelines`; per moment „Fără timeline” / „Sincronizat” / „Lipite”. Test: `test_momente_v7.py`. Detalii în HANDOFF.md.
+
+## Starea la 2026-12-14
+- v7.0.2: tabelul de momente (tab 01) se salvează automat pe folder sursă în `%APPDATA%\OrganizareMedia\Varianta07\program_momente.json` și revine la pornire; tab 02 → tab 01; „💾 Salvează în fișierul Momente”; Help RO/EN (F1). Prima pornire = preset Nuntă.
+- Test de detectare automată a momentelor (doar citire, nunta din D:): `test_detectare_momente\RAPORT.md`. Pauzele ≥15 min dau momente bune; numele vin din recunoașterea imaginii (încă neimplementată în program).
+- v7.1.0: „🧭 Propune momente” (moment_detect.py + propose_dialog.py), `anthropic==2.20.0` în requirements. Pe nunta din D: 8 momente corecte la pragul de 15 min; numirea AI reală NETESTATĂ (doar cu client simulat).
