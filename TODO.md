@@ -20,7 +20,7 @@
 Testat doar în teste automate (`test_v77.py`); pe nunta de test momentul TOT avea o singură cameră și niciun sunet extern.
 - [ ] **Highlights cu un moment TOT filmat cu două camere deodată și cu lavalieră**, pe un timeline NOU:
   - toate clipurile momentului întregi, la locul lui, camerele sincronizate una sub alta (V1, V2);
-  - lavaliera taiată cât clipurile, fără bucăți dublate, legată (Link) de clipuri; sunetul camerei sub fiecare clip.
+  - lavaliera tăiată cât clipurile, fără bucăți dublate, legată (Link) de clipuri; sunetul camerei sub fiecare clip.
 - [ ] **Best Moment cu același moment TOT**, pe un timeline NOU, aceleași verificări.
 - [ ] Același lucru cu **„Un singur track video” bifat**: bucățile pe V1, iar camerele momentului TOT tot una sub alta.
 - [ ] Fereastra **Continuă / Anulează** când durata cerută e sub dublul momentelor TOT, și avertismentul în raport.
