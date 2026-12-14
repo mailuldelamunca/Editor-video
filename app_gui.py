@@ -1,5 +1,5 @@
 """
-Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 07)
+Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 07.5)
 - Fișierele rămân pe loc pe disc: nu se copiază și nu se mută nimic; în DaVinci Resolve doar se importă.
 - Momentele (inclusiv „00 MOMENTE WOW”) devin Smart Bins în Resolve, din Keywords puse pe fiecare clip și sunet.
 - Culoarea momentului = Clip Color pe clipuri și sunete; clipurile WOW sunt VERZI (Green).
@@ -241,6 +241,39 @@ def create_color_icon(hex_code: str, size: int = 14) -> QIcon:
     pix = QPixmap(size, size)
     pix.fill(QColor(hex_code))
     return QIcon(pix)
+
+def show_report(parent, title: str, text: str, error: bool = False) -> None:
+    """Raportul de la final într-o fereastră cu scroll, pe care o poți mări sau micșora. Textul se poate selecta și copia.
+    Încape mereu pe ecran, oricât de lung ar fi raportul."""
+    dlg = QDialog(parent)
+    dlg.setWindowTitle(title)
+    dlg.setSizeGripEnabled(True)
+    dlg.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint, True)
+    layout = QVBoxLayout(dlg)
+    head = QLabel(("⚠ " if error else "") + text.strip().split("\n", 1)[0])
+    head.setWordWrap(True)
+    head.setStyleSheet("font-weight: 600; font-size: 14px; padding: 4px 2px;" + ("color: #b3261e;" if error else ""))
+    layout.addWidget(head)
+    body = QTextEdit()
+    body.setReadOnly(True)
+    body.setPlainText(text.strip())
+    body.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
+    layout.addWidget(body, 1)
+    buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
+    copy_btn = buttons.addButton("Copiază", QDialogButtonBox.ButtonRole.ActionRole)
+    copy_btn.clicked.connect(lambda: QApplication.clipboard().setText(text.strip()))
+    buttons.accepted.connect(dlg.accept)
+    layout.addWidget(buttons)
+    screen = (parent.screen() if parent is not None else None) or QApplication.primaryScreen()
+    avail = screen.availableGeometry() if screen is not None else None
+    lines = text.count("\n") + 1
+    width, height = 720, min(720, 150 + 19 * lines)
+    if avail is not None:
+        width, height = min(width, int(avail.width() * 0.9)), min(height, int(avail.height() * 0.8))
+    dlg.resize(width, max(260, height))
+    buttons.button(QDialogButtonBox.StandardButton.Ok).setFocus()
+    dlg.exec()
+
 
 class ScannerThread(QThread):
     finished = pyqtSignal(list)
@@ -488,7 +521,7 @@ class TimelineThread(QThread):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Organizare Media — Varianta 07")
+        self.setWindowTitle("Organizare Media — Varianta 07.5")
         self.setWindowIcon(QIcon(resource_path("assets/app.ico")))
         self.resize(1400, 940)
         self.setMinimumSize(1100, 720)
@@ -543,7 +576,7 @@ class MainWindow(QMainWindow):
 
         brand_copy = QVBoxLayout()
         brand_copy.setSpacing(2)
-        title_label = QLabel("Organizare Media · Varianta 07")
+        title_label = QLabel("Organizare Media · Varianta 07.5")
         title_label.setObjectName("appTitle")
         subtitle_label = QLabel("Organizează, sincronizează și pregătește materialul pentru DaVinci Resolve")
         subtitle_label.setObjectName("appSubtitle")
@@ -557,7 +590,7 @@ class MainWindow(QMainWindow):
         help_btn.clicked.connect(self.show_help)
         header_layout.addWidget(help_btn)
         header_layout.addSpacing(10)
-        version_badge = QLabel("MEDIA WORKFLOW  ·  7.1.0")
+        version_badge = QLabel("MEDIA WORKFLOW  ·  7.5.0")
         version_badge.setObjectName("versionBadge")
         header_layout.addWidget(version_badge)
         main_layout.addLayout(header_layout)
@@ -885,6 +918,15 @@ class MainWindow(QMainWindow):
         sound_row.addStretch()
         tl_layout.addLayout(sound_row)
         self.sound_checks = {}             # sursă de sunet -> căsuța ei
+        self.tl_close_gaps_check = QCheckBox("Scoate golurile dintre filmări (clipurile lipite, în ordinea filmării)")
+        self.tl_close_gaps_check.setChecked(False)
+        self.tl_close_gaps_check.setToolTip(
+            "Bifat: în acest timeline se scot pauzele în care nu filmează nicio cameră. Cu o singură cameră clipurile ies lipite "
+            "unul după altul; cu mai multe camere, ce se filmează deodată rămâne sincronizat, una sub alta.\n"
+            "Sunetele separate se taie cât clipurile de deasupra și se leagă de ele (căsuțele „Sunet întreg” nu se mai folosesc).\n"
+            "Debifat: clipurile stau la ora lor reală, cu pauzele dintre ele.")
+        self.tl_close_gaps_check.toggled.connect(self._close_gaps_toggled)
+        tl_layout.addWidget(self.tl_close_gaps_check)
         main_layout.addWidget(tl_box)
 
         hl_box = QGroupBox("03   HIGHLIGHT-URI · timeline scurt, fără gap")
@@ -1048,7 +1090,7 @@ class MainWindow(QMainWindow):
     def show_help(self):
         """Ghidul complet, în română sau engleză."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help / Ajutor — Organizare Media 7.1.0")
+        dlg.setWindowTitle("Help / Ajutor — Organizare Media 7.5.0")
         dlg.resize(980, 760)
         lay = QVBoxLayout(dlg)
         top = QHBoxLayout()
@@ -1615,6 +1657,13 @@ class MainWindow(QMainWindow):
             return True
         return super().eventFilter(obj, event)
 
+    def _close_gaps_toggled(self, on: bool):
+        """Cu golurile scoase, sunetele se taie oricum cât clipurile: căsuțele „Sunet întreg” nu mai contează."""
+        for box in self.sound_checks.values():
+            box.setEnabled(not on)
+        self.sound_all_btn.setEnabled(bool(self.sound_checks) and not on)
+        self.sound_none_btn.setEnabled(bool(self.sound_checks) and not on)
+
     def set_all_sounds(self, whole: bool):
         for box in self.sound_checks.values():
             box.setChecked(whole)
@@ -1638,8 +1687,7 @@ class MainWindow(QMainWindow):
             self.sound_checks[key] = box
         self.sound_hint.setText("Nu am găsit înregistrări de sunet separate.")
         self.sound_hint.setVisible(not self.sound_checks)
-        self.sound_all_btn.setEnabled(bool(self.sound_checks))
-        self.sound_none_btn.setEnabled(bool(self.sound_checks))
+        self._close_gaps_toggled(self.tl_close_gaps_check.isChecked())
 
     def show_moments(self):
         """Scanarea s-a încheiat: arată momentele și activează pașii următori."""
@@ -1892,12 +1940,12 @@ class MainWindow(QMainWindow):
     def on_exec_cancelled(self, msg):
         self._exec_done_ui()
         self.log(f"⛔ {msg}")
-        QMessageBox.information(self, "Import anulat", msg)
+        show_report(self, "Import anulat", msg)
 
     def on_exec_error(self, err_msg):
         self._exec_done_ui()
         self.log(f"EROARE la import: {err_msg}")
-        QMessageBox.critical(self, "Eroare import DaVinci Resolve", err_msg)
+        show_report(self, "Eroare import DaVinci Resolve", err_msg, error=True)
 
     SMART_BINS_HELP = (
         "Smart Bins pe momente: în DaVinci Resolve, Media Pool › Smart Bins › Keywords "
@@ -1922,7 +1970,7 @@ class MainWindow(QMainWindow):
             msg += f"\n\n⚠ {len(warnings)} avertismente (vezi Jurnal)."
         self.log(f"✅ Import gata: {report.get('files', 0)} fișiere, {len(report.get('keywords', []))} Smart Bins.")
         self.log(self.SMART_BINS_HELP)
-        QMessageBox.information(self, "Import DaVinci Resolve", msg)
+        show_report(self, "Import DaVinci Resolve", msg)
 
     def start_timeline_build(self):
         if not self.clusters:
@@ -1942,6 +1990,7 @@ class MainWindow(QMainWindow):
             timeline_clip_max_seconds=(None if self.tl_full_clip_check.isChecked()
                                        else float(self.tl_clip_max_spin.value())),
             cut_audio_sources=tuple(key for key, box in self.sound_checks.items() if not box.isChecked()),
+            close_gaps=self.tl_close_gaps_check.isChecked(),
             make_best_moment=self.bm_check.isChecked(),
             best_name=self.bm_name_edit.text().strip() or "Best_Moment",
             best_zone_ranges=self.best_moment_ranges(),
@@ -1968,7 +2017,10 @@ class MainWindow(QMainWindow):
              else f"• 02: maximum {options.timeline_clip_max_seconds:g} s din fiecare clip video pe timeline."),
             "• Fotografiile nu intră în timeline.",
         ]
-        if self.sound_checks:
+        if options.close_gaps:
+            lines.append("• 02: golurile dintre filmări se scot; clipurile se lipesc în ordinea filmării"
+                         + (", sunetele separate tăiate cât clipurile și legate de ele." if self.sound_checks else "."))
+        elif self.sound_checks:
             n_cut = len(options.cut_audio_sources)
             lines.append(f"• Sunet: {len(self.sound_checks) - n_cut} surse întregi, {n_cut} tăiate cât clipurile video.")
         lines.append("• Sunetele fără niciun clip și clipurile fără sunet și fără timecode se pun compact după eveniment.")
@@ -2014,7 +2066,7 @@ class MainWindow(QMainWindow):
     def on_timeline_cancelled(self, msg):
         self._timeline_done_ui()
         self.log(f"⛔ {msg}")
-        QMessageBox.information(self, "Timeline anulat", msg)
+        show_report(self, "Timeline anulat", msg)
 
     def _timeline_done_ui(self):
         self._set_cancel_enabled(False)
@@ -2027,7 +2079,7 @@ class MainWindow(QMainWindow):
     def on_timeline_error(self, err_msg):
         self._timeline_done_ui()
         self.log(f"EROARE la timeline: {err_msg}")
-        QMessageBox.critical(self, "Eroare Timeline DaVinci Resolve", err_msg)
+        show_report(self, "Eroare Timeline DaVinci Resolve", err_msg, error=True)
 
     def on_timeline_finished(self, report):
         self._timeline_done_ui()
@@ -2084,14 +2136,14 @@ class MainWindow(QMainWindow):
         for sub, _title, _tag in extras:
             if sub:
                 self.log(f"✅ Timeline '{sub.get('timeline')}' gata: {sub.get('video_clips')} video + {sub.get('audio_clips')} audio.")
-        QMessageBox.information(self, "Timeline creat", msg)
+        show_report(self, "Timeline creat", msg)
 
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    app.setApplicationName("Organizare Media Varianta 07")
-    app.setApplicationVersion("7.1.0")
-    app.setOrganizationName("Organizare Media Varianta 07")
+    app.setApplicationName("Organizare Media Varianta 07.5")
+    app.setApplicationVersion("7.5.0")
+    app.setOrganizationName("Organizare Media Varianta 07.5")
     apply_light_theme(app)
     window = MainWindow()
     window.show()

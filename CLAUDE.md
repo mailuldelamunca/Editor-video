@@ -1,10 +1,10 @@
-# Organizare Media — Varianta 07 (v7.1.0)
+# Organizare Media — Varianta 07.5 (v7.5.0)
 
 Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci Resolve fără să-l copieze sau să-l mute (fișierele rămân pe disc), îl etichetează pe momente (Keywords → Smart Bins, Clip Color) și construiește timeline-uri în DaVinci Resolve Studio (sincron, highlights, Best Moment). Din v7.0.1: fiecare clip video legat (Link) de sunetele lui, fără markere pe timeline. Limba de lucru cu utilizatorul: română.
 
 ## Înainte de orice
 1. Citește `TODO.md` (ce e amânat) și `HANDOFF.md` din acest folder (istoric complet; ultima secțiune, 2026-12-03, e cea mai nouă). Consultă și `C:\Users\gugum\.agents\HANDOFF.md` dacă există.
-2. Lucrează DOAR în `Varianta 07`. `Varianta 06` (v6.0.0), `Varianta 05` (v5.0.3), `Varianta 04` (v4.0.1) și `Varianta 03` (v3.3) rămân neatinse ca referință.
+2. Lucrează DOAR în `Varianta 07.5`. `Varianta 07` (v7.1.0), `Varianta 06` (v6.0.0), `Varianta 05` (v5.0.3), `Varianta 04` (v4.0.1) și `Varianta 03` (v3.3) rămân neatinse ca referință.
 3. La finalul unei sesiuni de lucru adaugă la `HANDOFF.md` o intrare datată, semnată cu platforma și cu „Ultimul task: …”. Nu șterge istoricul.
 4. Proces cerut de utilizator: citește-i datele, fă un rezumat al înțelegerii, începe doar când scrie „Analizează” (sau confirmă clar).
 
@@ -19,6 +19,7 @@ Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci
 - Teste: `test_moments.py`, `test_ltc_channels.py`, `test_proxy_filter.py` (rulează cu `python <fișier>`), `test_timeline_plan.py` (trece din 2026-11-28; așteaptă audio extern întreg și plafonul Best Moment de 4 s), `test_resolve_cancel.py` (anularea în Resolve, cu Resolve simulat; cazul GUI rulează doar în Python 3.14 cu PyQt6).
 - `test_propune_momente.py` (v7.1.0; fereastra doar în 3.14): blocuri, cadre, Claude simulat, cheia criptată, tabelul. Nu apelează API-ul real.
 - `test_program_salvat.py` (v7.0.2, doar Python 3.14): salvarea/revenirea tabelului de momente, sincronizarea tab 02 → 01, Momente.txt, Help. Testele GUI se rulează cu `APPDATA` pus pe un folder temporar, ca să nu atingă salvarea reală a utilizatorului.
+- `test_v75.py` (v7.5.0): salturi de TC la o cameră (`_tc_jumps`), căsuța „Scoate golurile dintre filmări” (`close_gaps`, `_close_gaps`).
 - `test_drona_durata.py` (Varianta 05): folderul Drona, plasarea lipită, durata totală; partea de fereastră doar în Python 3.14.
 
 ## Reguli de proiect
@@ -40,7 +41,7 @@ Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci
 - Apelurile de scripting în Resolve sunt limitate la 60 s: joburile lungi se pornesc detașat și se verifică într-un jurnal.
 
 ## Backup GitHub
-Repo privat separat pentru Varianta 07: `mailuldelamunca/Editor-video` (`main` + release-uri cu EXE/installer), clona `%LOCALAPPDATA%\Temp\EditorVideo-repo`. După schimbări în `help_text.py`: `python export_help.py` (refacere `HELP.md`). Iconița: `assets/ICON_SOURCE.txt`.
+Repo PUBLIC (din 2026-12-14) pentru Varianta 07: `mailuldelamunca/Editor-video` — nu urca acolo media, cadre cu oameni sau chei (`main` + release-uri cu EXE/installer), clona `%LOCALAPPDATA%\Temp\EditorVideo-repo`. După schimbări în `help_text.py`: `python export_help.py` (refacere `HELP.md`). Iconița: `assets/ICON_SOURCE.txt`.
 
 Repo privat `mailuldelamunca/Organizare_Media-11`, ramura `backup/varianta-06-v6.0` (doar surse, fără `dist/`, `build/`, EXE). Ramura `main` nu se atinge. Mesajele de commit se încheie cu liniile `Co-Authored-By` ale sesiunii. Folderul de lucru nu e repo Git: se urcă din clona `%LOCALAPPDATA%\Temp\OrganizareMedia-Backup-V04` (se copiază sursele din `Varianta 05` în `Varianta 05/` din clonă; ramura Variantei 04 este `backup/varianta-04-sync-v4.0`).
 
@@ -65,3 +66,9 @@ Repo privat `mailuldelamunca/Organizare_Media-11`, ramura `backup/varianta-06-v6
 - v7.0.2: tabelul de momente (tab 01) se salvează automat pe folder sursă în `%APPDATA%\OrganizareMedia\Varianta07\program_momente.json` și revine la pornire; tab 02 → tab 01; „💾 Salvează în fișierul Momente”; Help RO/EN (F1). Prima pornire = preset Nuntă.
 - Test de detectare automată a momentelor (doar citire, nunta din D:): `test_detectare_momente\RAPORT.md`. Pauzele ≥15 min dau momente bune; numele vin din recunoașterea imaginii (încă neimplementată în program).
 - v7.1.0: „🧭 Propune momente” (moment_detect.py + propose_dialog.py), `anthropic==2.20.0` în requirements. Pe nunta din D: 8 momente corecte la pragul de 15 min; numirea AI reală NETESTATĂ (doar cu client simulat).
+
+## Varianta 07.5 (v7.5.0, 2026-12-14)
+- Folder separat, copiat din Varianta 07 (v7.1.0 rămâne neatinsă). EXE `OrganizareMedia-Varianta07.5-v7.5.0.exe`, installer separat (alt AppId), instalare în `%LOCALAPPDATA%\Programs\Organizare Media Varianta 07.5`. Datele salvate (`%APPDATA%\OrganizareMedia\Varianta07`) sunt comune cu 7.1.0.
+- `_tc_jumps` (în `build_plan`, la TC / TC + Waveform): clipurile unei camere al căror TC − ora filmării se abate cu peste 2 min de diferența obișnuită a camerei primesc TC-ul din ora filmării + diferența obișnuită (doar în plan; Start TC-ul din Resolve NU se schimbă). Cazul real: FX6, Workshop0117–0124 cu TC cu 1 h 54 min în urmă au ajuns pe V2 peste alt moment.
+- `close_gaps` (căsuță în panoul 02, NEBIFATĂ implicit, cerința utilizatorului): în timeline-ul mare scoate golurile în care nu filmează nicio cameră; blocurile (clipuri care se ating/suprapun) se lipesc în ordinea filmării; sunetele externe se taie cât clipurile și primesc `link_key` = clipul lor. Highlights, Best Moment și timeline-urile pe moment nu se schimbă.
+- `show_report` (app_gui.py): rapoartele de la final (timeline, import, anulare, erori) într-o fereastră cu scroll, redimensionabilă, cu „Copiază”.

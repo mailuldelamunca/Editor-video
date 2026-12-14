@@ -1,10 +1,17 @@
 # Editor video — Organizare Media (Varianta 07)
 
-**Versiunea curentă: 7.1.0** · Windows 10/11 · necesită **DaVinci Resolve Studio**
+**Versiunea curentă: 7.5.0** (Varianta 07.5) · Windows 10/11 · necesită **DaVinci Resolve Studio**
 
 Aplicație desktop care pregătește materialul unei nunți sau al unui botez (camere, lavaliere, recordere, dronă) direct în DaVinci Resolve. Fișierele tale **nu se copiază, nu se mută și nu se modifică**: rămân pe disc exact unde sunt.
 
 [English below](#english)
+
+
+## Noutăți în 7.5.0
+- **Timecode care sare:** dacă la câteva clipuri ale unei camere TC-ul se abate de restul zilei (TC schimbat o vreme), clipurile se așază după ora filmării, nu mai urcă pe alte piste peste alt moment. Start TC-ul din Resolve nu se schimbă.
+- **Căsuță nouă în panoul 02, „Scoate golurile dintre filmări”** (nebifată implicit): clipurile se lipesc în ordinea filmării; cu mai multe camere, ce se filmează deodată rămâne sincronizat; sunetele separate se taie cât clipurile și se leagă de ele.
+- **Raportul de la final** are scroll, se poate redimensiona și copia.
+- Manualele PDF descriu încă 7.1.0; noutățile de mai sus sunt și în Help (F1) și în [HELP.md](HELP.md).
 
 ## Ce face
 - **Momente**: împarte materialul pe momente (pregătiri, biserică, ședință foto, petrecere...). În Resolve fiecare moment devine un Smart Bin (din Keywords) cu video și sunete, plus „00 MOMENTE WOW” pentru clipurile speciale. Culoarea momentului e Clip Color.
@@ -16,11 +23,11 @@ Aplicație desktop care pregătește materialul unei nunți sau al unui botez (c
 - **Help complet** în română și engleză, în aplicație (tasta F1) și în [HELP.md](HELP.md).
 
 ## Instalare
-1. Descarcă de la **[Releases](../../releases/latest)** fișierul `OrganizareMedia-Varianta07-v7.1.0-Setup.exe`.
+1. Descarcă de la **[Releases](../../releases/latest)** fișierul `OrganizareMedia-Varianta07.5-v7.5.0-Setup.exe`.
 2. Rulează-l: se instalează doar pentru utilizatorul tău, fără drepturi de administrator, separat de variantele anterioare.
 3. Pornește „Organizare Media Varianta 07” din Start.
 
-Alternativ, `OrganizareMedia-Varianta07-v7.1.0.exe` rulează direct, fără instalare. Detalii: [INSTALARE.md](INSTALARE.md).
+Alternativ, `OrganizareMedia-Varianta07.5-v7.5.0.exe` rulează direct, fără instalare. Detalii: [INSTALARE.md](INSTALARE.md).
 
 În DaVinci Resolve Studio: *Preferences › System › General › External scripting using* = **Local**.
 
@@ -64,7 +71,7 @@ Programul nu trimite nimic pe internet. Singura excepție, opțională și amân
 
 ## English
 
-**Editor video — Media Organizer (Version 07), v7.1.0.** A Windows desktop app that prepares wedding and christening footage (cameras, lavalier mics, recorders, drone) in **DaVinci Resolve Studio**, without copying, moving or changing your files.
+**Editor video — Media Organizer (Version 07.5), v7.5.0.** A Windows desktop app that prepares wedding and christening footage (cameras, lavalier mics, recorders, drone) in **DaVinci Resolve Studio**, without copying, moving or changing your files.
 
 - Splits footage into **moments**: Smart Bins from Keywords, a color per moment, plus “00 MOMENTE WOW”.
 - **Suggest moments**: finds moments from the breaks when all cameras were off and shows 3 frames of each.
@@ -72,7 +79,7 @@ Programul nu trimite nimic pe internet. Singura excepție, opțională și amân
 - **Timelines**: full-day sync, per moment (synced or butted), Highlights and Best Moment; every video clip is linked to its sound; no markers.
 - The moment program **saves itself** per source folder. Full **help in Romanian and English** (F1 in the app, or [HELP.md](HELP.md)).
 
-**Install:** download `OrganizareMedia-Varianta07-v7.1.0-Setup.exe` from [Releases](../../releases/latest) and run it (per-user install). In Resolve set *External scripting using* = **Local**.
+**Install:** download `OrganizareMedia-Varianta07.5-v7.5.0-Setup.exe` from [Releases](../../releases/latest) and run it (per-user install). In Resolve set *External scripting using* = **Local**.
 
 📘 **Detailed PDF manual:** [English](docs/Manual_Editor_Video_EN.pdf) · [Română](docs/Manual_Editor_Video_RO.pdf)
 

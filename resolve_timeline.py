@@ -75,6 +75,7 @@ class TimelineOptions:
     gap_seconds: float = 2.0             # pauza dintre sfârșitul evenimentului și clipurile de dronă
     include_drone: bool = True           # pune clipurile din „Drona” la sfârșitul timeline-ului principal (doar acolo)
     timeline_clip_max_seconds: Optional[float] = None  # plafon pe segmentul plasat; None = clip complet
+    close_gaps: bool = False             # v7.5 (căsuță, nebifată implicit): timeline-ul mare fără golurile în care nu filmează nicio cameră (blocurile lipite)
     cut_audio_sources: Tuple[str, ...] = ()   # sursele de sunet (vezi `audio_sources`) tăiate cât clipurile; restul rămân întregi
     include_camera_audio: bool = True    # sunetul camerelor, pe câte o pistă audio per cameră
     skip_ltc_channel: bool = True        # dacă un canal al camerei are timecode (LTC), folosește canalul normal pe L și R
@@ -402,6 +403,56 @@ def _rec_run_groups(files: List[MediaFile]) -> List[str]:
         if pauses and continued > pauses / 2:
             found.append(group)
     return found
+
+
+TC_JUMP_SECONDS = 120.0     # un clip al cărui TC se abate cu mai mult de atât de la ceasul obișnuit al camerei are TC-ul greșit
+
+
+def _format_tc(seconds: float, fps: Optional[float]) -> str:
+    nominal = max(1, int(round(float(fps or 25.0))))
+    seconds %= 86400.0
+    whole = int(seconds)
+    frames = min(nominal - 1, int((seconds - whole) * nominal))
+    return f"{whole // 3600:02d}:{whole // 60 % 60:02d}:{whole % 60:02d}:{frames:02d}"
+
+
+def _tc_jumps(files: List[MediaFile]) -> Tuple[Dict[str, str], List[str]]:
+    """
+    Clipurile unei camere al căror timecode nu se potrivește cu restul camerei. Pentru fiecare clip, diferența
+    TC − ora filmării e aceeași pe toată ziua (ceasul camerei); dacă la câteva clipuri sare (TC schimbat/resetat
+    pentru un timp), TC-ul lor nu spune unde sunt în zi. Le dau TC-ul calculat din ora filmării + diferența obișnuită.
+    Întoarce {cale: TC nou} și mesajele pentru utilizator. Nu face nimic dacă orele filmării nu sunt credibile.
+    """
+    by_group: Dict[str, List[MediaFile]] = {}
+    for f in files:
+        if f.file_type == "Video" and f.start_time and _timecode_seconds(f) is not None:
+            by_group.setdefault(_sync_group(f), []).append(f)
+    fixed: Dict[str, str] = {}
+    messages: List[str] = []
+    for group, clips in by_group.items():
+        if len(clips) < 3:
+            continue
+        days = [_seconds_of_day(f.start_time) for f in clips]
+        if max(days) - min(days) < 60.0:
+            continue                              # orele filmării nu se deosebesc (ex. data copierii): nu am reper
+        offs = [_clock_delta(_timecode_seconds(f), d) for f, d in zip(clips, days)]
+        best = max(offs, key=lambda o: sum(abs(_clock_delta(p, o)) <= TC_JUMP_SECONDS for p in offs))
+        close = [_clock_delta(p, best) for p in offs if abs(_clock_delta(p, best)) <= TC_JUMP_SECONDS]
+        if len(close) < 0.6 * len(clips):
+            continue                              # nu există un ceas obișnuit clar
+        usual = best + statistics.median(close)
+        odd = [(f, d, o) for f, d, o in zip(clips, days, offs) if abs(_clock_delta(o, usual)) > TC_JUMP_SECONDS]
+        if not odd:
+            continue
+        for f, d, _ in odd:
+            fixed[f.path] = _format_tc(d + usual, f.fps)
+        odd.sort(key=lambda x: x[0].filename)
+        jump = statistics.median(_clock_delta(o, usual) for _, _, o in odd)
+        names = odd[0][0].filename if len(odd) == 1 else f"{odd[0][0].filename} … {odd[-1][0].filename}"
+        sign = "înainte" if jump > 0 else "în urmă"
+        messages.append(f"{group}: {len(odd)} clipuri ({names}) au timecode-ul cu {abs(jump) / 60:.0f} min {sign} față de "
+                        f"restul camerei; le-am așezat după ora filmării (Start TC-ul din Resolve nu se schimbă).")
+    return fixed, messages
 
 
 def _sync_group(media: MediaFile) -> str:
@@ -1052,6 +1103,13 @@ def build_plan(
                 log(message)
             clusters = [replace(cl, files=[replace(f, timecode=None) if f.file_type == "Video" and _sync_group(f) in rec_run else f
                                            for f in cl.files]) for cl in clusters]
+        jumped, messages = _tc_jumps([f for cl in clusters for f in cl.files])
+        for message in messages:
+            plan.warnings.append(message)
+            log(message)
+        if jumped:
+            clusters = [replace(cl, files=[replace(f, timecode=jumped[f.path]) if f.path in jumped else f
+                                           for f in cl.files]) for cl in clusters]
     cam_audio = CameraAudio(options)
     locator = _Locator(options, log, cam_audio) if waveform else None
     clock_shift: Dict[str, float] = {}
@@ -1597,6 +1655,10 @@ def arrange_main(base: TimelinePlan, options: TimelineOptions) -> TimelinePlan:
         moments = [replace(m, record_sec=max(0.0, m.record_sec - first),
                            length_sec=m.length_sec + min(0.0, m.record_sec - first)) for m in moments]
 
+    gap_note = ""
+    if options.close_gaps:
+        items, moments, gap_note = _close_gaps(items, moments)
+
     cursor = max((it.record_sec + it.length_sec for it in items), default=0.0)
     block_no = 0
     for kind, lost in ((NO_VIDEO, lost_sound), (NO_SOUND, lost_video)):
@@ -1627,9 +1689,11 @@ def arrange_main(base: TimelinePlan, options: TimelineOptions) -> TimelinePlan:
                 cursor += max(it.record_sec + it.length_sec for it in block) - lo
             moments.append(MomentSpan(marker, begin, cursor - begin, TAIL_COLORS[kind]))
 
-    notes = []
+    notes = [gap_note] if gap_note else []
     labels = list(dict.fromkeys(_audio_label(it.media) for it in sounds))
-    for title, names in (("Întregi", [n for n in labels if n not in cut]), ("Cât clipul", [n for n in labels if n in cut])):
+    groups = ((("Cât clipul", labels),) if options.close_gaps else
+              (("Întregi", [n for n in labels if n not in cut]), ("Cât clipul", [n for n in labels if n in cut])))
+    for title, names in groups:
         if names:
             notes.append(f"{title}: {', '.join(names)}")
     if lost_sound:
@@ -1638,6 +1702,68 @@ def arrange_main(base: TimelinePlan, options: TimelineOptions) -> TimelinePlan:
         notes.append(f"Clipuri fără sunet și fără timecode: {len(lost_video)}, puse la sfârșit")
     items.sort(key=lambda it: (it.record_sec, it.kind != "video"))
     return replace(base, items=items, moments=moments, sound_notes=notes, warnings=list(base.warnings), total_seconds=cursor)
+
+
+def _close_gaps(items: List[PlacedClip], moments: List[MomentSpan]) -> Tuple[List[PlacedClip], List[MomentSpan], str]:
+    """
+    Scoate golurile în care nu filmează nicio cameră. Un bloc = clipuri video care se ating sau se suprapun (mai multe
+    camere filmând deodată); în bloc totul rămâne sincronizat, iar blocurile se lipesc unul după altul, în ordinea
+    filmării. Cu o singură cameră, fiecare clip e blocul lui, deci clipurile ies lipite. Sunetele externe se taie cât
+    clipurile de deasupra și se leagă (Link) de clipul lor, ca la „Lipite”; ce cade în goluri se pierde din acest
+    timeline (fișierele rămân întregi pe disc și în celelalte timeline-uri).
+    """
+    videos = sorted((it for it in items if it.kind == "video"), key=lambda it: (it.record_sec, it.track_index))
+    if not videos:
+        return items, moments, ""
+    blocks: List[List[float]] = []
+    for v in videos:
+        s0, s1 = v.record_sec, v.record_sec + v.length_sec
+        if blocks and s0 <= blocks[-1][1] + 0.04:
+            blocks[-1][1] = max(blocks[-1][1], s1)
+        else:
+            blocks.append([s0, s1])
+    shifts: List[Tuple[float, float, float]] = []      # (început bloc, sfârșit bloc, mutare)
+    cursor = 0.0
+    for b0, b1 in blocks:
+        shifts.append((b0, b1, cursor - b0))
+        cursor += b1 - b0
+
+    def shift_at(sec: float) -> float:
+        for b0, b1, sh in shifts:
+            if sec < b1 - 1e-6 or (b0, b1, sh) == shifts[-1]:
+                return sh
+        return shifts[-1][2]
+
+    before = max(it.record_sec + it.length_sec for it in items) - min(it.record_sec for it in items)
+    keys = {id(v): f"bloc{n + 1}" for n, v in enumerate(videos)}
+    out: List[PlacedClip] = []
+    for it in items:
+        if it.kind == "video":
+            out.append(replace(it, record_sec=it.record_sec + shift_at(it.record_sec), link_key=keys[id(it)]))
+        elif it.media.file_type == "Video":       # sunetul camerei: același loc ca clipul lui
+            out.append(replace(it, record_sec=it.record_sec + shift_at(it.record_sec)))
+    for s in (it for it in items if it.kind == "audio" and it.media.file_type == "Audio"):
+        s0, s1 = s.record_sec, s.record_sec + s.length_sec
+        done = s0
+        for v in videos:
+            a, b = max(done, v.record_sec, s0), min(s1, v.record_sec + v.length_sec)
+            if b - a < MIN_OVERLAP:
+                continue
+            done = max(done, b)
+            sh = shift_at(v.record_sec)
+            whole = s.whole_start if s.whole_start is not None else s.record_sec - s.src_in_sec
+            out.append(replace(s, record_sec=a + sh, length_sec=b - a, src_in_sec=s.src_in_sec + a - s0,
+                               whole_start=whole + sh, link_key=keys[id(v)]))
+    new_moments = []
+    for m in moments:
+        own = [it for it in out if it.kind == "video" and it.moment == m.name]
+        if own:
+            lo = min(it.record_sec for it in own)
+            m = replace(m, record_sec=lo, length_sec=max(it.record_sec + it.length_sec for it in own) - lo)
+        new_moments.append(m)
+    note = (f"Golurile dintre filmări scoase: {len(blocks)} blocuri lipite, "
+            f"{cursor / 60:.0f} min în loc de {before / 60:.0f} min")
+    return out, new_moments, note
 
 
 def append_drone(plan: TimelinePlan, clusters: List[MomentCluster], options: TimelineOptions) -> TimelinePlan:

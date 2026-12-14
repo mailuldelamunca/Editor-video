@@ -11,3 +11,7 @@
 - [ ] `media_organizer.py`: `"MIRE"` se verifică înaintea lui `"MIREASA"`, deci lavaliera miresei primește eticheta „Lav Mire”. Neschimbat, la alegerea utilizatorului.
 - [ ] De verificat: un moment de după miezul nopții (ex. tort la 00:30) pare să fie sortat la începutul zilei în `cluster_by_schedule`.
 - [ ] Rămas din v6: la același fps, clipurile ies cu un cadru mai scurte și se repun (lent pe nunți mari).
+
+## Din Varianta 07.5 (2026-12-14)
+- Cu „Scoate golurile” bifat, sunetele fără niciun clip deasupra merg tot la sfârșit (ca înainte); de văzut dacă utilizatorul le vrea acolo.
+- Ora filmării la Sony MXF e precisă la secundă: clipurile cu TC reparat pot fi cu cel mult ~1 s pe lângă (ordinea e corectă).

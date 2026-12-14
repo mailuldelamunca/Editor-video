@@ -849,3 +849,17 @@ Cerința utilizatorului: „vreau și un HELP pdf cât mai amănunțit pt fiecar
 - Valorile implicite și limitele din manual au fost luate din `app_gui.py` / `media_organizer.py` / `resolve_timeline.py` (v7.1.0). Dacă se schimbă fereastra, se actualizează și manualele.
 
 — Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: manuale PDF RO + EN în repo-ul Editor-video.
+
+## 2026-12-14 (5) — Varianta 07.5 / v7.5.0 (Claude Code, PC utilizator)
+
+Problema raportată: pe material simplu (o cameră FX6, fără alte surse de sunet), timeline-ul principal punea cadre din alt moment pe V2.
+Cauza: la Workshop0117–0124 (First Look, 14:43–14:48), TC-ul camerei era cu 1 h 54 min în urma restului zilei (diferența TC − ora filmării: +7 h 57 min la 173 de clipuri, +6 h 03 min la cele 8). Programul așeza după TC, deci le punea peste Pregătiri Mire (12:49), iar unde se suprapuneau, pe pista „#2”.
+
+Ce s-a făcut (folder nou `Varianta 07.5`, copiat din Varianta 07; v7.1.0 rămâne neatinsă):
+- `_tc_jumps` în `build_plan`: clipurile unei camere cu TC abătut cu peste 2 min de la diferența obișnuită primesc în plan TC-ul din ora filmării + diferența obișnuită. Avertisment în raport. Start TC-ul din Resolve NU se schimbă.
+- Căsuță nouă în panoul 02: „Scoate golurile dintre filmări”, NEBIFATĂ implicit (cerința utilizatorului). Bifată: blocurile de filmare (clipuri care se ating sau se suprapun) se lipesc în ordinea filmării; cu o cameră = clipuri lipite; cu mai multe = sincron în bloc. Sunetele externe se taie cât clipurile și se leagă de ele.
+- Rapoartele de la final (timeline, import, anulare, erori) apar într-o fereastră cu scroll, redimensionabilă, cu „Copiază” (`show_report`).
+- Help RO/EN + HELP.md actualizate. Test nou `test_v75.py` (22 de verificări). Toate testele vechi trec (3.13 și 3.14).
+- Test în Resolve real, proiectul de test al utilizatorului, timeline-uri NOI: `Timeline_Sincron_v75` (o pistă video, 180 de clipuri în ordine, 0117 după 0116, 0 suprapuneri) și `Timeline_Sincron_v75_FaraGoluri` (27 min 48 s, 0 goluri, 0 suprapuneri, toate clipurile legate de sunetul lor). Timeline-urile vechi nu au fost atinse.
+
+— Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: Varianta 07.5 v7.5.0 (salturi TC, lipire pe blocuri, raport cu scroll).

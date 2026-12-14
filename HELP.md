@@ -109,7 +109,7 @@ Lista tuturor fișierelor. Bifezi **⭐ WOW** la clipurile speciale: devin verzi
 | Setare | Ce face |
 |---|---|
 | Nume timeline | Numele timeline-ului mare. Folosește un nume nou: timeline-urile existente nu sunt atinse niciodată. |
-| Sincronizare | **TC + Waveform (recomandat)**: timecode-ul ca reper și sunetul pentru diferențele dintre aparate. **Timecode**: doar TC (când toate aparatele au fost sincronizate). **Waveform**: doar după sunet. **Metadate**: doar după ora din fișier. |
+| Sincronizare | **TC + Waveform (recomandat)**: timecode-ul ca reper și sunetul pentru diferențele dintre aparate. **Timecode**: doar TC (când toate aparatele au fost sincronizate). **Waveform**: doar după sunet. **Metadate**: doar după ora din fișier. Dacă la câteva clipuri ale unei camere timecode-ul sare față de restul (TC schimbat o vreme), acele clipuri se așază după ora filmării; găsești un avertisment în raport. Start TC-ul din Resolve nu se schimbă. |
 | Sursă audio de bază | Ce sunet e folosit cu prioritate ca reper (lavaliere, DJ, ambiental). |
 | Pauză între grupuri și Drona | Spațiul gol dintre eveniment, sunetele fără video, clipurile fără sunet și dronă. |
 | Sunetul camerelor pe piste separate | Fiecare cameră are pista ei audio. |
@@ -119,6 +119,7 @@ Lista tuturor fișierelor. Bifezi **⭐ WOW** la clipurile speciale: devin verzi
 | Clip complet / Durată maximă segment | Pune clipurile întregi sau doar câte o bucată din fiecare. |
 | Momentul Drona la sfârșit | Clipurile din folderul „Drona” la finalul timeline-ului mare, lipite. |
 | Sunet întreg (căsuțe pe surse) | Bifat: înregistrarea rămâne netăiată. Debifat: rămâne doar sub clipurile video. |
+| Scoate golurile dintre filmări | Nebifat (implicit): clipurile stau la ora lor reală, cu pauzele dintre ele. Bifat: pauzele în care nu filmează nicio cameră se scot. Cu o cameră, clipurile se lipesc în ordinea filmării; cu mai multe, ce se filmează deodată rămâne sincronizat, una sub alta. Sunetele separate se taie cât clipurile, se aliniază cu ele și se leagă de ele (căsuțele „Sunet întreg” nu se mai folosesc). |
 | 03 Highlight-uri | Timeline scurt cu bucăți din fiecare moment. Alegi durata totală și lungimea maximă a unei bucăți. |
 | 04 Best Moment | Selecție mai lungă, concentrată pe momente. Limitele din tab-ul 02 se respectă. |
 
@@ -261,7 +262,7 @@ All files. Tick **⭐ WOW** on special clips: they turn green in Resolve and als
 | Setting | What it does |
 |---|---|
 | Nume timeline (Timeline name) | Name of the main timeline. Use a new name: existing timelines are never touched. |
-| Sincronizare (Sync) | **TC + Waveform (recommended)**: timecode as reference and audio for the offsets between devices. **Timecode**: TC only (when all devices were jam-synced). **Waveform**: audio only. **Metadate**: file time only. |
+| Sincronizare (Sync) | **TC + Waveform (recommended)**: timecode as reference and audio for the offsets between devices. **Timecode**: TC only (when all devices were jam-synced). **Waveform**: audio only. **Metadate**: file time only. If a few clips of one camera have a timecode that jumps away from the rest (TC changed for a while), those clips are placed by their recording time; the report shows a warning. The Start TC in Resolve is not changed. |
 | Sursă audio de bază (Base audio) | Which sound is preferred as reference (lavalier, DJ, ambient). |
 | Pauză între grupuri și Drona (Gap) | Empty space between the event, sounds without video, clips without sound and the drone. |
 | Sunetul camerelor pe piste separate | Each camera gets its own audio track. |
@@ -271,6 +272,7 @@ All files. Tick **⭐ WOW** on special clips: they turn green in Resolve and als
 | Clip complet / Durată maximă segment | Whole clips, or only one piece of each. |
 | Momentul Drona la sfârșit (Drone at end) | Clips from the “Drona” folder at the end of the main timeline, butted. |
 | Sunet întreg (Whole sound, per source) | Ticked: the recording stays uncut. Unticked: only under the video clips. |
+| Scoate golurile dintre filmări (Remove the gaps between recordings) | Unticked (default): clips sit at their real time, with the pauses between them. Ticked: the pauses when no camera recorded are removed. With one camera the clips are butted in recording order; with several, what was filmed at the same time stays synced, stacked. Separate sounds are cut to the clips, aligned with them and linked to them (the “Whole sound” boxes are then not used). |
 | 03 Highlight-uri | Short timeline with pieces of every moment. Choose total length and max piece length. |
 | 04 Best Moment | Longer selection, focused on moments. Tab 02 limits are respected. |
 
