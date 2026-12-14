@@ -256,6 +256,8 @@ class MediaFile:
     is_drone: bool = False          # vine din folderul „Drona”: nu intră în momente, highlight-uri sau Best Moment
     clock_offset: Optional[float] = None   # secunde de adunat la ora fișierului ca să fie ora camerei (măsurat din sunet)
     drone_subdir: str = ""          # subfolderul din „Drona” (păstrat, ca două fișiere cu același nume să nu se suprapună)
+    wow_stars: int = 0              # v7.6: 0 = fără; 1 ⭐ = prioritate în Highlights/Best Moment; 2 ⭐⭐ = la început; 3 ⭐⭐⭐ = la sfârșit
+    wow_at: Optional[float] = None  # v7.6: secunda din clip a cadrului marcat (bucata pentru Highlights/Best Moment se ia în jurul ei)
 
 
 def source_unit_for(path: Path) -> str:
@@ -281,6 +283,7 @@ class MomentCluster:
     files: List[MediaFile] = field(default_factory=list)
     is_drone: bool = False          # grupul „Drona” (mereu ultimul)
     timeline_mode: str = ""         # timeline separat: "" (fără), "sincronizat" sau "lipite"
+    keep_whole: bool = False        # v7.7 „TOT”: intră întreg (clipuri netăiate, cu tot sunetul) în Highlights și Best Moment
 
     @property
     def duration_minutes(self) -> float:
@@ -678,6 +681,7 @@ class MediaScanner:
             davinci_color=davinci_col,
             is_wow_moment=is_wow,
             wow_reason=wow_reason,
+            wow_stars=1 if is_wow else 0,
             sidecars=sidecars,
             source_unit=source_unit_for(file_path)
         )
@@ -1013,6 +1017,32 @@ class ClusteringEngine:
 
         return clusters
 
+
+def stars_of(f) -> int:
+    """Nivelul de stele al unui clip (fișierele vechi, fără câmp, au ⭐ dacă sunt WOW)."""
+    s = getattr(f, "wow_stars", None)
+    if s is None:
+        return 1 if getattr(f, "is_wow_moment", False) else 0
+    return int(s)
+
+
+def set_wow_stars(f, stars: int, at: Optional[float] = None, reason: str = "Marcat manual de utilizator") -> None:
+    """⭐/⭐⭐/⭐⭐⭐ = clip WOW (verde, „00 MOMENTE WOW”, ca Shot Mark-ul FX6); 0 = fără WOW."""
+    stars = max(0, min(3, int(stars)))
+    f.wow_stars = stars
+    f.wow_at = at if stars else None
+    f.is_wow_moment = stars > 0
+    if stars:
+        f.davinci_color = "Green"
+        if not f.wow_reason or f.wow_reason.startswith("Marcat"):
+            f.wow_reason = reason
+    else:
+        f.wow_reason = ""
+        if f.davinci_color == "Green":
+            f.davinci_color = "Orange"
+
+
+STAR_TEXT = {0: "", 1: "⭐", 2: "⭐⭐", 3: "⭐⭐⭐"}
 
 WOW_KEYWORD = "00 MOMENTE WOW"      # keyword-ul (și Smart Bin-ul) clipurilor WOW și al sunetelor înregistrate odată cu ele
 TIMELINE_NONE, TIMELINE_SYNC, TIMELINE_PACKED = "", "sincronizat", "lipite"   # timeline separat pe moment

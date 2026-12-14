@@ -9,13 +9,18 @@ from ctypes import wintypes
 from typing import List, Optional
 
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QStringListModel
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QPixmap, QCursor
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QDoubleSpinBox, QComboBox, QTableWidget, QHeaderView,
-    QWidget, QLineEdit, QCheckBox, QCompleter, QMessageBox, QProgressBar, QTableWidgetItem
+    QWidget, QLineEdit, QCheckBox, QCompleter, QMessageBox, QProgressBar, QTableWidgetItem, QMenu, QScrollArea, QToolButton
 )
 
 import moment_detect as md
+from media_organizer import stars_of, STAR_TEXT
+
+STAR_HELP = ("Click pe stea: ☆ → ⭐ → ⭐⭐ → ⭐⭐⭐ → ☆. Orice stea = WOW (ca Shot Mark-ul FX6: verde în Resolve, în "
+             "„00 MOMENTE WOW”, cu sunetele lui). În Highlights și Best Moment: ⭐ = intră cu prioritate, ⭐⭐ = la începutul "
+             "timeline-ului, ⭐⭐⭐ = la sfârșitul lui. Bucata se ia în jurul cadrului pe care ai pus steaua.")
 
 
 # ---------------------------------------------------------------- cheia API, criptată pentru utilizatorul Windows (DPAPI)
@@ -113,24 +118,118 @@ class NamingThread(QThread):
 
 
 # ---------------------------------------------------------------- fereastra
-class ProposeDialog(QDialog):
-    COLS = ["Folosește", "Cadre (început · mijloc · sfârșit)", "Ora", "Clipuri", "Nume moment (editabil)", "Ce se vede (AI)"]
+THUMB_W, THUMB_H = 136, 77
 
-    def __init__(self, parent, files, ffmpeg: str, event: str = "nunta"):
+
+class FrameThumb(QWidget):
+    """Un cadru cu ora lui dedesubt. Click: meniu (moment nou de la acest clip / mărește). Dublu-click: mărește."""
+    split_requested = pyqtSignal(str)          # calea clipului de la care începe momentul nou
+    zoom_requested = pyqtSignal(object)        # md.Frame
+    wow_toggled = pyqtSignal(object)           # v7.6: cadrul (md.Frame) pe care s-a dat click pe stea
+
+    def __init__(self):
+        super().__init__()
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(1)
+        self.img = QLabel("…")
+        self.img.setFixedSize(THUMB_W, THUMB_H)
+        self.img.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.img.setStyleSheet("background: #E4E4E7; border-radius: 4px; color: #71717A;")
+        self.clock = QLabel("")
+        self.clock.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.clock.setStyleSheet("color: #27272A; font-size: 11px; font-weight: 600;")
+        lay.addWidget(self.img)
+        lay.addWidget(self.clock)
+        self.star = QToolButton(self.img)          # ☆/⭐/⭐⭐/⭐⭐⭐, în colțul din dreapta-sus al cadrului
+        self.star.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.star.clicked.connect(lambda: self.frame and self.wow_toggled.emit(self.frame))
+        self.star.setVisible(False)
+        self.frame = None
+        self.first_clip = False
+        self.set_wow(0)
+
+    def set_wow(self, stars: int, here: bool = False):
+        """`here` = steaua a fost pusă chiar pe acest cadru (bucata pentru Highlights se ia de aici)."""
+        self.wow = stars
+        self.star.setText(STAR_TEXT[stars] or "☆")
+        w = 26 if stars <= 1 else 14 + 16 * stars
+        self.star.setFixedSize(w, 24)
+        self.star.move(THUMB_W - w - 2, 2)
+        self.star.setStyleSheet(
+            "QToolButton { border: none; border-radius: 4px; font-size: 13px; "
+            + ("background: rgba(250, 204, 21, 0.92); color: #713F12; }" if stars
+               else "background: rgba(0, 0, 0, 0.45); color: white; }"))
+        self.star.setToolTip(STAR_HELP)
+        border = (" border: 3px solid #FACC15;" if here else " border: 2px dashed #FACC15;") if stars else ""
+        self.img.setStyleSheet("background: #E4E4E7; border-radius: 4px; color: #71717A;" + border)
+
+    def set_frame(self, fr, first_clip: bool, wow: int = 0, here: bool = False):
+        self.frame, self.first_clip = fr, first_clip
+        self.star.setVisible(True)
+        self.set_wow(wow, here)
+        pm = QPixmap(fr.path)
+        if not pm.isNull():
+            self.img.setPixmap(pm.scaled(self.img.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                         Qt.TransformationMode.SmoothTransformation))
+        self.clock.setText(f"🕒 {fr.time:%H:%M:%S}")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip(f"{fr.file.filename}\nclipul începe la {fr.clip_start:%H:%M:%S}\n"
+                        "Click: moment nou de aici / mărește")
+
+    def mousePressEvent(self, ev):
+        if not self.frame or ev.button() not in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton):
+            return
+        menu = QMenu(self)
+        split = menu.addAction(f"✂ Începe un moment nou de la acest clip ({self.frame.clip_start:%H:%M:%S})")
+        split.setEnabled(not self.first_clip)
+        if self.first_clip:
+            split.setText("✂ Momentul începe deja cu acest clip")
+        zoom = menu.addAction("🔍 Mărește cadrul")
+        chosen = menu.exec(QCursor.pos())
+        if chosen is split and not self.first_clip:
+            self.split_requested.emit(self.frame.file.path)
+        elif chosen is zoom:
+            self.zoom_requested.emit(self.frame)
+
+    def mouseDoubleClickEvent(self, ev):
+        if self.frame:
+            self.zoom_requested.emit(self.frame)
+
+
+class ProposeDialog(QDialog):
+    COLS = ["Folosește\n/ TOT", "Cadre (7, cu ora) — click pe un cadru: moment nou de aici", "Ora", "Clipuri",
+            "Nume moment (editabil)", "Ce se vede (AI)"]
+
+    def __init__(self, parent, files, ffmpeg: str, event: str = "nunta", whole_names=()):
         super().__init__(parent)
         self.setWindowTitle("🧭 Propune momente")
-        self.resize(1460, 860)
+        self.resize(1640, 900)
+        self.split_paths = set()                 # clipuri de la care utilizatorul a început un moment nou (✂)
+        self.chosen = set()                      # v7.52: primul clip al rândurilor bifate (rămân la Recalculează)
+        self.memo = {}                           # primul clip → (nume, descriere AI), păstrate la Recalculează
+        self.whole = set()                       # v7.7: primul clip al rândurilor „TOT” (rămân la Recalculează)
+        self.whole_names = {md.clean_name(n) for n in whole_names if n}   # momentele TOT deja alese (tab 02), după nume
+        # v7.6: stele pe clip: cale → (stele 0-3, secunda cadrului marcat). Shot Mark FX6 = ⭐ de la început.
+        self.wow = {f.path: (stars_of(f), getattr(f, "wow_at", None)) for f in files}
+        self.wow_start = dict(self.wow)
         self.files, self.ffmpeg = files, ffmpeg
         self.blocks: List[md.Block] = []
         self.frames_thread: Optional[FramesThread] = None
         self.naming_thread: Optional[NamingThread] = None
-        self.result_rows = []                    # [(nume, ora), ...] după „Pune în tabel”
+        self.result_rows = []                    # [(nume, ora, TOT), ...] după „Pune în tabel”
 
         lay = QVBoxLayout(self)
         intro = QLabel(
             "Programul împarte filmarea în momente acolo unde <b>toate camerele au fost oprite</b> mai mult decât pauza aleasă. "
-            "Uită-te la cadre și scrie numele fiecărui moment (sau apasă <b>🤖 Numește cu AI</b>). Debifează blocurile care nu "
-            "sunt momente separate: se lipesc de momentul dinainte. La final apasă <b>✔ Pune în tabelul de momente</b>.")
+            "<b>Bifează rândurile unde începe un moment</b> (toate vin debifate; „☑ Selectează tot” le bifează pe toate). "
+            "Un rând nebifat se lipește de momentul bifat dinaintea lui; primul rând e oricum începutul zilei. "
+            "Bifele și numele rămân când schimbi pauza și apeși „Recalculează”. "
+            "<b>TOT</b> = momentul intră întreg (toate clipurile netăiate, cu tot sunetul) în Highlights și Best Moment. "
+            "Scrie numele uitându-te la cadre (sau apasă <b>🤖 Numește cu AI</b>). <b>☆ pe un cadru</b>: click → ⭐ (WOW, prioritate în Highlights / "
+            "Best Moment) → ⭐⭐ (la începutul lor) → ⭐⭐⭐ (la sfârșit) → ☆. <b>Un moment nu a fost simțit?</b> Fiecare moment are 7 cadre cu "
+            "ora lor: dă click pe cadrul unde începe momentul nou și alege <b>✂ Începe un moment nou</b>. "
+            "La final apasă <b>✔ Pune în tabelul de momente</b>.")
         intro.setWordWrap(True)
         intro.setStyleSheet("background-color: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 8px; padding: 8px;")
         lay.addWidget(intro)
@@ -138,15 +237,24 @@ class ProposeDialog(QDialog):
         top = QHBoxLayout()
         top.addWidget(QLabel("Pauză minimă între momente:"))
         self.gap_spin = QDoubleSpinBox()
-        self.gap_spin.setRange(3, 120)
+        self.gap_spin.setRange(1, 120)
         self.gap_spin.setValue(15)
         self.gap_spin.setSuffix(" min")
         self.gap_spin.setDecimals(0)
-        self.gap_spin.setToolTip("Mai mică = mai multe momente, mai scurte. Mai mare = mai puține, mai lungi.")
+        self.gap_spin.setToolTip("Mai mică = mai multe momente, mai scurte (minim 1 min). Mai mare = mai puține, mai lungi.")
         top.addWidget(self.gap_spin)
         recalc = QPushButton("↻ Recalculează")
         recalc.clicked.connect(self.recompute)
         top.addWidget(recalc)
+        self.all_btn = QPushButton("☑ Selectează tot")
+        self.all_btn.setToolTip("Bifează (sau debifează) toate rândurile.")
+        self.all_btn.clicked.connect(self.toggle_all)
+        top.addWidget(self.all_btn)
+        self.unsplit_btn = QPushButton("⟲ Anulează împărțirile mele")
+        self.unsplit_btn.setToolTip("Șterge momentele începute de tine prin click pe cadre.")
+        self.unsplit_btn.clicked.connect(self.clear_splits)
+        self.unsplit_btn.setVisible(False)
+        top.addWidget(self.unsplit_btn)
         top.addSpacing(20)
         top.addWidget(QLabel("Eveniment:"))
         self.event_combo = QComboBox()
@@ -167,22 +275,23 @@ class ProposeDialog(QDialog):
 
         self.table = QTableWidget(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels(self.COLS)
-        self.table.verticalHeader().setDefaultSectionSize(104)
+        self.table.verticalHeader().setDefaultSectionSize(THUMB_H + 30)
         self.table.verticalHeader().setVisible(False)
         hh = self.table.horizontalHeader()
-        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        self.table.setColumnWidth(0, 118)                # bifa „Folosește” + căsuța „TOT” încap întregi
         hh.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
-        self.table.setColumnWidth(1, 3 * 172 + 12)
+        self.table.setColumnWidth(1, md.FRAMES_PER_BLOCK * (THUMB_W + 4) + 12)
         hh.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSectionResizeMode(4, QHeaderView.ResizeMode.Fixed)
-        self.table.setColumnWidth(4, 230)
+        self.table.setColumnWidth(4, 220)
         hh.setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
         lay.addWidget(self.table, 1)
 
         ai_box = QHBoxLayout()
         ai_note = QLabel(
-            "🤖 <b>Numește cu AI</b> trimite la Anthropic (Claude) câte 2-3 cadre mici din fiecare moment, ca să le pună nume. "
+            "🤖 <b>Numește cu AI</b> trimite la Anthropic (Claude) câte 3 cadre mici din fiecare moment (început, mijloc, sfârșit), ca să le pună nume. "
             "Pozele conțin oamenii de la eveniment. Costul e de câțiva cenți pe eveniment. Nimic nu pleacă fără să apeși butonul.")
         ai_note.setWordWrap(True)
         ai_note.setStyleSheet("color: #3F3F46;")
@@ -227,49 +336,74 @@ class ProposeDialog(QDialog):
         self.completer_model.setStringList(md.TYPICAL_NAMES.get(self.event_kind(), []))
 
     def _stop_frames(self):
-        if self.frames_thread and self.frames_thread.isRunning():
-            self.frames_thread.cancel()
-            self.frames_thread.wait(30000)
+        if self.frames_thread:
+            try:                                  # semnalele rămase de la rularea veche nu mai ajung la tabelul nou
+                self.frames_thread.one.disconnect()
+                self.frames_thread.done.disconnect()
+            except TypeError:
+                pass
+            if self.frames_thread.isRunning():
+                self.frames_thread.cancel()
+                self.frames_thread.wait(30000)
 
     def recompute(self):
         self._stop_frames()
-        old = {b.start: (b.name, b.description) for b in self.blocks}
-        self.blocks = md.detect_blocks(self.files, self.gap_spin.value())
+        self._remember()
+        # rândurile bifate rămân începuturi de moment și la o pauză mai mare
+        self.blocks = md.detect_blocks(self.files, self.gap_spin.value(), self.split_paths | self.chosen)
+        self.unsplit_btn.setVisible(bool(self.split_paths))
         for b in self.blocks:
-            b.name, b.description = old.get(b.start, ("", ""))
+            b.name, b.description = self.memo.get(self.block_key(b), ("", ""))
+            if self.whole_names and md.clean_name(b.name or md.default_name(b)) in self.whole_names:
+                self.whole.add(self.block_key(b))
         self.count_label.setText(f"{len(self.blocks)} momente găsite")
+        self.table.clearContents()                # rândurile vechi (cu cadrele lor) se șterg de tot
+        self.table.setRowCount(0)
         self.table.setRowCount(len(self.blocks))
         for row, b in enumerate(self.blocks):
             use = QCheckBox()
-            use.setChecked(True)
-            use.setToolTip("Debifat: blocul se lipește de momentul dinainte.")
+            use.setChecked(self.block_key(b) in self.chosen)
+            use.setToolTip("Bifat: aici începe un moment. Debifat: blocul se lipește de momentul bifat dinainte.")
+            use.toggled.connect(lambda on, key=self.block_key(b): self._set_chosen(key, on))
             holder = QWidget()
             hl = QHBoxLayout(holder)
             hl.setContentsMargins(8, 0, 0, 0)
             hl.addWidget(use)
+            tot = QCheckBox("TOT")
+            tot.setChecked(self.block_key(b) in self.whole)
+            tot.setToolTip("TOT: momentul intră întreg în Highlights și Best Moment (toate clipurile netăiate, cu tot "
+                           "sunetul, la locul lui). La durata totală se socotește 10 s.")
+            tot.toggled.connect(lambda on, key=self.block_key(b): self._set_whole(key, on))
+            hl.addWidget(tot)
             self.table.setCellWidget(row, 0, holder)
             holder.use = use
+            holder.tot = tot
 
             pics = QWidget()
             pl = QHBoxLayout(pics)
             pl.setContentsMargins(4, 2, 4, 2)
             pl.setSpacing(4)
-            pics.labels = []
+            pics.thumbs = []
             for _ in range(md.FRAMES_PER_BLOCK):
-                lbl = QLabel("…")
-                lbl.setFixedSize(168, 95)
-                lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                lbl.setStyleSheet("background: #E4E4E7; border-radius: 4px; color: #71717A;")
-                pl.addWidget(lbl)
-                pics.labels.append(lbl)
+                th = FrameThumb()
+                th.split_requested.connect(self.split_at)
+                th.zoom_requested.connect(self.zoom)
+                th.wow_toggled.connect(self.toggle_wow)
+                pl.addWidget(th)
+                pics.thumbs.append(th)
+            pics.labels = [th.img for th in pics.thumbs]
+            pl.addStretch()
             self.table.setCellWidget(row, 1, pics)
 
-            gap = f"\npauză înainte: {b.gap_before_min:.0f} min" if b.gap_before_min else ""
+            if b.split_by_user:
+                gap = "\n✂ început ales de tine"
+            else:
+                gap = f"\npauză înainte: {b.gap_before_min:.0f} min" if b.gap_before_min else ""
             t = QTableWidgetItem(f"{b.start:%H:%M} – {b.end:%H:%M}\n({b.minutes} min){gap}")
             t.setFlags(t.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.table.setItem(row, 2, t)
             n_v = len(b.videos)
-            c = QTableWidgetItem(f"{len(b.files)} fișiere\n{n_v} video")
+            c = QTableWidgetItem(self._count_text(b))
             c.setFlags(c.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.table.setItem(row, 3, c)
 
@@ -285,26 +419,152 @@ class ProposeDialog(QDialog):
             d.setFlags(d.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self.table.setItem(row, 5, d)
 
+        self._update_all_btn()
         self.progress.setRange(0, max(1, len(self.blocks)))
         self.progress.setValue(0)
-        self.status.setText("Scot câte 3 cadre din fiecare moment ...")
+        self.status.setText(f"Scot câte {md.FRAMES_PER_BLOCK} cadre din fiecare moment ...")
         self.frames_thread = FramesThread(self.blocks, self.ffmpeg)
         self.frames_thread.one.connect(self._show_frames)
         self.frames_thread.done.connect(lambda: self.status.setText("Cadrele sunt gata."))
         self.frames_thread.start()
 
     def _show_frames(self, i: int):
+        if self.sender() is not None and self.sender() is not self.frames_thread:
+            return                                # cadre de la o rulare oprită (înainte de Recalculează)
         self.progress.setValue(i + 1)
         if i >= self.table.rowCount():
             return
         pics = self.table.cellWidget(i, 1)
-        for lbl, path in zip(pics.labels, self.blocks[i].frames):
-            pm = QPixmap(path)
-            if not pm.isNull():
-                lbl.setPixmap(pm.scaled(lbl.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-                lbl.setToolTip(path)
-        for lbl in pics.labels[len(self.blocks[i].frames):]:
-            lbl.setText("fără video")
+        b = self.blocks[i]
+        first = b.spans[0][2].path if b.spans else None
+        for th, fr in zip(pics.thumbs, b.frame_info):
+            th.set_frame(fr, fr.file.path == first, *self._wow_for(fr))
+        if not b.frame_info:
+            pics.thumbs[0].img.setText("fără video")
+        for th in pics.thumbs[max(1, len(b.frame_info)):]:
+            th.setVisible(False)
+
+    # ------------------------------------------------------------------
+    @staticmethod
+    def block_key(b) -> str:
+        """Un rând se recunoaște după primul lui clip (același la orice pauză aleasă)."""
+        return b.spans[0][2].path if b.spans else (b.files[0].path if b.files else str(b.start))
+
+    def _remember(self):
+        """Numele scrise și descrierile AI, după primul clip al rândului."""
+        for row, b in enumerate(self.blocks):
+            w = self.table.cellWidget(row, 4)
+            if w is not None:
+                b.name = md.clean_name(w.text()) if w.text().strip() else ""
+            self.memo[self.block_key(b)] = (b.name, b.description)
+
+    def _set_chosen(self, key: str, on: bool):
+        if on:
+            self.chosen.add(key)
+        else:
+            self.chosen.discard(key)
+        self._update_all_btn()
+
+    def _set_whole(self, key: str, on: bool):
+        if on:
+            self.whole.add(key)
+        else:
+            self.whole.discard(key)
+
+    def _checks(self):
+        return [self.table.cellWidget(r, 0).use for r in range(self.table.rowCount()) if self.table.cellWidget(r, 0)]
+
+    def _update_all_btn(self):
+        checks = self._checks()
+        self.all_btn.setText("☐ Deselectează tot" if checks and all(c.isChecked() for c in checks) else "☑ Selectează tot")
+
+    def toggle_all(self):
+        checks = self._checks()
+        on = not (checks and all(c.isChecked() for c in checks))
+        for c in checks:
+            c.setChecked(on)
+        self._update_all_btn()
+
+    def split_at(self, path: str):
+        """Momentul nou începe cu clipul ales (și e bifat); numele scrise deja rămân."""
+        self.split_paths.add(path)
+        self.chosen.add(path)
+        self.recompute()
+        self.status.setText("✂ Moment nou adăugat și bifat. Dă-i un nume. (⟲ Anulează împărțirile mele îl scoate.)")
+
+    def clear_splits(self):
+        self.chosen -= self.split_paths
+        self.split_paths.clear()
+        self.recompute()
+
+    @staticmethod
+    def _frame_offset(fr) -> float:
+        return round(max(0.0, (fr.time - fr.clip_start).total_seconds()), 2)
+
+    def _wow_for(self, fr):
+        stars, at = self.wow.get(fr.file.path, (0, None))
+        return stars, bool(stars) and at is not None and abs(at - self._frame_offset(fr)) < 0.5
+
+    def _count_text(self, b) -> str:
+        levels = [self.wow.get(f.path, (0, None))[0] for f in b.videos]
+        parts = [f"{STAR_TEXT[k]} {levels.count(k)}" for k in (1, 2, 3) if levels.count(k)]
+        return f"{len(b.files)} fișiere\n{len(b.videos)} video" + ("\n" + " · ".join(parts) if parts else "")
+
+    def toggle_wow(self, fr):
+        """Click pe stea: ☆ → ⭐ → ⭐⭐ → ⭐⭐⭐ → ☆ pentru clipul cadrului; bucata se ia în jurul acestui cadru."""
+        path = fr.file.path
+        stars, at = self.wow.get(path, (0, None))
+        here = self._frame_offset(fr)
+        if stars and at is not None and abs(at - here) >= 0.5:
+            stars -= 1                            # steaua era pe alt cadru al clipului: o mută aici, la același nivel
+        stars = (stars + 1) % 4
+        self.wow[path] = (stars, here if stars else None)
+        self._refresh_wow(path)
+        name = os.path.basename(path)
+        self.status.setText(f"{STAR_TEXT[stars]} {name} (cadrul de la {fr.time:%H:%M:%S})" if stars
+                            else f"☆ {name}: fără stea")
+        return stars
+
+    def _refresh_wow(self, path: str):
+        for row in range(self.table.rowCount()):
+            pics = self.table.cellWidget(row, 1)
+            for th in getattr(pics, "thumbs", []):
+                if th.frame is not None and th.frame.file.path == path:
+                    th.set_wow(*self._wow_for(th.frame))
+            if row < len(self.blocks) and self.table.item(row, 3) is not None:
+                self.table.item(row, 3).setText(self._count_text(self.blocks[row]))
+
+    def wow_changes(self) -> dict:
+        """Doar clipurile schimbate în fereastră: {cale: (stele, secunda cadrului)}."""
+        return {p: v for p, v in self.wow.items() if v != self.wow_start.get(p, (0, None))}
+
+    def zoom(self, fr):
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"{fr.file.filename} · {fr.time:%H:%M:%S}")
+        lay = QVBoxLayout(dlg)
+        lbl = QLabel()
+        pm = QPixmap(fr.path)
+        if not pm.isNull():
+            lbl.setPixmap(pm.scaledToWidth(min(960, max(480, pm.width() * 2)), Qt.TransformationMode.SmoothTransformation))
+        lay.addWidget(lbl)
+        cap = QLabel(f"🕒 {fr.time:%H:%M:%S} · clipul {fr.file.filename} începe la {fr.clip_start:%H:%M:%S}")
+        lay.addWidget(cap)
+        row = QHBoxLayout()
+        star = QPushButton()
+
+        def show_star():
+            n = self.wow.get(fr.file.path, (0, None))[0]
+            star.setText((STAR_TEXT[n] + "  (click: următorul nivel)") if n else "☆ Marchează WOW (click)")
+        star.setToolTip(STAR_HELP)
+        star.clicked.connect(lambda: (self.toggle_wow(fr), show_star()))
+        show_star()
+        row.addWidget(star)
+        row.addStretch()
+        ok = QPushButton("Închide")
+        ok.clicked.connect(dlg.accept)
+        row.addWidget(ok)
+        lay.addLayout(row)
+        dlg.exec()
 
     # ------------------------------------------------------------------
     def name_with_ai(self):
@@ -341,10 +601,13 @@ class ProposeDialog(QDialog):
     def apply(self):
         rows = []
         for row, b in enumerate(self.blocks):
+            tot = self.table.cellWidget(row, 0).tot.isChecked()
             if not self.table.cellWidget(row, 0).use.isChecked() and rows:
-                continue                          # debifat: se lipește de momentul dinainte
+                if tot:                           # debifat: se lipește de momentul dinainte, care devine TOT
+                    rows[-1] = rows[-1][:2] + (True,)
+                continue
             text = self.table.cellWidget(row, 4).text().strip()
-            rows.append((md.clean_name(text) or md.default_name(b), b.slot_time()))
+            rows.append((md.clean_name(text) or md.default_name(b), b.slot_time(), tot))
         if not rows:
             QMessageBox.warning(self, "Propune momente", "Nu am găsit niciun moment.")
             return

@@ -1,5 +1,5 @@
 """
-Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 07.5)
+Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 07.7)
 - Fișierele rămân pe loc pe disc: nu se copiază și nu se mută nimic; în DaVinci Resolve doar se importă.
 - Momentele (inclusiv „00 MOMENTE WOW”) devin Smart Bins în Resolve, din Keywords puse pe fiecare clip și sunet.
 - Culoarea momentului = Clip Color pe clipuri și sunete; clipurile WOW sunt VERZI (Green).
@@ -30,10 +30,10 @@ from help_text import HELP_RO, HELP_EN
 from media_organizer import (
     MediaScanner, ClusteringEngine, WOW_KEYWORD, TIMELINE_NONE, TIMELINE_SYNC, TIMELINE_PACKED,
     MediaFile, MomentCluster, EventSlot, DAVINCI_COLORS, DEFAULT_COLOR_SEQUENCE,
-    OperationCancelled, find_moments_file, read_moments_file
+    OperationCancelled, find_moments_file, read_moments_file, stars_of, set_wow_stars, STAR_TEXT
 )
 from resolve_timeline import (
-    TimelineOptions, TimelineError, TimelineCancelled, build_plan, build_in_resolve, save_plan_json, build_highlight_plan, build_best_moment_plan,
+    TimelineOptions, TimelineError, TimelineCancelled, build_plan, build_in_resolve, save_plan_json, build_highlight_plan, build_best_moment_plan, whole_moment_warning,
     arrange_main, audio_sources, append_drone, correct_moments, tag_in_resolve, moment_plan, moment_timeline_name, TIMELINES_BIN,
     SYNC_WAVEFORM, SYNC_METADATA, SYNC_TIMECODE, SYNC_COMBINED, MASTER_CHOICES, FFMPEG_BIN
 )
@@ -521,7 +521,7 @@ class TimelineThread(QThread):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Organizare Media — Varianta 07.5")
+        self.setWindowTitle("Organizare Media — Varianta 07.7")
         self.setWindowIcon(QIcon(resource_path("assets/app.ico")))
         self.resize(1400, 940)
         self.setMinimumSize(1100, 720)
@@ -576,7 +576,7 @@ class MainWindow(QMainWindow):
 
         brand_copy = QVBoxLayout()
         brand_copy.setSpacing(2)
-        title_label = QLabel("Organizare Media · Varianta 07.5")
+        title_label = QLabel("Organizare Media · Varianta 07.7")
         title_label.setObjectName("appTitle")
         subtitle_label = QLabel("Organizează, sincronizează și pregătește materialul pentru DaVinci Resolve")
         subtitle_label.setObjectName("appSubtitle")
@@ -590,7 +590,7 @@ class MainWindow(QMainWindow):
         help_btn.clicked.connect(self.show_help)
         header_layout.addWidget(help_btn)
         header_layout.addSpacing(10)
-        version_badge = QLabel("MEDIA WORKFLOW  ·  7.5.0")
+        version_badge = QLabel("MEDIA WORKFLOW  ·  7.7.0")
         version_badge.setObjectName("versionBadge")
         header_layout.addWidget(version_badge)
         main_layout.addLayout(header_layout)
@@ -723,12 +723,18 @@ class MainWindow(QMainWindow):
         self.moments_table.setAlternatingRowColors(True)
         self.moments_table.setShowGrid(False)
         self.moments_table.verticalHeader().setDefaultSectionSize(38)
-        self.moments_table.setColumnCount(9)
+        self.moments_table.setColumnCount(10)
         self.moments_table.setHorizontalHeaderLabels([
             "Index", "Nume Moment (editabil)", "Culoare DaVinci (editabilă)", "Interval / Repere",
             "Surse (Video / Lav / DJ / Amb / Foto)", "Dispozitive & ⭐ WOW",
-            "Best Moment: minim (s)", "Best Moment: maxim (s)", "Timeline separat"
+            "Best Moment: minim (s)", "Best Moment: maxim (s)", "Timeline separat", "TOT"
         ])
+        self.moments_table.horizontalHeaderItem(9).setToolTip(
+            "TOT: momentul intră întreg în Highlights și Best Moment, la locul lui: toate clipurile netăiate, cu sunetul\n"
+            "camerei și sunetele externe de sub ele; camerele care filmează deodată rămân una sub alta.\n"
+            "La durata totală se socotește 10 s; restul duratei se împarte între celelalte momente.")
+        self.moments_table.horizontalHeader().setSectionResizeMode(9, QHeaderView.ResizeMode.Fixed)
+        self.moments_table.setColumnWidth(9, 80)        # „TOT” se vede întreg
         self.moments_table.horizontalHeaderItem(8).setToolTip(
             "Nimic bifat = momentul nu primește timeline separat (implicit).\n"
             "Sincronizat: fiecare clip la poziția lui reală, golurile păstrate, camerele una peste alta; sunetele întregi.\n"
@@ -955,6 +961,14 @@ class MainWindow(QMainWindow):
         self.hl_clip_max_spin.setSuffix(" s")
         self.hl_clip_max_spin.setToolTip("Plafon maxim pentru fiecare secvență din timeline-ul de highlight-uri.")
         hl_layout.addWidget(self.hl_clip_max_spin)
+        self.hl_single_check = QCheckBox("Un singur track video")
+        self.hl_single_check.setChecked(False)
+        self.hl_single_check.setToolTip(
+            "Bifat: toate bucățile stau pe V1, una după alta (sunetul camerei pe A1).\n"
+            "Momentele TOT își păstrează camerele care filmează deodată una sub alta (V1, V2).\n"
+            "Nebifat: 3 piste video, ca până acum (momentul propriu / vecin apropiat / vecin îndepărtat).")
+        hl_layout.addSpacing(10)
+        hl_layout.addWidget(self.hl_single_check)
         main_layout.addWidget(hl_box)
 
         bm_box = QGroupBox("04   BEST MOMENT · selecție concentrată pe zone")
@@ -983,6 +997,11 @@ class MainWindow(QMainWindow):
         self.bm_clip_max_spin.setSuffix(" s")
         self.bm_clip_max_spin.setToolTip("Plafon maxim pentru fiecare secvență Best Moment; valorile mai mici din tabelul de momente se păstrează.")
         bm_layout.addWidget(self.bm_clip_max_spin)
+        self.bm_single_check = QCheckBox("Un singur track video")
+        self.bm_single_check.setChecked(False)
+        self.bm_single_check.setToolTip(self.hl_single_check.toolTip())
+        bm_layout.addSpacing(10)
+        bm_layout.addWidget(self.bm_single_check)
         main_layout.addWidget(bm_box)
 
         # 4. Bara de Jos: Butoane Acțiune & Progres
@@ -1090,7 +1109,7 @@ class MainWindow(QMainWindow):
     def show_help(self):
         """Ghidul complet, în română sau engleză."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help / Ajutor — Organizare Media 7.5.0")
+        dlg.setWindowTitle("Help / Ajutor — Organizare Media 7.7.0")
         dlg.resize(980, 760)
         lay = QVBoxLayout(dlg)
         top = QHBoxLayout()
@@ -1220,7 +1239,7 @@ class MainWindow(QMainWindow):
         for row, c in enumerate(self.clusters):
             if c.is_drone:
                 continue
-            item = {"mode": c.timeline_mode}
+            item = {"mode": c.timeline_mode, "whole": bool(c.keep_whole)}
             lo_w, hi_w = self.moments_table.cellWidget(row, 6), self.moments_table.cellWidget(row, 7)
             if isinstance(lo_w, QDoubleSpinBox) and isinstance(hi_w, QDoubleSpinBox):
                 item["bm_min"], item["bm_max"] = lo_w.value(), hi_w.value()
@@ -1477,6 +1496,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(0)
         self.scanned_files = files
         self._scanned_key = folder_key(self.src_edit.text())
+        self._apply_saved_wow(files)
         self.log(f"🧭 {len(files)} fișiere citite.")
         self._open_propose_dialog(files)
 
@@ -1484,9 +1504,15 @@ class MainWindow(QMainWindow):
         from propose_dialog import ProposeDialog
         first = self.schedule_table.cellWidget(0, 0) if self.schedule_table.rowCount() else None
         event = "botez" if first is not None and "acasa_pregatiri" in first.text().lower() else "nunta"
-        dlg = ProposeDialog(self, files, FFMPEG_BIN, event)
+        whole_names = [re.sub(r"^\d+_", "", n) for n, ch in self.saved_choices().items() if isinstance(ch, dict) and ch.get("whole")]
+        dlg = ProposeDialog(self, files, FFMPEG_BIN, event, whole_names)
         self._propose_dialog = dlg                 # pentru teste
-        if dlg.exec() != QDialog.DialogCode.Accepted or not dlg.result_rows:
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        changes = dlg.wow_changes()
+        if changes:
+            self._apply_wow_changes(changes)
+        if not dlg.result_rows:
             return
         if self.schedule_table.rowCount() and not self._confirm(
                 "Propune momente", f"Înlocuiesc tabelul de momente cu cele {len(dlg.result_rows)} momente propuse?\n"
@@ -1494,13 +1520,71 @@ class MainWindow(QMainWindow):
             return
         self.apply_proposed(dlg.result_rows)
 
+    # ---------- ⭐ stele pe clipuri (v7.6), ținute minte pe folder ----------
+    def _saved_wow(self) -> dict:
+        entry = load_store().get("folders", {}).get(folder_key(self.src_edit.text()), {})
+        return entry.get("wow", {}) if isinstance(entry.get("wow", {}), dict) else {}
+
+    def _remember_wow(self, changes: dict):
+        """changes = {cale: (stele, secunda cadrului)}; se scriu în program_momente.json, la folderul sursă."""
+        key = folder_key(self.src_edit.text())
+        if not key:
+            return
+        store = load_store()
+        entry = store.setdefault("folders", {}).setdefault(key, {})
+        saved = entry.setdefault("wow", {})
+        for path, (stars, at) in changes.items():
+            saved[path] = [int(stars), at]
+        write_store(store)
+
+    def _apply_saved_wow(self, files) -> int:
+        """După fiecare scanare: stelele puse de utilizator (în „Propune momente” sau în tab-ul 03) revin pe clipuri."""
+        saved = self._saved_wow()
+        n = 0
+        for f in files:
+            if f.path in saved and f.file_type == "Video":
+                stars, at = (list(saved[f.path]) + [None])[:2]
+                set_wow_stars(f, stars, at)
+                n += 1
+        return n
+
+    def _apply_wow_changes(self, changes: dict):
+        by_path = {f.path: f for f in self.scanned_files}
+        for path, (stars, at) in changes.items():
+            if path in by_path:
+                set_wow_stars(by_path[path], stars, at)
+        self._remember_wow(changes)
+        counts = [sum(1 for v in changes.values() if v[0] == k) for k in (1, 2, 3)]
+        self.log("⭐ Stele din „Propune momente”: " + ", ".join(
+            f"{STAR_TEXT[k]} {c}" for k, c in zip((1, 2, 3), counts) if c) + (f", ☆ scoase {sum(1 for v in changes.values() if not v[0])}"
+                                                                           if any(not v[0] for v in changes.values()) else ""))
+        if self.clusters:
+            self.populate_files_table()
+
     def apply_proposed(self, rows):
-        """rows = [(nume, „HH:MM:SS”), ...] în ordinea orei; devin rândurile tab-ului 01 (cu numerotare și culori)."""
+        """rows = [(nume, „HH:MM:SS”[, TOT]), ...] în ordinea orei; devin rândurile tab-ului 01 (cu numerotare și culori).
+        v7.7: „TOT” ales în fereastră se scrie la alegerile momentului (tab 02), după nume."""
         self.clear_schedule()
-        for idx, (name, t) in enumerate(rows):
-            self.add_schedule_row(f"{idx + 1:02d}_{name}", t, "", "", "", "",
+        whole = {}
+        for idx, row in enumerate(rows):
+            name, t = row[0], row[1]
+            full = f"{idx + 1:02d}_{name}"
+            whole[full] = bool(row[2]) if len(row) > 2 else False
+            self.add_schedule_row(full, t, "", "", "", "",
                                   DEFAULT_COLOR_SEQUENCE[idx % len(DEFAULT_COLOR_SEQUENCE)])
+        for c in self.clusters:
+            if c.name in whole:
+                c.keep_whole = whole[c.name]
         self.save_program()
+        key = folder_key(self.src_edit.text())
+        if key:
+            store = load_store()
+            choices = store.setdefault("folders", {}).setdefault(key, {}).setdefault("moments", {})
+            for full, on in whole.items():
+                choices.setdefault(full, {})["whole"] = on
+            write_store(store)
+        if any(whole.values()):
+            self.log("🎬 TOT (întregi în Highlights / Best Moment): " + ", ".join(n for n, on in whole.items() if on))
         self.tab_widget.setCurrentIndex(0)
         self.log(f"🧭 Am pus {len(rows)} momente propuse în tabel. Verifică-le, apoi apasă „1. Scanează și Aplică”.")
 
@@ -1617,7 +1701,9 @@ class MainWindow(QMainWindow):
         if skipped:
             self.log(f"Ignorate (proxy / cache): {len(skipped)} elemente, ex. {skipped[0]}")
         wow_detected = sum(1 for f in files if f.is_wow_moment)
-        self.log(f"Scanare gata: {len(files)} fișiere găsite. (⭐ Markere FX6 găsite: {wow_detected})")
+        restored = self._apply_saved_wow(files)
+        self.log(f"Scanare gata: {len(files)} fișiere găsite. (⭐ Markere FX6 găsite: {wow_detected})"
+                 + (f" · stele puse de tine: {restored}" if restored else ""))
 
         self.clusters = ClusteringEngine.cluster_by_schedule(files, schedule, sync_time_of_day=True)
         self.log(f"Grupare realizată cu succes: {len(self.clusters)} momente conțin fișiere!")
@@ -1752,6 +1838,8 @@ class MainWindow(QMainWindow):
             ch = saved.get(c.name)
             if ch and not c.is_drone and ch.get("mode") in (TIMELINE_NONE, TIMELINE_SYNC, TIMELINE_PACKED):
                 c.timeline_mode = ch["mode"]
+            if ch and not c.is_drone and "whole" in ch:
+                c.keep_whole = bool(ch["whole"])
         self.moments_table.setRowCount(len(self.clusters))
         for row, c in enumerate(self.clusters):
             idx_item = QTableWidgetItem(f"{c.index:02d}")
@@ -1798,6 +1886,10 @@ class MainWindow(QMainWindow):
             self.moments_table.setItem(row, 4, st_item)
 
             self.moments_table.setCellWidget(row, 8, self._timeline_choice(c))
+            if c.is_drone:
+                self.moments_table.removeCellWidget(row, 9)
+            else:
+                self.moments_table.setCellWidget(row, 9, self._whole_choice(c))
 
             wow_badge = f" [⭐ {c.wow_count} WOW]" if c.wow_count > 0 else ""
             dev_str = ", ".join(c.devices) + wow_badge
@@ -1807,6 +1899,23 @@ class MainWindow(QMainWindow):
                 dev_item.setForeground(QColor("#047857"))
             self.moments_table.setItem(row, 5, dev_item)
         self._populating_moments = False
+
+    def _whole_choice(self, cluster):
+        """v7.7: căsuța „TOT” a momentului (se ține minte pe folder, ca restul alegerilor din tab-ul 02)."""
+        box = QWidget()
+        lay = QHBoxLayout(box)
+        lay.setContentsMargins(10, 0, 6, 0)
+        cb = QCheckBox("TOT")
+        cb.setChecked(bool(cluster.keep_whole))
+        cb.setToolTip("Momentul intră întreg în Highlights și Best Moment (clipuri netăiate, cu tot sunetul, la locul lui).")
+
+        def on_toggle(on):
+            cluster.keep_whole = bool(on)
+            self.schedule_changed()
+        cb.toggled.connect(on_toggle)
+        lay.addWidget(cb)
+        box.whole_check = cb
+        return box
 
     def _timeline_choice(self, cluster):
         """Două butoane radio care se pot debifa: „Sincronizat” și „Lipite”; niciunul bifat = fără timeline separat."""
@@ -1840,12 +1949,13 @@ class MainWindow(QMainWindow):
     def populate_files_table(self):
         self.files_table.setRowCount(len(self.scanned_files))
         for row, f in enumerate(self.scanned_files):
-            wow_cb = QCheckBox("⭐" if f.is_wow_moment else "")
-            wow_cb.setChecked(f.is_wow_moment)
-            if f.is_wow_moment:
-                wow_cb.setStyleSheet("color: #1D4ED8; font-weight: 600;")
-                wow_cb.setToolTip(f"Clip WOW! {f.wow_reason}")
-            wow_cb.toggled.connect(lambda checked, idx=row: self.toggle_file_wow(idx, checked))
+            wow_cb = QComboBox()                  # v7.6: nivelul de stele (0 / ⭐ / ⭐⭐ / ⭐⭐⭐)
+            for k in range(4):
+                wow_cb.addItem(STAR_TEXT[k] or "—", k)
+            wow_cb.setCurrentIndex(stars_of(f))
+            wow_cb.setToolTip("⭐ = WOW (verde, „00 MOMENTE WOW”) și prioritate în Highlights / Best Moment; "
+                              "⭐⭐ = la începutul lor; ⭐⭐⭐ = la sfârșitul lor." + (f"\n{f.wow_reason}" if f.wow_reason else ""))
+            wow_cb.currentIndexChanged.connect(lambda level, idx=row: self.toggle_file_wow(idx, level))
             
             cb_container = QWidget()
             cb_layout = QHBoxLayout(cb_container)
@@ -1879,21 +1989,20 @@ class MainWindow(QMainWindow):
                 col_item.setForeground(QColor("#047857"))
             self.files_table.setItem(row, 8, col_item)
 
-    def toggle_file_wow(self, file_idx: int, is_checked: bool):
+    def toggle_file_wow(self, file_idx: int, level):
+        """Tab 03: 0 = fără; 1-3 stele (True/False = 1/0, ca înainte)."""
         if 0 <= file_idx < len(self.scanned_files):
             f = self.scanned_files[file_idx]
-            f.is_wow_moment = is_checked
-            f.davinci_color = "Green" if is_checked else "Orange"
-            f.wow_reason = "Marcat manual de utilizator" if is_checked else ""
-
-            c_name = "Green" if is_checked else f.davinci_color
+            level = int(level)
+            set_wow_stars(f, level, getattr(f, "wow_at", None) if level else None)
+            self._remember_wow({f.path: (level, f.wow_at)})
+            c_name = "Green" if level else f.davinci_color
             hex_code = DAVINCI_COLORS.get(c_name, "#ffffff")
             col_item = QTableWidgetItem(create_color_icon(hex_code), c_name)
-            if is_checked:
+            if level:
                 col_item.setForeground(QColor("#047857"))
             self.files_table.setItem(file_idx, 8, col_item)
-            
-            self.log(f"{'⭐ Marcat ca WOW' if is_checked else 'Eliminat din WOW'}: {f.filename} (Culoare DaVinci: {c_name})")
+            self.log(f"{STAR_TEXT[level] + ' WOW' if level else 'Eliminat din WOW'}: {f.filename} (Culoare DaVinci: {c_name})")
 
     def start_execution(self):
         if not self.clusters:
@@ -2003,6 +2112,9 @@ class MainWindow(QMainWindow):
             best_default_min_seconds=1.5,
             best_default_max_seconds=float(self.bm_clip_max_spin.value()),
             best_clip_max_seconds=float(self.bm_clip_max_spin.value()),
+            whole_moments=tuple(c.name for c in self.clusters if c.keep_whole and not c.is_drone),
+            highlight_single_track=self.hl_single_check.isChecked(),
+            best_single_track=self.bm_single_check.isChecked(),
         )
         used = [c for c in self.clusters if options.include_drone or not c.is_drone]
         n_files = sum(len(c.files) for c in used)
@@ -2043,7 +2155,26 @@ class MainWindow(QMainWindow):
             lines.append("• Modul Waveform caută repere audio între fișiere și poate dura câteva minute.")
         elif options.sync_mode == SYNC_COMBINED:
             lines.append("• Modul combinat păstrează ordinea TC/BWF și aliniază ceasurile aparatelor cu waveform; poate dura câteva minute.")
+        if options.whole_moments and (options.make_highlights or options.make_best_moment):
+            lines.append(f"• TOT (întregi în Highlights / Best Moment, socotite câte {options.whole_count_seconds:g} s): "
+                         + ", ".join(options.whole_moments) + ".")
+        singles = [n for n, on in (("Highlights", options.make_highlights and options.highlight_single_track),
+                                   ("Best Moment", options.make_best_moment and options.best_single_track)) if on]
+        if singles:
+            lines.append("• Un singur track video: " + ", ".join(singles) + ".")
         lines += ["", "Continui?"]
+        warns = [w for w in (
+            whole_moment_warning(options.highlight_total_seconds if options.make_highlights else None,
+                                 len(options.whole_moments), "Highlights", options.whole_count_seconds),
+            whole_moment_warning(options.best_total_seconds if options.make_best_moment else None,
+                                 len(options.whole_moments), "Best Moment", options.whole_count_seconds)) if w]
+        if warns:
+            for w in warns:
+                self.log(w)
+            if not self._confirm("Momente TOT și durata cerută", "\n\n".join(warns) +
+                                 "\n\nContinui așa (momentele TOT intră întregi) sau anulezi ca să schimbi durata?", "Continuă"):
+                self.log("Timeline anulat: durata cerută e prea mică pentru momentele TOT.")
+                return
         if not self._confirm("Confirmare Timeline DaVinci Resolve", "\n".join(lines), "Creează timeline"):
             self.log("Timeline anulat înainte de pornire.")
             return
@@ -2141,9 +2272,9 @@ class MainWindow(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    app.setApplicationName("Organizare Media Varianta 07.5")
-    app.setApplicationVersion("7.5.0")
-    app.setOrganizationName("Organizare Media Varianta 07.5")
+    app.setApplicationName("Organizare Media Varianta 07.7")
+    app.setApplicationVersion("7.7.0")
+    app.setOrganizationName("Organizare Media Varianta 07.7")
     apply_light_theme(app)
     window = MainWindow()
     window.show()

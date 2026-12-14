@@ -863,3 +863,47 @@ Ce s-a făcut (folder nou `Varianta 07.5`, copiat din Varianta 07; v7.1.0 rămâ
 - Test în Resolve real, proiectul de test al utilizatorului, timeline-uri NOI: `Timeline_Sincron_v75` (o pistă video, 180 de clipuri în ordine, 0117 după 0116, 0 suprapuneri) și `Timeline_Sincron_v75_FaraGoluri` (27 min 48 s, 0 goluri, 0 suprapuneri, toate clipurile legate de sunetul lor). Timeline-urile vechi nu au fost atinse.
 
 — Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: Varianta 07.5 v7.5.0 (salturi TC, lipire pe blocuri, raport cu scroll).
+
+## 2026-12-14 (6) — Varianta 07.51 / v7.5.1 (Claude Code, PC utilizator) — NEURCATĂ pe GitHub
+
+Cererea: „Propune momente” mai complex. Fiecare moment are 7 poze cu ora lor, ca utilizatorul să poată despărți singur momentele pe care programul nu le simte. Pauza minimă poate coborî la 1 minut. Varianta nouă (07.51) nu se urcă pe GitHub.
+- `moment_detect.py`: `frame_points` (7 puncte pe timpul filmat; pauzele din moment nu consumă cadre; la camere suprapuse, pe rând), `Frame` (cale, oră, clip, început clip), `extract_frames` (cache pe clip + secundă), `ai_frames` (3 cadre la Claude), `detect_blocks(..., splits)`, `slot_time` fără margine negativă la blocuri suprapuse.
+- `propose_dialog.py`: `FrameThumb` (cadru + 🕒 oră; click = meniu „✂ Începe un moment nou de la acest clip” / „🔍 Mărește”; dublu-click = mărește), „⟲ Anulează împărțirile mele”, pauza 1–120 min, numele scrise rămân după împărțire.
+- Test: `test_propune_momente.py` extins (7 cadre, ordine, ora în clip, split, 1 min, fereastra). Toate testele trec (3.13 și 3.14).
+- Pe materialul real de test (15 min): primul moment 12:41–14:26 conținea două scene. Click pe cadrul de la 13:53 → 85 + 30 de clipuri.
+
+— Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: Varianta 07.51 v7.5.1 (Propune momente: 7 cadre cu oră, împărțire manuală, pauză 1 min).
+
+## 2026-12-14 (7) — Varianta 07.52 / v7.5.2 (Claude Code, PC utilizator)
+
+Cererea: în „Propune momente” rândurile vin debifate, cu un buton care le selectează pe toate. Utilizatorul alege momentele, iar alegerea rămâne când schimbă pauza (ex. 1 min → 15 min) și apasă „Recalculează”. Variantă separată. Se urcă pe GitHub doar după ce o verifică utilizatorul.
+- `propose_dialog.py`: `chosen` + `memo` după `block_key` (primul clip); rândurile bifate se transmit ca împărțiri la `detect_blocks`; `toggle_all`; textul de ajutor din fereastră.
+- Reparat: resturi din tabelul vechi după „Recalculează” rapid (semnale de la rularea de cadre oprită).
+- Test: `test_propune_momente.py` (debifate implicit, Selectează/Deselectează tot, bife și nume păstrate 5 → 15 → 1 min, debifare → se lipește la loc). Toate testele trec.
+- Pe materialul real de test: bifat la 1 min rândul de la 13:51 („Intampinare_Oaspeti”); la 15 min rămâne moment separat (83 + 32 de clipuri), cu bifa și numele.
+
+— Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: Varianta 07.52 v7.5.2 (Propune momente: rânduri debifate, Selectează tot, alegeri păstrate la Recalculează).
+
+## 2026-12-14 (8) — Varianta 07.6 / v7.6.0 (Claude Code, PC utilizator)
+
+Pornită din 07.52, deci conține și 07.51 (7 cadre cu oră, ✂ moment nou, pauza de 1 min) și 07.52 (rânduri debifate, Selectează tot, alegeri păstrate la Recalculează). 07.51 și 07.52 rămân locale; pe GitHub se urcă doar 7.6, după verificarea utilizatorului.
+Cererea: stele pe clipuri, puse din „Propune momente” și din tab-ul 03. Orice stea = WOW, cu aceleași reguli ca Shot Mark-ul FX6. În Highlights și Best Moment: ⭐ = prioritate, ⭐⭐ = la începutul timeline-ului, ⭐⭐⭐ = la sfârșitul lui. Bucata se ia în jurul pozei marcate.
+- media_organizer: `wow_stars`, `wow_at`, `set_wow_stars`, `stars_of`, `STAR_TEXT`; Shot Mark-ul FX6 dă ⭐.
+- propose_dialog: steaua pe fiecare cadru (ciclu 0-3, chenar galben pe cadrul marcat, punctat pe celelalte cadre ale clipului), numărătoare în coloana Clipuri, buton în cadrul mărit, `wow_changes`.
+- app_gui: tab 03 cu alegere —/⭐/⭐⭐/⭐⭐⭐; stelele salvate pe folder (`folders[...]["wow"]`) și reaplicate după fiecare scanare.
+- resolve_timeline: zonele „⭐⭐ Început” / „⭐⭐⭐ Final”, prioritatea ⭐ în `_fit_to_duration`, `_piece_offset`.
+- Teste: `test_v76.py` (nou, inclusiv prioritatea pe 10 alegeri aleatorii), `test_propune_momente.py` extins (stele, salvare, tab 03). Toate testele trec (3.13 și 3.14).
+- Pe materialul real de test (plan, sincronizare după metadate): Highlights de 2 min începe cu clipul ⭐⭐ (Workshop0066), se termină cu cel ⭐⭐⭐ (Workshop0168), iar clipul ⭐ e inclus. Netestat încă în Resolve real (Resolve era închis).
+
+— Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: Varianta 07.6 v7.6.0 (stele ⭐/⭐⭐/⭐⭐⭐ pe clipuri: WOW + Highlights / Best Moment).
+
+## 2026-12-14 (9) — Varianta 07.7 / v7.7.0 (Claude Code, PC utilizator)
+Cererea utilizatorului (după 7.6): „la Highlights și Best Moment în plus să am posibilitatea să fie un singur track videourile” și „să aleg ca un moment să fie pus TOT (atât în Propune momente cât și în Tab)”. Precizări primite:
+- TOT = toate clipurile momentului întregi, netăiate, cu tot sunetul (îl scurtează el); la locul lui în ordinea zilei; în ambele timeline-uri.
+- Durata: momentele TOT se socotesc 10 s fiecare; restul duratei cerute se împarte la celelalte. Dacă durata cerută e sub dublul sumei lor → fereastră Continuă / Anulează și anunț în raport.
+- Un moment TOT cu mai multe camere deodată: camerele rămân sincronizate una sub alta chiar cu „un singur track”.
+- ⭐⭐ / ⭐⭐⭐ într-un moment TOT respectă regula stelelor (utilizatorul știe; Help-ul atenționează).
+- Varianta nouă 07.7 (copiată din 07.6). Doar 07.7 se urcă pe GitHub, după verificarea utilizatorului.
+Făcut: vezi secțiunea „Varianta 07.7” din CLAUDE.md. Teste: `test_v77.py` (nou), `test_propune_momente.py` extins (TOT în fereastră, tab 02, salvare); toate testele vechi trec. Material real (nunta de test, doar citire, metadate): Highlights și Best Moment de 2 min cu 02_B TOT → 15/15 clipuri întregi (2,1 min) la locul lor, restul 1,8 min, totul pe V1 cu „un singur track”. Pe acel moment era o singură cameră și niciun sunet extern, deci camerele una sub alta și lavaliera sunt verificate doar în test.
+NETESTAT în Resolve real (Resolve închis).
+Ultimul task: Varianta 07.7 construită (EXE + installer), așteaptă verificarea utilizatorului; apoi urcare pe GitHub (surse, README, manuale PDF, release v7.7.0).

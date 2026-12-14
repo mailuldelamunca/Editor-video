@@ -1,10 +1,10 @@
-# Organizare Media — Varianta 07.5 (v7.5.0)
+# Organizare Media — Varianta 07.7 (v7.7.0)
 
 Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci Resolve fără să-l copieze sau să-l mute (fișierele rămân pe disc), îl etichetează pe momente (Keywords → Smart Bins, Clip Color) și construiește timeline-uri în DaVinci Resolve Studio (sincron, highlights, Best Moment). Din v7.0.1: fiecare clip video legat (Link) de sunetele lui, fără markere pe timeline. Limba de lucru cu utilizatorul: română.
 
 ## Înainte de orice
 1. Citește `TODO.md` (ce e amânat) și `HANDOFF.md` din acest folder (istoric complet; ultima secțiune, 2026-12-03, e cea mai nouă). Consultă și `C:\Users\gugum\.agents\HANDOFF.md` dacă există.
-2. Lucrează DOAR în `Varianta 07.5`. `Varianta 07` (v7.1.0), `Varianta 06` (v6.0.0), `Varianta 05` (v5.0.3), `Varianta 04` (v4.0.1) și `Varianta 03` (v3.3) rămân neatinse ca referință.
+2. Lucrează DOAR în `Varianta 07.7`. `Varianta 07.6` (v7.6.0, locală, neurcată), `Varianta 07.52` (v7.5.2, locală), `Varianta 07.51` (v7.5.1, locală), `Varianta 07.5` (v7.5.0, pe GitHub), `Varianta 07` (v7.1.0), `Varianta 06` (v6.0.0), `Varianta 05` (v5.0.3), `Varianta 04` (v4.0.1) și `Varianta 03` (v3.3) rămân neatinse ca referință.
 3. La finalul unei sesiuni de lucru adaugă la `HANDOFF.md` o intrare datată, semnată cu platforma și cu „Ultimul task: …”. Nu șterge istoricul.
 4. Proces cerut de utilizator: citește-i datele, fă un rezumat al înțelegerii, începe doar când scrie „Analizează” (sau confirmă clar).
 
@@ -19,6 +19,8 @@ Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci
 - Teste: `test_moments.py`, `test_ltc_channels.py`, `test_proxy_filter.py` (rulează cu `python <fișier>`), `test_timeline_plan.py` (trece din 2026-11-28; așteaptă audio extern întreg și plafonul Best Moment de 4 s), `test_resolve_cancel.py` (anularea în Resolve, cu Resolve simulat; cazul GUI rulează doar în Python 3.14 cu PyQt6).
 - `test_propune_momente.py` (v7.1.0; fereastra doar în 3.14): blocuri, cadre, Claude simulat, cheia criptată, tabelul. Nu apelează API-ul real.
 - `test_program_salvat.py` (v7.0.2, doar Python 3.14): salvarea/revenirea tabelului de momente, sincronizarea tab 02 → 01, Momente.txt, Help. Testele GUI se rulează cu `APPDATA` pus pe un folder temporar, ca să nu atingă salvarea reală a utilizatorului.
+- `test_v77.py` (v7.7.0): momentele TOT și „Un singur track video” în Highlights / Best Moment, avertismentul de durată.
+- `test_v76.py` (v7.6.0): stelele în Highlights / Best Moment (prioritate, început, sfârșit, bucata în jurul cadrului).
 - `test_v75.py` (v7.5.0): salturi de TC la o cameră (`_tc_jumps`), căsuța „Scoate golurile dintre filmări” (`close_gaps`, `_close_gaps`).
 - `test_drona_durata.py` (Varianta 05): folderul Drona, plasarea lipită, durata totală; partea de fereastră doar în Python 3.14.
 
@@ -72,3 +74,27 @@ Repo privat `mailuldelamunca/Organizare_Media-11`, ramura `backup/varianta-06-v6
 - `_tc_jumps` (în `build_plan`, la TC / TC + Waveform): clipurile unei camere al căror TC − ora filmării se abate cu peste 2 min de diferența obișnuită a camerei primesc TC-ul din ora filmării + diferența obișnuită (doar în plan; Start TC-ul din Resolve NU se schimbă). Cazul real: FX6, Workshop0117–0124 cu TC cu 1 h 54 min în urmă au ajuns pe V2 peste alt moment.
 - `close_gaps` (căsuță în panoul 02, NEBIFATĂ implicit, cerința utilizatorului): în timeline-ul mare scoate golurile în care nu filmează nicio cameră; blocurile (clipuri care se ating/suprapun) se lipesc în ordinea filmării; sunetele externe se taie cât clipurile și primesc `link_key` = clipul lor. Highlights, Best Moment și timeline-urile pe moment nu se schimbă.
 - `show_report` (app_gui.py): rapoartele de la final (timeline, import, anulare, erori) într-o fereastră cu scroll, redimensionabilă, cu „Copiază”.
+
+## Varianta 07.51 (v7.5.1, 2026-12-14, NEURCATĂ pe GitHub — cererea utilizatorului)
+- „Propune momente”: 7 cadre pe moment (`FRAMES_PER_BLOCK`), răspândite pe timpul filmat (`frame_points`; la mai multe camere deodată, pe rând), fiecare cu ora lui (`Block.frame_info`, `Frame`). La Claude pleacă tot 3 pe moment (`ai_frames`).
+- Click pe un cadru → „✂ Începe un moment nou de la acest clip” (`detect_blocks(..., splits)`, `Block.split_by_user`); „⟲ Anulează împărțirile mele”; dublu-click = mărește. Ora momentului nou = începutul clipului ales.
+- Pauza minimă coboară la 1 min (era 3). Pe nunta de test: 15 min → 3 momente, 5 min → 6, 1 min → 40.
+- Instalare separată: AppId nou, `Organizare Media Varianta 07.51`, EXE `OrganizareMedia-Varianta07.51-v7.5.1.exe`.
+
+## Varianta 07.52 (v7.5.2, 2026-12-14) — se urcă pe GitHub doar după verificarea utilizatorului
+- „Propune momente”: rândurile vin DEBIFATE; buton „☑ Selectează tot” / „☐ Deselectează tot” (`toggle_all`). Bifat = aici începe un moment; nebifat = se lipește de momentul bifat dinainte; primul rând e oricum început.
+- Bifele (`chosen`) și numele/descrierile (`memo`) se țin minte după primul clip al rândului (`block_key`) și rămân la „Recalculează”: un rând bifat devine împărțire forțată la orice pauză (`detect_blocks(..., split_paths | chosen)`), afișat „✂ început ales de tine”.
+- Reparat: după „Recalculează” cât încă se scoteau cadre, semnalele rulării vechi ajungeau în tabelul nou (`_stop_frames` le deconectează, `_show_frames` verifică `sender()`, `clearContents`).
+
+## Varianta 07.6 (v7.6.0, 2026-12-14) — include 07.51 + 07.52; se urcă pe GitHub după verificarea utilizatorului (07.51 și 07.52 rămân locale)
+- Stele pe clip: `MediaFile.wow_stars` (0-3) + `wow_at` (secunda cadrului marcat); `set_wow_stars`, `stars_of`, `STAR_TEXT` în media_organizer. Orice stea = WOW (verde, „00 MOMENTE WOW”, ca Shot Mark-ul FX6, care dă ⭐).
+- Se pun în „Propune momente” (☆ pe fiecare cadru: click ☆ → ⭐ → ⭐⭐ → ⭐⭐⭐ → ☆) și în tab-ul 03 (alegere —/⭐/⭐⭐/⭐⭐⭐). Se țin minte pe folder în `program_momente.json` → `folders[...]["wow"] = {cale: [stele, secunda]}` și revin după fiecare scanare (`_apply_saved_wow`).
+- Highlights / Best Moment (`_take_star_clips`, `_with_star_zones`, `_fit_to_duration(fixed)`, `_piece_offset`): ⭐ = prioritate la durata totală; ⭐⭐ = zona „⭐⭐ Început” înaintea momentelor; ⭐⭐⭐ = zona „⭐⭐⭐ Final” după ele (intră sigur, o singură dată, în ordinea filmării); bucata se ia în jurul cadrului marcat. Timeline-ul mare și cele pe moment nu se schimbă.
+
+## Varianta 07.7 (v7.7.0, 2026-12-14) — include 07.6; se urcă pe GitHub după verificarea utilizatorului (07.6 rămâne locală)
+- „Un singur track video” (căsuțe în panourile 03 și 04, NEBIFATE implicit): `highlight_single_track` / `best_single_track`. Bifat: toate bucățile pe V1 (sunetul camerei pe A1), sunetele externe pe pistele lor.
+- Momentul „TOT” (`MomentCluster.keep_whole`, `TimelineOptions.whole_moments`): căsuță în tab 02 (coloana 9) și în „Propune momente” (lângă „Folosește”; un rând nebifat cu TOT face TOT momentul în care se lipește). Se ține minte pe folder în `folders[...]["moments"][nume]["whole"]`.
+- În Highlights / Best Moment (`_whole_layout`): toate clipurile întregi, la locul lor în ordinea zilei, pauzele fără nicio cameră scoase (`_close_gaps`), camerele simultane una sub alta (culoare/piste suplimentare „Video N” la nevoie, și în modul un singur track), sunetul camerei sub clip, sunetele externe tăiate cât clipurile și legate (`link_key` „TOT·nume·blocN”). Nu dau și nu primesc clipuri (donarea se face doar între momentele active).
+- Durata: fiecare TOT se socotește `whole_count_seconds` = 10 s; restul duratei cerute merge la celelalte momente. Sub dublul sumei → `whole_moment_warning`: fereastră Continuă / Anulează înainte de construire + avertisment în plan (raport).
+- ⭐⭐ / ⭐⭐⭐ dintr-un moment TOT respectă regula stelelor (pleacă la început / sfârșit); ⭐ rămâne întreg în moment. Scris și în Help.
+- Instalare separată: AppId nou, `Organizare Media Varianta 07.7`, EXE `OrganizareMedia-Varianta07.7-v7.7.0.exe`.

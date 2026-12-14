@@ -27,7 +27,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, date, timedelta
 from typing import Callable, Dict, List, Optional, Tuple
 
-from media_organizer import (MediaFile, MomentCluster, FFPROBE_BIN, media_tags, WOW_KEYWORD,
+from media_organizer import (MediaFile, MomentCluster, FFPROBE_BIN, media_tags, WOW_KEYWORD, stars_of,
                              TIMELINE_SYNC, TIMELINE_PACKED)
 
 try:
@@ -105,6 +105,11 @@ class TimelineOptions:
     best_first_from_last: int = 2              # prima zonă primește atâtea clipuri din ultima
     best_last_from_first: int = 3              # ultima zonă primește atâtea clipuri din prima
     highlight_seed: Optional[int] = None  # același număr = aceeași alegere; None = de fiecare dată altceva
+    # v7.7: momentele „TOT” intră întregi (clipuri netăiate, cu tot sunetul) în Highlights și Best Moment, la locul lor
+    whole_moments: Tuple[str, ...] = ()
+    whole_count_seconds: float = 10.0     # cât se socotește un moment TOT la împărțirea duratei cerute
+    highlight_single_track: bool = False  # v7.7: Highlights pe o singură pistă video (momentele TOT: camerele una sub alta)
+    best_single_track: bool = False       # v7.7: la fel pentru Best Moment
     ref_seconds: float = 45.0            # cât din sunetul camerei se folosește la căutare
     search_windows: Tuple[float, ...] = (60.0, 300.0, 900.0)  # ± secunde în jurul orei din metadate
     min_confidence: float = 7.0
@@ -1917,7 +1922,8 @@ def moment_timeline_name(cluster: MomentCluster) -> str:
 
 HL_VIDEO_TRACKS = ["Propriu", "Vecin apropiat", "Vecin îndepărtat"]
 HL_CAMERA_AUDIO_TRACKS = [f"Camera · {k}" for k in HL_VIDEO_TRACKS]
-HL_EXTRA_AUDIO_TRACKS = ["Melodii", "SFX"]   # piste goale, după sursele externe de sunet (lavaliere etc.)
+HL_EXTRA_AUDIO_TRACKS = ["Melodii", "SFX"]
+WHOLE_COUNT_TEXT = "10 s"   # v7.7: textul din raport pentru cât se socotește un moment TOT   # piste goale, după sursele externe de sunet (lavaliere etc.)
 
 
 def scaled_clip_length(duration: float, lo: float, hi: float, a: float = 3.0, b: float = 8.0) -> float:
@@ -1984,6 +1990,112 @@ def _split_counts(n: int, weights: Dict[int, float]) -> Dict[int, int]:
     return counts
 
 
+STAR_OPEN_ZONE = "⭐⭐ Început"     # v7.6: clipurile ⭐⭐ deschid Highlights / Best Moment
+STAR_CLOSE_ZONE = "⭐⭐⭐ Final"    # v7.6: clipurile ⭐⭐⭐ le încheie
+
+
+def _take_star_clips(by_zone: Dict[int, List[PlacedClip]]):
+    """Scoate din momente clipurile ⭐⭐ și ⭐⭐⭐ (apar o singură dată, la început / la sfârșit, în ordinea filmării)."""
+    opening, closing, rest = [], [], {}
+    for z, lst in by_zone.items():
+        rest[z] = []
+        for it in lst:
+            level = stars_of(it.media)
+            (opening if level == 2 else closing if level == 3 else rest[z]).append(it)
+    key = lambda it: it.record_sec
+    return rest, sorted(opening, key=key), sorted(closing, key=key)
+
+
+def _with_star_zones(zones, own, received, opening, closing):
+    """Adaugă zona „⭐⭐ Început” înaintea momentelor și „⭐⭐⭐ Final” după ele. Ele nu dau și nu primesc clipuri.
+    Întoarce (zone, own, received, indicii zonelor fixe)."""
+    shift = 1 if opening else 0
+    new_zones = ([STAR_OPEN_ZONE] if opening else []) + list(zones) + ([STAR_CLOSE_ZONE] if closing else [])
+    new_own = {z + shift: list(v) for z, v in own.items()}
+    new_received = {z + shift: [(it, o + shift) for it, o in v] for z, v in received.items()}
+    fixed = set()
+    if opening:
+        new_own[0], new_received[0] = list(opening), []
+        fixed.add(0)
+    if closing:
+        last = len(new_zones) - 1
+        new_own[last], new_received[last] = list(closing), []
+        fixed.add(last)
+    return new_zones, new_own, new_received, fixed
+
+
+def _piece_offset(it: PlacedClip, length: float, random_off: float) -> float:
+    """De unde se ia bucata din clip: la clipurile cu stea, în jurul cadrului marcat; altfel locul aleatoriu."""
+    at = getattr(it.media, "wow_at", None)
+    if stars_of(it.media) and at is not None:
+        pos = at - it.src_in_sec
+        if -0.5 <= pos <= it.length_sec + 0.5:
+            return min(max(0.0, pos - length / 2.0), max(0.0, it.length_sec - length))
+    return random_off
+
+
+def whole_moment_warning(target: Optional[float], n_whole: int, label: str, count: float = 10.0) -> Optional[str]:
+    """v7.7: avertisment când durata cerută e sub dublul sumei momentelor TOT (fiecare socotit `count` s)."""
+    if not n_whole or target is None:
+        return None
+    counted = n_whole * count
+    if target >= 2 * counted:
+        return None
+    return (f"⚠ {label}: ai cerut {target / 60:g} min ({target:g} s), iar cele {n_whole} momente TOT se socotesc "
+            f"{counted:g} s (câte {count:g} s fiecare). Durata cerută e sub dublul lor ({2 * counted:g} s), deci pentru "
+            f"celelalte momente rămân doar {max(0.0, target - counted):g} s. Momentele TOT intră oricum întregi, "
+            f"deci timeline-ul iese mai lung decât ai cerut.")
+
+
+def _whole_layout(base: TimelinePlan, name: str, skip: set):
+    """
+    v7.7: momentul TOT, ca bucată de pus în Highlights / Best Moment: toate clipurile lui video întregi, în ordinea
+    filmării. Camerele care filmează deodată rămân sincronizate, una sub alta; golurile în care nu filmează nicio cameră
+    se scot (ca la „Scoate golurile”). Sunetul camerei stă sub clipul lui, iar sunetele externe (lavaliere, DJ, ambiental)
+    se taie cât clipurile de deasupra și se leagă (Link) de ele. Pozițiile încep de la 0.
+    Întoarce (listă de (clip, culoar), lungime); culoarul 0 = prima pistă video, pentru sunet = cea a clipului lui.
+    """
+    vids = [it for it in base.items if it.kind == "video" and it.moment == name and id(it) not in skip and not it.tail]
+    if not vids:
+        return [], 0.0
+    t0 = min(v.record_sec for v in vids)
+    t1 = max(v.record_sec + v.length_sec for v in vids)
+    cams = [au for au in base.items if au.kind == "audio" and au.media.file_type == "Video" and not au.tail
+            and any(au.media.path == v.media.path and abs(au.record_sec - v.record_sec) < 0.05 for v in vids)]
+    ext = [au for au in base.items if au.kind == "audio" and au.media.file_type == "Audio" and not au.tail
+           and _overlap(au.record_sec, au.record_sec + au.length_sec, t0, t1) > MIN_OVERLAP]
+    out, _moments, _note = _close_gaps(vids + cams + ext, [])
+    tag = f"TOT·{name}·"
+    out = [replace(it, link_key=tag + it.link_key) if it.link_key else it for it in out]
+    videos = sorted((it for it in out if it.kind == "video"), key=lambda it: (it.record_sec, it.track_index))
+    lane_end: List[float] = []
+    cam_lane: Dict[str, int] = {}
+    lanes: Dict[int, int] = {}
+    for v in videos:
+        start, end = v.record_sec, v.record_sec + v.length_sec
+        pref = cam_lane.get(v.track_key)
+        if pref is not None and lane_end[pref] <= start + 0.02:
+            lane = pref
+        else:
+            lane = next((k for k, e in enumerate(lane_end) if e <= start + 0.02), len(lane_end))
+            if lane == len(lane_end):
+                lane_end.append(0.0)
+        lane_end[lane] = end
+        cam_lane[v.track_key] = lane
+        lanes[id(v)] = lane
+    placed = [(v, lanes[id(v)]) for v in videos]
+    for au in out:
+        if au.kind != "audio":
+            continue
+        if au.media.file_type == "Video":
+            owner = next((v for v in videos if v.media.path == au.media.path and abs(v.record_sec - au.record_sec) < 0.05), None)
+            placed.append((au, lanes[id(owner)] if owner is not None else 0))
+        else:
+            placed.append((au, -1))                       # sunet extern: pe pista lui
+    length = max(it.record_sec + it.length_sec for it, _ in placed)
+    return placed, length
+
+
 def _usable_by_zone(base: TimelinePlan, min_clip: float):
     zones = [m.name for m in base.moments]
     by_zone: Dict[int, List[PlacedClip]] = {}
@@ -2011,17 +2123,30 @@ def _assemble_highlight(
     ignored: int,
     min_clip: float,
     log: Callable[[str], None],
+    whole: Optional[Dict[int, str]] = None,
+    skip: frozenset = frozenset(),
+    single_track: bool = False,
 ) -> TimelinePlan:
     """
+    v7.7: `whole` = {zonă: nume moment} pentru momentele TOT (puse întregi, vezi _whole_layout); `single_track` = toate
+    bucățile pe prima pistă video (momentele TOT își păstrează camerele una sub alta).
     Pune zonele în ordine, fiecare cu clipurile ei (în ordinea în care s-au petrecut) și clipurile primite de la alte
     zone strecurate la locuri aleatorii. Totul lipit, fără gap, pe 3 piste video: 1 = clipurile zonei, 2 = din zona
     vecină directă, 3 = din zone mai îndepărtate. Sunetul fiecărui clip stă pe pista audio cu același număr; sunetul
     extern se taie exact pe secvență; după el vin pistele goale „Melodii" și „SFX".
     """
     hp = TimelinePlan(markers=False)
+    whole = whole or {}
+    layouts = {zi: _whole_layout(base, nm, set(skip)) for zi, nm in whole.items()}
+    lanes = max([1] + [lane + 1 for placed, _l in layouts.values() for _it, lane in placed])
     ext_keys = [k for k in base.audio_tracks if not k.startswith("Camera · ")]
-    hp.video_tracks = list(HL_VIDEO_TRACKS)
-    hp.audio_tracks = list(HL_CAMERA_AUDIO_TRACKS) + ext_keys + list(HL_EXTRA_AUDIO_TRACKS)
+    if single_track:
+        video_names = ["Video"] + [f"Video {k + 1}" for k in range(1, lanes)]
+    else:
+        video_names = list(HL_VIDEO_TRACKS) + [f"Video {k + 1}" for k in range(len(HL_VIDEO_TRACKS), lanes)]
+    cam_names = [f"Camera · {k}" for k in video_names]
+    hp.video_tracks = video_names
+    hp.audio_tracks = cam_names + ext_keys + list(HL_EXTRA_AUDIO_TRACKS)
     v_idx = {k: i + 1 for i, k in enumerate(hp.video_tracks)}
     a_idx = {k: i + 1 for i, k in enumerate(hp.audio_tracks)}
 
@@ -2034,6 +2159,27 @@ def _assemble_highlight(
 
     cursor = 0.0
     for zi, name in enumerate(zones):
+        if zi in layouts:
+            placed, length = layouts[zi]
+            if not placed:
+                continue
+            for it, lane in placed:
+                rec = it.record_sec + cursor
+                if it.kind == "video":
+                    hp.items.append(replace(it, record_sec=rec, track_key=video_names[lane], track_index=v_idx[video_names[lane]],
+                                            sync_info=f"TOT {name}"))
+                elif lane >= 0:
+                    hp.items.append(replace(it, record_sec=rec, track_key=cam_names[lane], track_index=a_idx[cam_names[lane]]))
+                else:
+                    whole_at = it.whole_start + cursor if it.whole_start is not None else None
+                    hp.items.append(replace(it, record_sec=rec, whole_start=whole_at, track_index=a_idx[it.track_key]))
+            n_v = sum(1 for it, _ in placed if it.kind == "video")
+            hp.notes.append(f"{name}: TOT, {n_v} clipuri întregi, {length:.0f} s "
+                            f"({length / 60:.1f} min; în calculul duratei se socotește {WHOLE_COUNT_TEXT})")
+            color = next((m.color for m in base.moments if m.name == name), "Green")
+            hp.moments.append(MomentSpan(name, cursor, length, color))
+            cursor += length
+            continue
         mine = sorted(own.get(zi, []), key=lambda it: it.record_sec)   # ale zonei, în ordinea petrecerii
         foreign = list(received.get(zi, []))
         rng.shuffle(foreign)
@@ -2053,10 +2199,10 @@ def _assemble_highlight(
         origin_count: Dict[int, int] = {}
         for it, origin in seq:
             length = length_fn(zi, it)
-            track = 0 if origin == zi else (1 if abs(origin - zi) == 1 else 2)
-            off = rng.uniform(0.0, max(0.0, it.length_sec - length))
+            track = 0 if (origin == zi or single_track) else (1 if abs(origin - zi) == 1 else 2)
+            off = _piece_offset(it, length, rng.uniform(0.0, max(0.0, it.length_sec - length)))
             a, b = it.record_sec + off, it.record_sec + off + length
-            vkey, akey = HL_VIDEO_TRACKS[track], HL_CAMERA_AUDIO_TRACKS[track]
+            vkey, akey = video_names[track], cam_names[track]
             vc = cut(it, a, b, cursor)
             if vc is None:
                 continue
@@ -2080,7 +2226,8 @@ def _assemble_highlight(
         for oz in sorted(k for k in origin_count if k != zi):
             parts.append(f"{origin_count[oz]} din {zones[oz]}")
         hp.notes.append(f"{name}: {n_block} clipuri, {cursor - zone_start:.0f} s - " + ", ".join(parts))
-        hp.moments.append(MomentSpan(name, zone_start, cursor - zone_start, base.moments[zi].color))
+        color = next((m.color for m in base.moments if m.name == name), "Green")
+        hp.moments.append(MomentSpan(name, zone_start, cursor - zone_start, color))
 
     hp.total_seconds = cursor
     if ignored:
@@ -2098,6 +2245,7 @@ def _fit_to_duration(
     received: Dict[int, List[Tuple[PlacedClip, int]]],
     bounds_fn: Callable[[int, PlacedClip], Tuple[float, float, float]],
     target: float,
+    fixed=frozenset(),
 ):
     """
     Alege din repartizarea completă atâtea clipuri cât să umple `target` secunde. Fiecare moment dă cel puțin un clip,
@@ -2127,12 +2275,18 @@ def _fit_to_duration(
         if e[2] not in seen:
             seen.add(e[2])
             first.append(e)
-    first_ids = {id(e[3]) for e in first}
-    order = first + [e for e in ranked if id(e[3]) not in first_ids]
+    # v7.6: ⭐⭐ / ⭐⭐⭐ (zonele fixe) intră sigur; ⭐ intră înaintea celorlalte
+    must = [e for e in ranked if e[1] in fixed]
+    starred = [e for e in ranked if e[1] not in fixed and stars_of(e[3].media) >= 1]
+    head_ids = {id(e[3]) for e in must + starred}
+    first = [e for e in first if id(e[3]) not in head_ids and e[2] not in fixed]
+    first_ids = {id(e[3]) for e in first} | head_ids
+    order = must + starred + first + [e for e in ranked if id(e[3]) not in first_ids]
+    must_ids = {id(e[3]) for e in must}
 
     chosen, total = [], 0.0
     for e in order:
-        if total >= target - 1e-9:
+        if total >= target - 1e-9 and id(e[3]) not in must_ids:
             break
         bounds = bounds_fn(e[1], e[3])
         chosen.append((e, bounds))
@@ -2154,12 +2308,26 @@ def _fit_to_duration(
     return new_own, new_received, lengths, len(chosen), len(order)
 
 
-def _assemble_for_duration(base, rng, zones, own, received, bounds_fn, ignored, min_clip, target, label, log) -> TimelinePlan:
-    own, received, lengths, used, available = _fit_to_duration(rng, zones, own, received, bounds_fn, target)
-    plan = _assemble_highlight(base, rng, zones, own, received, lambda _z, it: lengths[id(it)], ignored, min_clip, log)
+def _assemble_for_duration(base, rng, zones, own, received, bounds_fn, ignored, min_clip, target, label, log,
+                           fixed=frozenset(), whole=None, skip=frozenset(), single_track=False,
+                           count_seconds: float = 10.0) -> TimelinePlan:
+    whole = whole or {}
+    rest_target = max(0.0, target - count_seconds * len(whole))   # v7.7: un moment TOT se socotește 10 s
+    own, received, lengths, used, available = _fit_to_duration(rng, zones, own, received, bounds_fn, rest_target, fixed)
+    plan = _assemble_highlight(base, rng, zones, own, received, lambda _z, it: lengths[id(it)], ignored, min_clip, log,
+                               whole, skip, single_track)
+    whole_len = sum(m.length_sec for m in plan.moments if m.name in set(whole.values()))
+    rest_len = plan.total_seconds - whole_len
     notes = [f"Durată cerută {target / 60:g} min, obținută {plan.total_seconds / 60:.1f} min, din {used} clipuri "
              f"(din {available} disponibile)."]
-    if plan.items and plan.total_seconds < target - 1.0:
+    if whole:
+        notes.append(f"Momente TOT: {len(whole)}, întregi, {whole_len / 60:.1f} min (socotite {count_seconds * len(whole):g} s); "
+                     f"celelalte momente: {rest_len / 60:.1f} min din {rest_target / 60:.1f} min.")
+    warn = whole_moment_warning(target, len(whole), label, count_seconds)
+    if warn:
+        notes.append(warn)
+        plan.warnings.append(warn)
+    if plan.items and rest_len < rest_target - 1.0:
         notes.append(f"⚠ {label}: materialul nu ajunge pentru {target / 60:g} min. Mărește „Max. segment” dacă vrei mai lung.")
     for line in notes:
         log(line)
@@ -2182,31 +2350,40 @@ def build_highlight_plan(
     target = options.highlight_total_seconds
     min_clip = options.highlight_min_clip_seconds if target is None else options.min_segment_seconds
     zones, by_zone, ignored = _usable_by_zone(base, min_clip)
+    by_zone, opening, closing = _take_star_clips(by_zone)
+    skip = frozenset(id(it) for it in opening + closing)
     n_zones = len(zones)
+    whole_set = set(options.whole_moments)
+    active = [z for z in range(n_zones) if zones[z] not in whole_set]     # v7.7: momentele TOT nu dau și nu primesc
     own: Dict[int, List[PlacedClip]] = {z: [] for z in range(n_zones)}
     received: Dict[int, List[Tuple[PlacedClip, int]]] = {z: [] for z in range(n_zones)}
-    for zi in range(n_zones):
+    for j, zi in enumerate(active):
         pool = list(by_zone[zi])
         rng.shuffle(pool)
-        w = highlight_donation_weights(zi, n_zones, options.highlight_stay, options.highlight_near, options.highlight_far)
+        w = highlight_donation_weights(j, len(active), options.highlight_stay, options.highlight_near, options.highlight_far)
         counts = _split_counts(len(pool), w)
         pos = 0
-        for dest in sorted(counts):
-            chunk = pool[pos:pos + counts[dest]]
-            pos += counts[dest]
+        for dj in sorted(counts):
+            dest = active[dj]
+            chunk = pool[pos:pos + counts[dj]]
+            pos += counts[dj]
             if dest == zi:
                 own[zi].extend(chunk)
             else:
                 received[dest].extend((it, zi) for it in chunk)
+    shift = 1 if opening else 0
+    whole = {z + shift: zones[z] for z in range(n_zones) if zones[z] in whole_set}
+    zones, own, received, fixed = _with_star_zones(zones, own, received, opening, closing)
     if target is not None:
         def bounds(_zi: int, it: PlacedClip) -> Tuple[float, float, float]:
             hi = min(options.highlight_long_seconds, it.length_sec)
             lo = min(options.highlight_short_seconds, hi)
             return lo, min(hi, max(lo, highlight_clip_length(it.length_sec, options) or lo)), hi
-        return _assemble_for_duration(base, rng, zones, own, received, bounds, ignored, min_clip, target, "Highlight-uri", log)
+        return _assemble_for_duration(base, rng, zones, own, received, bounds, ignored, min_clip, target, "Highlight-uri", log,
+                                      fixed, whole, skip, options.highlight_single_track, options.whole_count_seconds)
     return _assemble_highlight(base, rng, zones, own, received,
                                lambda zi, it: highlight_clip_length(it.length_sec, options),
-                               ignored, min_clip, log)
+                               ignored, min_clip, log, whole, skip, options.highlight_single_track)
 
 
 def best_moment_assignments(
@@ -2259,7 +2436,19 @@ def build_best_moment_plan(
     target = options.best_total_seconds
     min_clip = options.highlight_min_clip_seconds if target is None else options.min_segment_seconds
     zones, by_zone, ignored = _usable_by_zone(base, min_clip)
-    own, received = best_moment_assignments(by_zone, len(zones), rng, options)
+    by_zone, opening, closing = _take_star_clips(by_zone)
+    skip = frozenset(id(it) for it in opening + closing)
+    whole_set = set(options.whole_moments)
+    active = [z for z in range(len(zones)) if zones[z] not in whole_set]   # v7.7: momentele TOT nu dau și nu primesc
+    a_own, a_received = best_moment_assignments({j: by_zone[z] for j, z in enumerate(active)}, len(active), rng, options)
+    own = {z: [] for z in range(len(zones))}
+    received: Dict[int, List[Tuple[PlacedClip, int]]] = {z: [] for z in range(len(zones))}
+    for j, z in enumerate(active):
+        own[z] = a_own[j]
+        received[z] = [(it, active[o]) for it, o in a_received[j]]
+    shift = 1 if opening else 0
+    whole = {z + shift: zones[z] for z in range(len(zones)) if zones[z] in whole_set}
+    zones, own, received, fixed = _with_star_zones(zones, own, received, opening, closing)
     ranges = options.best_zone_ranges or {}
     default = (options.best_default_min_seconds, options.best_default_max_seconds)
 
@@ -2276,8 +2465,10 @@ def build_best_moment_plan(
         def bounds(zi: int, it: PlacedClip) -> Tuple[float, float, float]:
             lo, hi = zone_range(zi)
             return min(lo, it.length_sec), length_fn(zi, it), min(hi, it.length_sec)
-        return _assemble_for_duration(base, rng, zones, own, received, bounds, ignored, min_clip, target, "Best Moment", log)
-    return _assemble_highlight(base, rng, zones, own, received, length_fn, ignored, min_clip, log)
+        return _assemble_for_duration(base, rng, zones, own, received, bounds, ignored, min_clip, target, "Best Moment", log,
+                                      fixed, whole, skip, options.best_single_track, options.whole_count_seconds)
+    return _assemble_highlight(base, rng, zones, own, received, length_fn, ignored, min_clip, log,
+                               whole, skip, options.best_single_track)
 
 
 # ---------------------------------------------------------------------------

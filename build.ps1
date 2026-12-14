@@ -35,7 +35,7 @@ try {
     }
 
     & $buildPython -m PyInstaller --noconfirm --clean --onefile --windowed `
-        --name OrganizareMedia-Varianta07.5-v7.5.0 `
+        --name OrganizareMedia-Varianta07.7-v7.7.0 `
         --icon "assets\app.ico" `
         --add-data "assets\app.ico;assets" `
         --add-binary "$ffmpegPath;bin" `
@@ -70,7 +70,7 @@ try {
         throw "Compilarea installer-ului Inno Setup a eșuat cu codul $LASTEXITCODE."
     }
 
-    Write-Host "Build complet: dist\OrganizareMedia-Varianta07.5-v7.5.0.exe și dist\OrganizareMedia-Varianta07.5-v7.5.0-Setup.exe"
+    Write-Host "Build complet: dist\OrganizareMedia-Varianta07.7-v7.7.0.exe și dist\OrganizareMedia-Varianta07.7-v7.7.0-Setup.exe"
 }
 finally {
     Pop-Location

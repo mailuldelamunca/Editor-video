@@ -1,11 +1,18 @@
 # Editor video — Organizare Media (Varianta 07)
 
-**Versiunea curentă: 7.5.0** (Varianta 07.5) · Windows 10/11 · necesită **DaVinci Resolve Studio**
+**Versiunea curentă: 7.7.0** (Varianta 07.7) · Windows 10/11 · necesită **DaVinci Resolve Studio**
 
 Aplicație desktop care pregătește materialul unei nunți sau al unui botez (camere, lavaliere, recordere, dronă) direct în DaVinci Resolve. Fișierele tale **nu se copiază, nu se mută și nu se modifică**: rămân pe disc exact unde sunt.
 
 [English below](#english)
 
+
+## Noutăți în 7.7.0
+- **Momente „TOT”** (căsuță în tab-ul 02 și în „🧭 Propune momente”): momentul intră **întreg** în Highlights și Best Moment, la locul lui în ordinea zilei — toate clipurile netăiate, cu sunetul camerei și sunetele externe de sub ele, legate de clipuri. Camerele care filmează deodată rămân sincronizate, una sub alta. La durata totală un moment TOT se socotește 10 s; dacă durata cerută e sub dublul lor, programul te anunță (Continuă / Anulează) și scrie și în raport.
+- **„Un singur track video”** în panourile 03 și 04 (nebifat implicit): toate bucățile pe V1, una după alta.
+- **Stele pe clipuri** (din 7.6): ☆ pe fiecare cadru din „Propune momente” și alegerea —/⭐/⭐⭐/⭐⭐⭐ în tab-ul 03. Orice stea = WOW (verde, „00 MOMENTE WOW”, ca Shot Mark-ul FX6). În Highlights / Best Moment: ⭐ = prioritate, ⭐⭐ = la început, ⭐⭐⭐ = la sfârșit; bucata se ia în jurul cadrului marcat. Se țin minte pe folder.
+- **„🧭 Propune momente” mai complet:** 7 cadre pe moment, fiecare cu ora lui; click pe un cadru → „✂ Începe un moment nou”; pauza minimă coboară la 1 min; rândurile vin debifate, cu „☑ Selectează tot”; bifele și numele rămân la „Recalculează”.
+- Manualele PDF (RO și EN) și Help-ul (F1) sunt actualizate pentru 7.7.0.
 
 ## Noutăți în 7.5.0
 - **Timecode care sare:** dacă la câteva clipuri ale unei camere TC-ul se abate de restul zilei (TC schimbat o vreme), clipurile se așază după ora filmării, nu mai urcă pe alte piste peste alt moment. Start TC-ul din Resolve nu se schimbă.
@@ -23,11 +30,11 @@ Aplicație desktop care pregătește materialul unei nunți sau al unui botez (c
 - **Help complet** în română și engleză, în aplicație (tasta F1) și în [HELP.md](HELP.md).
 
 ## Instalare
-1. Descarcă de la **[Releases](../../releases/latest)** fișierul `OrganizareMedia-Varianta07.5-v7.5.0-Setup.exe`.
+1. Descarcă de la **[Releases](../../releases/latest)** fișierul `OrganizareMedia-Varianta07.7-v7.7.0-Setup.exe`.
 2. Rulează-l: se instalează doar pentru utilizatorul tău, fără drepturi de administrator, separat de variantele anterioare.
 3. Pornește „Organizare Media Varianta 07” din Start.
 
-Alternativ, `OrganizareMedia-Varianta07.5-v7.5.0.exe` rulează direct, fără instalare. Detalii: [INSTALARE.md](INSTALARE.md).
+Alternativ, `OrganizareMedia-Varianta07.7-v7.7.0.exe` rulează direct, fără instalare. Detalii: [INSTALARE.md](INSTALARE.md).
 
 În DaVinci Resolve Studio: *Preferences › System › General › External scripting using* = **Local**.
 
@@ -71,15 +78,16 @@ Programul nu trimite nimic pe internet. Singura excepție, opțională și amân
 
 ## English
 
-**Editor video — Media Organizer (Version 07.5), v7.5.0.** A Windows desktop app that prepares wedding and christening footage (cameras, lavalier mics, recorders, drone) in **DaVinci Resolve Studio**, without copying, moving or changing your files.
+**Editor video — Media Organizer (Version 07.7), v7.7.0.** A Windows desktop app that prepares wedding and christening footage (cameras, lavalier mics, recorders, drone) in **DaVinci Resolve Studio**, without copying, moving or changing your files.
 
 - Splits footage into **moments**: Smart Bins from Keywords, a color per moment, plus “00 MOMENTE WOW”.
-- **Suggest moments**: finds moments from the breaks when all cameras were off and shows 3 frames of each.
+- **Suggest moments**: finds moments from the breaks when all cameras were off and shows 7 frames of each, with their time; click a frame to start a new moment there.
+- **Stars** on clips (⭐ priority, ⭐⭐ at the start, ⭐⭐⭐ at the end of Highlights / Best Moment) and **TOT** moments that go whole into Highlights / Best Moment. Optional **single video track** for both.
 - **Sync** by timecode, waveform or both; wrong recorder clocks are fixed from the audio.
 - **Timelines**: full-day sync, per moment (synced or butted), Highlights and Best Moment; every video clip is linked to its sound; no markers.
 - The moment program **saves itself** per source folder. Full **help in Romanian and English** (F1 in the app, or [HELP.md](HELP.md)).
 
-**Install:** download `OrganizareMedia-Varianta07.5-v7.5.0-Setup.exe` from [Releases](../../releases/latest) and run it (per-user install). In Resolve set *External scripting using* = **Local**.
+**Install:** download `OrganizareMedia-Varianta07.7-v7.7.0-Setup.exe` from [Releases](../../releases/latest) and run it (per-user install). In Resolve set *External scripting using* = **Local**.
 
 📘 **Detailed PDF manual:** [English](docs/Manual_Editor_Video_EN.pdf) · [Română](docs/Manual_Editor_Video_RO.pdf)
 

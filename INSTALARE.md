@@ -2,7 +2,7 @@
 
 ## Pentru utilizatorul aplicației
 
-Rulează `dist/OrganizareMedia-Varianta07.5-v7.5.0-Setup.exe`, urmează pașii din installer și pornește aplicația „Organizare Media Varianta 07.5” din Start. Se instalează per utilizator, separat de variantele anterioare, care rămân neatinse.
+Rulează `dist/OrganizareMedia-Varianta07.7-v7.7.0-Setup.exe`, urmează pașii din installer și pornește aplicația „Organizare Media Varianta 07.7” din Start. Se instalează per utilizator, separat de variantele anterioare, care rămân neatinse.
 
 Aplicația include Python, PyQt6, NumPy, Pillow și FFmpeg/FFprobe într-un executabil autonom. Pentru crearea timeline-urilor este necesar separat DaVinci Resolve Studio, pornit cu permisiunea de scripting local activată.
 
@@ -15,7 +15,7 @@ Aplicația include Python, PyQt6, NumPy, Pillow și FFmpeg/FFprobe într-un exec
    .\build.ps1
    ```
 
-3. Scriptul pregătește automat un mediu de build separat pentru Varianta 07 (folosit și de 07.5), apoi produce `dist/OrganizareMedia-Varianta07.5-v7.5.0.exe` (executabil autonom) și `dist/OrganizareMedia-Varianta07.5-v7.5.0-Setup.exe` (installer Windows). Versiunile PyInstaller 6.19.0 și PyQt6 6.8.1 sunt fixate.
+3. Scriptul pregătește automat un mediu de build separat pentru Varianta 07 (folosit și de 07.5 și 07.7), apoi produce `dist/OrganizareMedia-Varianta07.7-v7.7.0.exe` (executabil autonom) și `dist/OrganizareMedia-Varianta07.7-v7.7.0-Setup.exe` (installer Windows). Versiunile PyInstaller 6.19.0 și PyQt6 6.8.1 sunt fixate.
 
 ## Durata segmentelor din timeline
 

@@ -1,7 +1,8 @@
 """v7.1: „Propune momente” — găsește singur momentele unui eveniment.
 
 1. Blocuri după pauzele de filmare: unde toate camerele au fost oprite mai mult de `gap_minutes`, începe alt moment.
-2. Câte 3 cadre din fiecare bloc (primul, mijlocul și ultimul clip video), cu ffmpeg, în %LOCALAPPDATA% (nu lângă material).
+2. Câte 7 cadre din fiecare bloc (v7.51), răspândite egal pe durata blocului, fiecare cu ora lui, cu ffmpeg, în
+   %LOCALAPPDATA% (nu lângă material). Utilizatorul poate începe un moment nou de la clipul oricărui cadru (`splits`).
 3. Opțional, numele momentelor din imagini, cu Claude (API Anthropic). Pleacă imagini mici de la eveniment, doar la cererea
    utilizatorului. Fără cheie / fără internet, utilizatorul pune numele uitându-se la cadre.
 Nimic din folderul media nu se modifică.
@@ -20,7 +21,8 @@ from typing import Callable, List, Optional
 from media_organizer import ClusteringEngine, MediaFile
 
 CLAUDE_MODEL = "claude-opus-5-5"
-FRAMES_PER_BLOCK = 3
+FRAMES_PER_BLOCK = 7
+AI_FRAMES_PER_BLOCK = 3       # câte cadre pleacă la Claude din fiecare bloc (început · mijloc · sfârșit)
 
 # nume tipice, pentru completare automată în fereastră și ca exemple pentru AI
 TYPICAL_NAMES = {
@@ -34,6 +36,14 @@ TYPICAL_NAMES = {
 
 
 @dataclass
+class Frame:
+    path: str
+    time: datetime                     # ora cadrului (normalizată ca blocul)
+    file: MediaFile                    # clipul din care e cadrul
+    clip_start: datetime               # ora de început a clipului
+
+
+@dataclass
 class Block:
     index: int
     start: datetime                    # ora (normalizată ca în ClusteringEngine) a primului clip
@@ -43,6 +53,9 @@ class Block:
     frames: List[str] = field(default_factory=list)
     name: str = ""                     # numele propus (AI sau utilizator)
     description: str = ""              # ce se vede, în câteva cuvinte (de la AI)
+    spans: list = field(default_factory=list)          # [(start, end, MediaFile)] normalizate, în ordinea orei
+    frame_info: List[Frame] = field(default_factory=list)
+    split_by_user: bool = False        # începe la un clip ales de utilizator
 
     @property
     def videos(self) -> List[MediaFile]:
@@ -55,13 +68,15 @@ class Block:
     def slot_time(self) -> str:
         """Ora de început pusă în tabelul de momente: puțin înaintea primului clip (cât jumătate din pauză, max 5 min),
         ca sunetele pornite cu un minut-două înainte să intre tot aici."""
-        margin = timedelta(minutes=min(5.0, (self.gap_before_min or 0) / 2))
+        margin = timedelta(minutes=max(0.0, min(5.0, (self.gap_before_min or 0) / 2)))
         t = self.start - margin
         return t.strftime("%H:%M:%S")
 
 
-def detect_blocks(files: List[MediaFile], gap_minutes: float = 15.0) -> List[Block]:
-    """Blocuri continue de filmare. Drona nu intră. Dacă nu există video, se folosesc sunetele."""
+def detect_blocks(files: List[MediaFile], gap_minutes: float = 15.0, splits=()) -> List[Block]:
+    """Blocuri continue de filmare. Drona nu intră. Dacă nu există video, se folosesc sunetele.
+    `splits`: căile clipurilor de la care utilizatorul a cerut un moment nou (chiar fără pauză)."""
+    splits = set(splits)
     regular = [f for f in files if not f.is_drone]
     work = [w for w in ClusteringEngine._normalize_working_time(regular, True) if w[0]]
     active = [w for w in work if w[2].file_type in ("Video", "Foto")] or work
@@ -69,18 +84,70 @@ def detect_blocks(files: List[MediaFile], gap_minutes: float = 15.0) -> List[Blo
     if not active:
         return []
     groups = []
-    cur = {"start": active[0][0], "end": active[0][1] or active[0][0], "files": [active[0][2]], "gap": None}
+    s0, e0, f0 = active[0]
+    cur = {"start": s0, "end": e0 or s0, "files": [f0], "gap": None, "spans": [(s0, e0 or s0, f0)], "user": False}
     for s, e, f in active[1:]:
         e = e or s
         gap = (s - cur["end"]).total_seconds() / 60
-        if gap > gap_minutes:
+        if gap > gap_minutes or f.path in splits:
             groups.append(cur)
-            cur = {"start": s, "end": e, "files": [f], "gap": gap}
+            cur = {"start": s, "end": e, "files": [f], "gap": gap, "spans": [(s, e, f)],
+                   "user": gap <= gap_minutes}
         else:
             cur["end"] = max(cur["end"], e)
             cur["files"].append(f)
+            cur["spans"].append((s, e, f))
     groups.append(cur)
-    return [Block(i + 1, g["start"], g["end"], g["files"], g["gap"]) for i, g in enumerate(groups)]
+    return [Block(i + 1, g["start"], g["end"], g["files"], g["gap"], spans=g["spans"], split_by_user=g["user"])
+            for i, g in enumerate(groups)]
+
+
+def frame_points(block: Block, n: int = FRAMES_PER_BLOCK) -> List[tuple]:
+    """Până la `n` puncte (clip, secunda din clip, ora, început clip) răspândite egal pe timpul filmat din bloc.
+    Fiecare punct cade într-un clip video care filma atunci; în pauze se ia cel mai apropiat clip.
+    Fără puncte repetate (același clip la mai puțin de 2 s)."""
+    vids = [(s, e, f) for s, e, f in block.spans if f.file_type == "Video"]
+    if not vids and block.videos:
+        vids = [(block.start, block.end, f) for f in block.videos]
+    if not vids:
+        return []
+    # timpul filmat (intervalele video unite): punctele se împart pe ce s-a filmat, nu și pe pauzele din moment
+    merged = []
+    for s_, e_, _ in sorted(vids, key=lambda v: v[0]):
+        if merged and s_ <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], e_)
+        else:
+            merged.append([s_, e_])
+    total = sum((e_ - s_).total_seconds() for s_, e_ in merged)
+
+    def at_filmed(sec):
+        for s_, e_ in merged:
+            span = (e_ - s_).total_seconds()
+            if sec <= span:
+                return s_ + timedelta(seconds=sec)
+            sec -= span
+        return merged[-1][1]
+
+    out, seen = [], []
+    for k in range(n):
+        t = at_filmed(total * (k + 0.5) / n) if total > 0 else merged[0][0]
+        covering = [(s, e, f) for s, e, f in vids if s <= t <= e]
+        if covering:
+            s, e, f = covering[k % len(covering)]        # mai multe camere deodată: pe rând, unghiuri diferite
+            off = (t - s).total_seconds()
+        else:                          # pauză: cel mai apropiat capăt de clip (sfârșitul celui dinainte / începutul celui de după)
+            def dist(v):
+                return (v[0] - t).total_seconds() if t < v[0] else (t - v[1]).total_seconds()
+            s, e, f = min(vids, key=dist)
+            off = 0.0 if t < s else (e - s).total_seconds()
+        dur = f.duration or (e - s).total_seconds() or 0.0
+        off = min(max(off, min(3.0, dur / 2)), max(0.0, dur - 1.0)) if dur > 0 else 0.0
+        if any(p == f.path and abs(o - off) < 2.0 for p, o in seen):
+            continue
+        seen.append((f.path, off))
+        out.append((f, off, s + timedelta(seconds=off), s))
+    out.sort(key=lambda p: p[2])
+    return out
 
 
 def frames_dir() -> str:
@@ -90,23 +157,17 @@ def frames_dir() -> str:
 
 def extract_frames(block: Block, ffmpeg: str, out_dir: Optional[str] = None, width: int = 480,
                    cancelled: Callable[[], bool] = lambda: False) -> List[str]:
-    """Primul, mijlocul și ultimul clip video din bloc, câte un cadru (la secunda 3 sau la jumătate, dacă e mai scurt)."""
+    """Până la 7 cadre din bloc (`frame_points`), fiecare cu ora lui (`block.frame_info`). Cadrele rămân în cache."""
     out_dir = out_dir or frames_dir()
     os.makedirs(out_dir, exist_ok=True)
-    vids = block.videos
-    if not vids:
-        block.frames = []
-        return []
-    picks = [vids[0], vids[len(vids) // 2], vids[-1]][:FRAMES_PER_BLOCK]
-    seen, out = set(), []
-    for f in picks:
-        if f.path in seen or cancelled():
-            continue
-        seen.add(f.path)
-        key = hashlib.sha1(f"{f.path}|{os.path.getsize(f.path) if os.path.exists(f.path) else 0}".encode("utf-8")).hexdigest()[:16]
+    out, info = [], []
+    for f, at, when, clip_start in frame_points(block):
+        if cancelled():
+            break
+        size = os.path.getsize(f.path) if os.path.exists(f.path) else 0
+        key = hashlib.sha1(f"{f.path}|{size}|{at:.1f}".encode("utf-8")).hexdigest()[:16]
         dst = os.path.join(out_dir, f"{key}.jpg")
         if not os.path.exists(dst):
-            at = min(3.0, max(0.0, (f.duration or 0) / 2))
             try:
                 subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-ss", f"{at:.2f}", "-i", f.path, "-frames:v", "1",
                                 "-vf", f"scale={width}:-2", "-q:v", "4", "-y", dst],
@@ -116,8 +177,18 @@ def extract_frames(block: Block, ffmpeg: str, out_dir: Optional[str] = None, wid
                 continue
         if os.path.exists(dst):
             out.append(dst)
+            info.append(Frame(dst, when, f, clip_start))
     block.frames = out
+    block.frame_info = info
     return out
+
+
+def ai_frames(block: Block) -> List[str]:
+    """Cadrele trimise la Claude: început, mijloc și sfârșit (ca să rămână costul mic)."""
+    fr = block.frames
+    if len(fr) <= AI_FRAMES_PER_BLOCK:
+        return list(fr)
+    return [fr[0], fr[len(fr) // 2], fr[-1]]
 
 
 # ---------------------------------------------------------------- numele din imagini (Claude)
@@ -162,7 +233,7 @@ def build_request_content(blocks: List[Block], event: str) -> list:
     for b in blocks:
         content.append({"type": "text", "text": f"Blocul {b.index}: {b.start:%H:%M}–{b.end:%H:%M}, "
                                                 f"{len(b.files)} clipuri, {b.minutes} min."})
-        for path in b.frames:
+        for path in ai_frames(b):
             with open(path, "rb") as fh:
                 data = base64.standard_b64encode(fh.read()).decode("ascii")
             content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}})

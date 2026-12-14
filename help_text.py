@@ -60,10 +60,9 @@ folosit doar când fișierele nu au oră.</td></tr>
 <h3>Cum completezi tabelul (alege una dintre metode)</h3>
 <ol>
 <li><b>🧭 Propune momente (recomandat)</b>: programul citește fișierele și împarte filmarea în momente acolo unde
-<b>toate camerele au fost oprite</b> mai mult de 15 minute (pragul se poate schimba). Se deschide o fereastră cu fiecare moment:
-ora, câte clipuri are și <b>3 cadre</b> (început, mijloc, sfârșit). Tu scrii numele uitându-te la cadre (îți sugerează nume tipice
-când începi să scrii) sau apeși <b>🤖 Numește cu AI</b>. Debifezi „Folosește” la un bloc care nu e moment separat: se lipește de cel
-dinainte. <b>✔ Pune în tabelul de momente</b> le scrie în tab-ul 01, cu ora de început pusă cu câteva minute înaintea primului clip.</li>
+<b>toate camerele au fost oprite</b> mai mult de 15 minute (pragul se poate coborî până la 1 minut). Se deschide o fereastră cu fiecare moment:
+ora, câte clipuri are și <b>7 cadre</b> răspândite pe tot momentul, fiecare cu <b>ora lui</b> (🕒) dedesubt. <b>Un moment n-a fost simțit</b> (nu a fost pauză între ele)? Dă click pe cadrul unde începe și alege <b>✂ Începe un moment nou de la acest clip</b>; „⟲ Anulează împărțirile mele” le scoate. Dublu-click pe un cadru îl mărește. Tu scrii numele uitându-te la cadre (îți sugerează nume tipice
+când începi să scrii) sau apeși <b>🤖 Numește cu AI</b>. Rândurile vin <b>debifate</b>: bifezi „Folosește” la rândurile unde <b>începe un moment</b> (<b>☑ Selectează tot</b> le bifează pe toate). Un rând nebifat se lipește de momentul bifat dinaintea lui; primul rând e oricum începutul zilei. <b>Bifele și numele rămân</b> când schimbi pauza și apeși „Recalculează” (ex. alegi la 1 min, treci la 15 min: rândurile bifate rămân momente separate). <b>✔ Pune în tabelul de momente</b> le scrie în tab-ul 01, cu ora de început pusă cu câteva minute înaintea primului clip.</li>
 <li><b>💒 Nuntă / 👶 Botez</b>: pune o listă tipică de momente cu ore aproximative. <b>Trebuie să corectezi orele!</b>
 Dacă ora e greșită, clipurile ajung în momentul greșit. Exemplu: mireasa s-a pregătit la 11:30 și mirele la 12:49,
 dar lista tipică are „Mire 11:00, Mireasa 12:30”. Atunci schimbi orele sau numele între ele.</li>
@@ -100,7 +99,7 @@ pus în folderul sursă. Un moment pe linie, întâi ora, apoi numele:</p>
 
 <h3>🤖 Numește cu AI — ce trebuie să știi</h3>
 <ul>
-<li>Trimite la <b>Anthropic (Claude)</b>, prin internet, câte 2-3 cadre mici (480 px) din fiecare moment, plus orele. Pozele conțin
+<li>Trimite la <b>Anthropic (Claude)</b>, prin internet, câte 3 cadre mici (480 px) din fiecare moment (început, mijloc, sfârșit), plus orele. Pozele conțin
 oamenii de la eveniment, deci folosește butonul doar dacă ești de acord cu asta (și clienții tăi). Nimic nu pleacă până nu apeși butonul.</li>
 <li>Ai nevoie de o cheie API Anthropic (de pe <code>platform.claude.com</code>, cont separat de claude.ai) sau de comanda <code>ant auth login</code>
 dată o dată pe calculator. Cheia se scrie în câmpul „Cheie API Anthropic”. „Ține minte cheia” o păstrează criptată, doar pentru utilizatorul
@@ -130,10 +129,22 @@ tău Windows; dacă o debifezi, cheia se șterge.</li>
 <b>Sincronizat</b> = clipurile la ora lor reală, camerele una peste alta, sunetele întregi.
 <b>Lipite</b> = clipurile unul după altul, fără pauze, fiecare sunet tăiat cât clipul de deasupra.
 Click din nou pe bifa aleasă ca s-o scoți.</li>
+<li><b>TOT (v7.7)</b>: momentul intră <b>întreg</b> în Highlights și Best Moment, <b>la locul lui</b> în ordinea zilei:
+toate clipurile netăiate, de la cap la coadă, cu sunetul camerei și cu lavalierele / DJ-ul / ambientalul de sub ele (legate de clipuri),
+ca să-l scurtezi tu. Camerele care filmează deodată rămân sincronizate, una sub alta; pauzele în care nu filmează nicio cameră se scot.
+Momentul TOT nu dă și nu primește clipuri de la alte momente. Îl bifezi aici sau în „🧭 Propune momente” (căsuța TOT de pe rând);
+se vede în ambele locuri și se ține minte pe folder.</li>
 </ul>
+<p><b>Durata totală cu momente TOT:</b> fiecare moment TOT <b>se socotește 10 s</b> (deși intră întreg), iar restul duratei cerute se
+împarte între celelalte momente. Exemplu: Highlights de 3 min cu 2 momente TOT → celelalte momente primesc 160 s; timeline-ul real iese
+mai lung cu cât au în plus momentele TOT. Dacă durata cerută e <b>sub dublul</b> sumei lor (de ex. 8 momente TOT = 80 s, deci sub 160 s),
+programul te anunță într-o fereastră cu <b>Continuă / Anulează</b> și scrie avertismentul și în raport.</p>
+<p><b>⚠ Atenție — stele într-un moment TOT:</b> un clip cu <b>⭐⭐</b> sau <b>⭐⭐⭐</b> respectă regula stelelor și atunci când e într-un
+moment TOT: <b>pleacă din moment</b> și se pune la începutul (⭐⭐) sau la sfârșitul (⭐⭐⭐) timeline-ului, ca bucată în jurul cadrului marcat.
+Pune ⭐⭐ / ⭐⭐⭐ doar dacă vrei să începi / termini cu acel clip. Un clip cu <b>⭐</b> rămâne întreg, la locul lui, în momentul TOT.</p>
 <h3>03 Fișiere</h3>
-<p>Lista tuturor fișierelor. Bifezi <b>⭐ WOW</b> la clipurile speciale: devin verzi în Resolve și apar și în
-Smart Bin-ul „00 MOMENTE WOW”, împreună cu sunetele lor. Marker-ele puse din camera FX6 sunt bifate automat.</p>
+<p>Lista tuturor fișierelor. Alegi <b>⭐ / ⭐⭐ / ⭐⭐⭐</b> la clipurile speciale: devin verzi în Resolve și apar și în
+Smart Bin-ul „00 MOMENTE WOW”, împreună cu sunetele lor. Marker-ele puse din camera FX6 sunt bifate automat (⭐).</p><p><b>Stele (v7.6)</b>, aceleași în tab-ul 03 și în „🧭 Propune momente” (☆ în colțul fiecărui cadru; click: ☆ → ⭐ → ⭐⭐ → ⭐⭐⭐ → ☆). Orice stea = <b>WOW</b> (ca Shot Mark-ul FX6). În <b>Highlights</b> și <b>Best Moment</b>:</p><ul><li><b>⭐</b> = clipul intră <b>cu prioritate</b> (când ai ales o durată totală și nu încap toate, cele cu ⭐ intră primele);</li><li><b>⭐⭐</b> = clipul intră sigur, <b>la începutul</b> timeline-ului, înainte de primul moment;</li><li><b>⭐⭐⭐</b> = clipul intră sigur, <b>la sfârșitul</b> timeline-ului, după ultimul moment.</li></ul><p>Bucata din clip se ia <b>în jurul cadrului pe care ai pus steaua</b> (în „Propune momente”). Stelele se țin minte pe folder și revin după o scanare nouă. Timeline-ul mare și cele pe moment nu se schimbă.</p>
 
 <h2>5. Setările timeline-ului (panourile 02, 03, 04)</h2>
 <table>
@@ -153,6 +164,7 @@ Smart Bin-ul „00 MOMENTE WOW”, împreună cu sunetele lor. Marker-ele puse d
 <tr><td>Scoate golurile dintre filmări</td><td>Nebifat (implicit): clipurile stau la ora lor reală, cu pauzele dintre ele. Bifat: pauzele în care nu filmează nicio cameră se scot. Cu o cameră, clipurile se lipesc în ordinea filmării; cu mai multe, ce se filmează deodată rămâne sincronizat, una sub alta. Sunetele separate se taie cât clipurile, se aliniază cu ele și se leagă de ele (căsuțele „Sunet întreg” nu se mai folosesc).</td></tr>
 <tr><td>03 Highlight-uri</td><td>Timeline scurt cu bucăți din fiecare moment. Alegi durata totală și lungimea maximă a unei bucăți.</td></tr>
 <tr><td>04 Best Moment</td><td>Selecție mai lungă, concentrată pe momente. Limitele din tab-ul 02 se respectă.</td></tr>
+<tr><td>Un singur track video (03 și 04, v7.7)</td><td>Nebifat (implicit): 3 piste video, ca până acum (V1 = clipurile momentului, V2 = din momentul vecin, V3 = din momente mai depărtate). Bifat: toate bucățile stau pe <b>V1</b>, una după alta, cu sunetul camerei pe A1; sunetele externe rămân pe pistele lor. Momentele TOT filmate cu mai multe camere deodată își păstrează camerele una sub alta (V1, V2), sincronizate.</td></tr>
 </table>
 
 <h2>6. În DaVinci Resolve (butoanele 2 și 3)</h2>
@@ -236,9 +248,9 @@ used only when the files have no time.</td></tr>
 <h3>How to fill the table (pick one method)</h3>
 <ol>
 <li><b>🧭 Propune momente — Suggest moments (recommended)</b>: the program reads the files and splits the footage into moments wherever
-<b>all cameras were off</b> for more than 15 minutes (adjustable). A window opens with each moment: its time, number of clips and
-<b>3 frames</b> (start, middle, end). Type a name while looking at the frames (typical names are suggested as you type) or click
-<b>🤖 Numește cu AI (Name with AI)</b>. Untick “Folosește” (Use) on a block that is not a separate moment: it joins the one before.
+<b>all cameras were off</b> for more than 15 minutes (adjustable down to 1 minute). A window opens with each moment: its time, number of clips and
+<b>7 frames</b> spread over the whole moment, each with <b>its time</b> (🕒) underneath. <b>A moment was missed</b> (no break between them)? Click the frame where it starts and choose <b>✂ Începe un moment nou de la acest clip (Start a new moment from this clip)</b>; “⟲ Anulează împărțirile mele” (Undo my splits) removes them. Double-click a frame to enlarge it. Type a name while looking at the frames (typical names are suggested as you type) or click
+<b>🤖 Numește cu AI (Name with AI)</b>. Rows start <b>unticked</b>: tick “Folosește” (Use) on the rows where <b>a moment starts</b> (<b>☑ Selectează tot</b> (Select all) ticks them all). An unticked row joins the ticked moment before it; the first row is always the start of the day. <b>Ticks and names are kept</b> when you change the break and click “Recalculează” (Recalculate): pick at 1 min, switch to 15 min, and the ticked rows stay separate moments.
 <b>✔ Pune în tabelul de momente (Put in the table)</b> writes them to tab 01, with the start time a few minutes before the first clip.</li>
 <li><b>💒 Nuntă (Wedding) / 👶 Botez (Christening)</b>: loads a typical list of moments with approximate times. <b>You must correct the times!</b>
 A wrong time puts clips in the wrong moment. Example: the bride got ready at 11:30 and the groom at 12:49,
@@ -276,7 +288,7 @@ in the source folder. One moment per line, time first, then the name:</p>
 
 <h3>🤖 Name with AI — what you should know</h3>
 <ul>
-<li>It sends to <b>Anthropic (Claude)</b>, over the internet, 2-3 small frames (480 px) from each moment, plus the times. The pictures show
+<li>It sends to <b>Anthropic (Claude)</b>, over the internet, 3 small frames (480 px, start · middle · end) from each moment, plus the times. The pictures show
 the people at the event, so use the button only if you (and your clients) agree. Nothing is sent until you click it.</li>
 <li>You need an Anthropic API key (from <code>platform.claude.com</code>, an account separate from claude.ai) or the command
 <code>ant auth login</code> run once on the computer. Paste the key into “Cheie API Anthropic”. “Ține minte cheia” (Remember the key)
@@ -306,10 +318,22 @@ to its real moment even if the device clock was wrong.</li>
 <b>Sincronizat (Synced)</b> = clips at their real time, cameras stacked, whole sounds.
 <b>Lipite (Butted)</b> = clips one after another, no gaps, each sound cut to the clip above it.
 Click the ticked choice again to clear it.</li>
+<li><b>TOT (Whole, v7.7)</b>: the moment goes <b>whole</b> into Highlights and Best Moment, <b>in its place</b> in the day order:
+every clip uncut, start to end, with the camera sound and the lavalier / DJ / ambient sound under it (linked to the clips), so you can
+trim it yourself. Cameras recording at the same time stay synced, stacked; pauses when no camera recorded are removed. A TOT moment
+neither gives nor receives clips. Tick it here or in “🧭 Propune momente” (the TOT box on the row); it shows in both places and is
+remembered per folder.</li>
 </ul>
+<p><b>Total length with TOT moments:</b> each TOT moment <b>counts as 10 s</b> (even though it goes in whole), and the rest of the
+requested length is shared by the other moments. Example: 3 min Highlights with 2 TOT moments → the other moments get 160 s; the real
+timeline is longer by whatever the TOT moments add. If the requested length is <b>under twice</b> their sum (e.g. 8 TOT moments = 80 s,
+so under 160 s), the program warns you in a window with <b>Continue / Cancel</b> and also writes the warning in the report.</p>
+<p><b>⚠ Note — stars inside a TOT moment:</b> a <b>⭐⭐</b> or <b>⭐⭐⭐</b> clip follows the star rule even inside a TOT moment:
+it <b>leaves the moment</b> and goes to the start (⭐⭐) or end (⭐⭐⭐) of the timeline, as a piece around the starred frame. Use ⭐⭐ / ⭐⭐⭐
+only when you want to open / close with that clip. A <b>⭐</b> clip stays whole, in place, in the TOT moment.</p>
 <h3>03 Fișiere (Files)</h3>
-<p>All files. Tick <b>⭐ WOW</b> on special clips: they turn green in Resolve and also appear in the
-“00 MOMENTE WOW” Smart Bin with their sounds. FX6 camera markers are ticked automatically.</p>
+<p>All files. Pick <b>⭐ / ⭐⭐ / ⭐⭐⭐</b> on special clips: they turn green in Resolve and also appear in the
+“00 MOMENTE WOW” Smart Bin with their sounds. FX6 camera markers are ticked automatically (⭐).</p><p><b>Stars (v7.6)</b>, the same in tab 03 and in “🧭 Propune momente” (☆ in the corner of every frame; click: ☆ → ⭐ → ⭐⭐ → ⭐⭐⭐ → ☆). Any star = <b>WOW</b> (like the FX6 Shot Mark). In <b>Highlights</b> and <b>Best Moment</b>:</p><ul><li><b>⭐</b> = the clip gets <b>priority</b> (with a total length set, starred clips go in first);</li><li><b>⭐⭐</b> = the clip is always used, <b>at the start</b> of the timeline, before the first moment;</li><li><b>⭐⭐⭐</b> = the clip is always used, <b>at the end</b> of the timeline, after the last moment.</li></ul><p>The piece is taken <b>around the frame you starred</b> (in “Propune momente”). Stars are remembered per folder and come back after a new scan. The main and per-moment timelines don't change.</p>
 
 <h2>5. Timeline settings (panels 02, 03, 04)</h2>
 <table>
@@ -329,6 +353,7 @@ Click the ticked choice again to clear it.</li>
 <tr><td>Scoate golurile dintre filmări (Remove the gaps between recordings)</td><td>Unticked (default): clips sit at their real time, with the pauses between them. Ticked: the pauses when no camera recorded are removed. With one camera the clips are butted in recording order; with several, what was filmed at the same time stays synced, stacked. Separate sounds are cut to the clips, aligned with them and linked to them (the “Whole sound” boxes are then not used).</td></tr>
 <tr><td>03 Highlight-uri</td><td>Short timeline with pieces of every moment. Choose total length and max piece length.</td></tr>
 <tr><td>04 Best Moment</td><td>Longer selection, focused on moments. Tab 02 limits are respected.</td></tr>
+<tr><td>Un singur track video (One video track; 03 and 04, v7.7)</td><td>Unticked (default): 3 video tracks as before (V1 = the moment's clips, V2 = from the neighbouring moment, V3 = from farther moments). Ticked: every piece sits on <b>V1</b>, one after another, camera sound on A1; external sounds stay on their tracks. TOT moments shot with several cameras at once keep their cameras stacked (V1, V2), synced.</td></tr>
 </table>
 
 <h2>6. In DaVinci Resolve (buttons 2 and 3)</h2>
