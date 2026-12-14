@@ -907,3 +907,11 @@ Cererea utilizatorului (după 7.6): „la Highlights și Best Moment în plus s�
 Făcut: vezi secțiunea „Varianta 07.7” din CLAUDE.md. Teste: `test_v77.py` (nou), `test_propune_momente.py` extins (TOT în fereastră, tab 02, salvare); toate testele vechi trec. Material real (nunta de test, doar citire, metadate): Highlights și Best Moment de 2 min cu 02_B TOT → 15/15 clipuri întregi (2,1 min) la locul lor, restul 1,8 min, totul pe V1 cu „un singur track”. Pe acel moment era o singură cameră și niciun sunet extern, deci camerele una sub alta și lavaliera sunt verificate doar în test.
 NETESTAT în Resolve real (Resolve închis).
 Ultimul task: Varianta 07.7 construită (EXE + installer), așteaptă verificarea utilizatorului; apoi urcare pe GitHub (surse, README, manuale PDF, release v7.7.0).
+
+## 2026-12-14 (10) — Varianta 07.7 urcată pe GitHub (Claude Code, PC utilizator)
+- La cererea utilizatorului („Da, urc 7.7”), doar 07.7 a fost urcată; 07.51, 07.52 și 07.6 rămân locale.
+- Înainte de urcare: coloanele „TOT” lărgite (în „Propune momente” coloana 0 = 118 px, în tab 02 coloana 9 = 80 px), pentru că textul apărea tăiat; EXE și installer refăcute.
+- Repo public `mailuldelamunca/Editor-video`: commit „v7.7.0 (Varianta 07.7)…” cu surse, `test_v76.py`, `test_v77.py`, README („Noutăți în 7.7.0”), INSTALARE, Help, manuale PDF RO/EN refăcute (capturi noi doar din materialul demo sintetic: Propune momente, tab 02, tab 03, panourile 03/04). Numele proiectului real al clientului au fost scoase din copia publică.
+- Release `v7.7.0` (Latest): EXE, installer și cele două manuale PDF.
+- Rămâne: încercarea în Resolve real a unui Highlights / Best Moment cu un moment TOT filmat cu două camere și cu lavalieră (verificat doar în test).
+Ultimul task: v7.7.0 publicată pe GitHub.
