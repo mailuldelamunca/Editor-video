@@ -15,3 +15,12 @@
 ## Din Varianta 07.5 (2026-12-14)
 - Cu „Scoate golurile” bifat, sunetele fără niciun clip deasupra merg tot la sfârșit (ca înainte); de văzut dacă utilizatorul le vrea acolo.
 - Ora filmării la Sony MXF e precisă la secundă: clipurile cu TC reparat pot fi cu cel mult ~1 s pe lângă (ordinea e corectă).
+
+## Din Varianta 07.7 (2026-12-14) — de verificat în DaVinci Resolve real
+Testat doar în teste automate (`test_v77.py`); pe nunta de test momentul TOT avea o singură cameră și niciun sunet extern.
+- [ ] **Highlights cu un moment TOT filmat cu două camere deodată și cu lavalieră**, pe un timeline NOU:
+  - toate clipurile momentului întregi, la locul lui, camerele sincronizate una sub alta (V1, V2);
+  - lavaliera taiată cât clipurile, fără bucăți dublate, legată (Link) de clipuri; sunetul camerei sub fiecare clip.
+- [ ] **Best Moment cu același moment TOT**, pe un timeline NOU, aceleași verificări.
+- [ ] Același lucru cu **„Un singur track video” bifat**: bucățile pe V1, iar camerele momentului TOT tot una sub alta.
+- [ ] Fereastra **Continuă / Anulează** când durata cerută e sub dublul momentelor TOT, și avertismentul în raport.
