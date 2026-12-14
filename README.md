@@ -33,10 +33,14 @@ Alternativ, `OrganizareMedia-Varianta07-v7.1.0.exe` rulează direct, fără inst
 
 Ghidul complet, pas cu pas: **[HELP.md](HELP.md)**.
 
+📘 **Manual PDF detaliat** (fiecare buton și fiecare setare, cu capturi de ecran): **[Română](docs/Manual_Editor_Video_RO.pdf)** · **[English](docs/Manual_Editor_Video_EN.pdf)**
+
 ## Documente
 | Fișier | Ce conține |
 |---|---|
 | [HELP.md](HELP.md) | Ghidul utilizatorului, română + engleză (același ca în aplicație) |
+| [docs/Manual_Editor_Video_RO.pdf](docs/Manual_Editor_Video_RO.pdf) | Manualul complet în română (PDF) |
+| [docs/Manual_Editor_Video_EN.pdf](docs/Manual_Editor_Video_EN.pdf) | Full user manual in English (PDF) |
 | [INSTALARE.md](INSTALARE.md) | Instalare, build, noutățile fiecărei versiuni |
 | [HANDOFF.md](HANDOFF.md) | Istoricul dezvoltării: ce s-a schimbat, ce s-a verificat, ce a rămas |
 | [TODO.md](TODO.md) | Ce e amânat |
@@ -48,6 +52,7 @@ Ghidul complet, pas cu pas: **[HELP.md](HELP.md)**.
 - Build EXE + installer: `powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1` (PyInstaller + Inno Setup 7) → `dist\`.
 - Teste: `python test_<nume>.py` (testele de fereastră cer PyQt6; rulează-le cu `APPDATA` pus pe un folder temporar).
 - După orice schimbare în `help_text.py`: `python export_help.py` (refacere `HELP.md`).
+- Manualele PDF: se editează `docs/manual/Manual_RO.html` / `Manual_EN.html`, apoi `powershell -File docs\make_pdf.ps1`.
 
 ## Confidențialitate
 Programul nu trimite nimic pe internet. Singura excepție, opțională și amânată (vezi [TODO.md](TODO.md)), e butonul „🤖 Numește cu AI”, care trimite cadre mici la Anthropic doar când îl apeși și doar cu cheia ta API.
@@ -68,5 +73,7 @@ Programul nu trimite nimic pe internet. Singura excepție, opțională și amân
 - The moment program **saves itself** per source folder. Full **help in Romanian and English** (F1 in the app, or [HELP.md](HELP.md)).
 
 **Install:** download `OrganizareMedia-Varianta07-v7.1.0-Setup.exe` from [Releases](../../releases/latest) and run it (per-user install). In Resolve set *External scripting using* = **Local**.
+
+📘 **Detailed PDF manual:** [English](docs/Manual_Editor_Video_EN.pdf) · [Română](docs/Manual_Editor_Video_RO.pdf)
 
 **License:** [GPL-3.0](LICENSE).

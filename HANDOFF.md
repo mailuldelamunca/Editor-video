@@ -838,3 +838,14 @@ Cerința utilizatorului: „urcă-l separat în GitHub cu numele Editor video”
 - Installerul nu a fost rulat. Iconița pe Desktop/Start apare după reinstalare (Windows poate ține iconița veche în cache).
 
 — Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: iconiță Moments in Time + repo Editor-video cu README, LICENSE, HELP, release.
+
+## 2026-12-14 (4) — Manuale PDF RO + EN (Claude Code, PC utilizator)
+
+Cerința utilizatorului: „vreau și un HELP pdf cât mai amănunțit pt fiecare lucru pe care îl face. Să îl urci în repo, 1 în engleză și 1 în română.”
+
+- `docs/Manual_Editor_Video_RO.pdf` (28 pagini) și `docs/Manual_Editor_Video_EN.pdf` (29 pagini): 23 de capitole — instalare, organizarea folderului, recunoașterea fișierelor (extensii, cuvinte-cheie pentru categoriile de sunet, proxy), fiecare zonă/tab/buton/coloană/setare cu valori implicite și limite, Propune momente, Numește cu AI, salvare + fișierul Momente, ce apare în Resolve, fluxuri de lucru, probleme, unde se salvează, dicționar.
+- Sursa: `docs/manual/Manual_RO.html`, `Manual_EN.html`, `manual.css`, `img/` (capturi ale ferestrei reale, făcute cu clipuri demonstrative colorate — fără imagini de la evenimente reale, pentru că repo-ul e public). Refacere: `powershell -File docs\make_pdf.ps1` (Edge headless).
+- README: linkuri spre cele două PDF-uri.
+- Valorile implicite și limitele din manual au fost luate din `app_gui.py` / `media_organizer.py` / `resolve_timeline.py` (v7.1.0). Dacă se schimbă fereastra, se actualizează și manualele.
+
+— Claude Opus 5.5 (Claude Code, PC utilizator) | Ultimul task: manuale PDF RO + EN în repo-ul Editor-video.
