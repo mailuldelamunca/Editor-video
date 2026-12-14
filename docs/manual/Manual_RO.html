@@ -10,7 +10,7 @@
 <section class="cover">
   <img src="img/logo.png" alt="">
   <h1>Editor video</h1>
-  <div class="sub">Organizare Media · Varianta 07 · <span class="gold">v7.1.0</span></div>
+  <div class="sub">Organizare Media · Varianta 07.5 · <span class="gold">v7.5.0</span></div>
   <div class="meta">Manual de utilizare — fiecare buton, fiecare setare, pas cu pas<br>
   Pentru Windows 10 / 11 și DaVinci Resolve Studio<br>Decembrie 2026</div>
 </section>
@@ -49,7 +49,7 @@
 
 <!-- 1 -->
 <h2 id="c1">1. Ce face programul</h2>
-<p><b>Editor video</b> (Organizare Media, Varianta 07) pregătește materialul unei <b>nunți</b> sau al unui <b>botez</b> pentru montaj în
+<p><b>Editor video</b> (Organizare Media, Varianta 07.5) pregătește materialul unei <b>nunți</b> sau al unui <b>botez</b> pentru montaj în
 <b>DaVinci Resolve Studio</b>. Îi dai folderul cu tot ce s-a filmat și înregistrat în ziua respectivă (camere, lavaliere, recorder DJ,
 recorder ambiental, dronă, poze), iar programul:</p>
 <ol>
@@ -89,15 +89,15 @@ Testat cu Resolve Studio 21.</td></tr>
 <h3>Instalarea</h3>
 <ol class="steps">
 <li>Descarcă de pe GitHub, pagina <b>Releases</b> a proiectului <code>mailuldelamunca/Editor-video</code>, fișierul
-<code>OrganizareMedia-Varianta07-v7.1.0-Setup.exe</code>.</li>
+<code>OrganizareMedia-Varianta07.5-v7.5.0-Setup.exe</code>.</li>
 <li>Rulează-l. Se instalează <b>doar pentru utilizatorul tău</b>, fără drepturi de administrator, în
-<code>%LOCALAPPDATA%\Programs\Organizare Media Varianta 07</code>. Variantele mai vechi instalate rămân separate.</li>
+<code>%LOCALAPPDATA%\Programs\Organizare Media Varianta 07.5</code>. Variantele mai vechi instalate (de exemplu 7.1.0) rămân separate, iar tabelele de momente salvate sunt comune.</li>
 <li>Opțional bifezi „Creează o scurtătură pe desktop”.</li>
-<li>Pornești programul din meniul Start: <b>Organizare Media Varianta 07</b>.</li>
+<li>Pornești programul din meniul Start: <b>Organizare Media Varianta 07.5</b>.</li>
 </ol>
-<p><b>Fără instalare:</b> poți folosi direct <code>OrganizareMedia-Varianta07-v7.1.0.exe</code> (același program, într-un singur fișier).
+<p><b>Fără instalare:</b> poți folosi direct <code>OrganizareMedia-Varianta07.5-v7.5.0.exe</code> (același program, într-un singur fișier).
 Prima pornire durează câteva secunde, cât se despachetează.</p>
-<p><b>Dezinstalare:</b> Windows › Setări › Aplicații › „Organizare Media — Varianta 07” › Dezinstalează. Salvările tale
+<p><b>Dezinstalare:</b> Windows › Setări › Aplicații › „Organizare Media — Varianta 07.5” › Dezinstalează. Salvările tale
 (capitolul 22) rămân, ca să nu pierzi programul de momente.</p>
 
 <!-- 3 -->
@@ -158,7 +158,7 @@ miezul nopții (până la 06:00) sunt socotite în aceeași zi a evenimentului.<
 <figure><img src="img/a_header_proiect.png" alt=""><figcaption>Partea de sus: titlul, butonul Help și zona „01 PROIECT” cu folderul sursă.</figcaption></figure>
 <p>Fereastra are, de sus în jos:</p>
 <ol>
-<li><b>Bara de titlu</b> cu butonul <b>„❓ Help / Ajutor”</b> (sau tasta <span class="kbd">F1</span>) și versiunea (<b>7.1.0</b>).</li>
+<li><b>Bara de titlu</b> cu butonul <b>„❓ Help / Ajutor”</b> (sau tasta <span class="kbd">F1</span>) și versiunea (<b>7.5.0</b>).</li>
 <li><b>01 PROIECT</b> — folderul sursă (capitolul 6).</li>
 <li><b>Patru tab-uri</b>: <b>01 Program</b> (momentele), <b>02 Momente</b> (ce a intrat în fiecare moment), <b>03 Fișiere</b> (toate fișierele, WOW),
 <b>04 Ghid</b> (jurnalul).</li>
@@ -422,7 +422,7 @@ adaugă ora la sfârșit (ex. <code>Timeline_Sincron_153012</code>); cel vechi n
 <b>🕒 + 🔊 TC + Waveform (recomandat, implicit)</b> — timecode-ul ca reper, sunetul pentru decalajele dintre aparate;<br>
 <b>🕒 Timecode (TC)</b> — doar timecode, când toate aparatele au fost sincronizate (jam-sync);<br>
 <b>🔊 Waveform</b> — doar după sunet (când nu ai timecode);<br>
-<b>🗓 Metadate (fallback)</b> — doar după ora din fișier, cea mai puțin precisă.</td></tr>
+<b>🗓 Metadate (fallback)</b> — doar după ora din fișier, cea mai puțin precisă.<br><b>Timecode care sare:</b> dacă la câteva clipuri ale unei camere timecode-ul se abate de la restul zilei (de exemplu TC schimbat o vreme), programul le așază după ora filmării, ca să nu urce pe altă pistă peste alt moment. În raport apare un avertisment cu numele clipurilor. Start TC-ul din Resolve nu se schimbă.</td></tr>
 <tr><td>Sursă audio de bază</td><td>Ce sunet e preferat ca reper la sincronizarea după sunet: <b>Lavaliere</b> (implicit), Recorder DJ, Recorder Ambiental
 sau Oricare.</td></tr>
 <tr><td>Pauză între grupuri și Drona</td><td>Golul (0–120 s, implicit 2 s) dintre partea sincronizată a zilei, sunetele fără video, clipurile fără sunet
@@ -439,7 +439,14 @@ Drona nu intră niciodată în Highlights sau Best Moment.</td></tr>
 <tr><td>Sunet întreg</td><td>După scanare apare câte o căsuță pentru fiecare sursă de sunet (ex. Lavaliera · 01, Mix DJ Pult, Sunet Ambiental).
 <b>Bifat</b>: înregistrarea rămâne netăiată, de la cap la coadă. <b>Debifat</b>: rămâne doar bucata de sub clipurile video.
 <b>Toate întregi</b> / <b>Toate cât clipul</b> schimbă toate căsuțele deodată.</td></tr>
+<tr><td>Scoate golurile dintre filmări (nou în 7.5)</td><td><b>Debifat (implicit)</b>: clipurile stau la ora lor reală, cu pauzele dintre ele, ca până acum.<br><b>Bifat</b>: pauzele în care nu filmează nicio cameră se scot din acest timeline. Cu o singură cameră, clipurile se lipesc unul după altul, în ordinea filmării. Cu mai multe camere, ce se filmează în același timp rămâne sincronizat, una sub alta, iar blocurile se lipesc între ele. Sunetele separate (lavaliere, DJ, ambiental) se taie cât clipurile de deasupra, rămân aliniate cu ele și se leagă (Link) de clipul lor; căsuțele „Sunet întreg” nu se mai folosesc (apar gri). Highlights, Best Moment și timeline-urile pe moment nu se schimbă.</td></tr>
 </table>
+<h3>O cameră sau mai multe: cum ajuți sincronizarea</h3>
+<ul>
+<li><b>O cameră, fără alt aparat de sunet:</b> nu ai nevoie de timecode. Bifează „Scoate golurile” și primești clipurile lipite, în ordinea filmării, fiecare cu sunetul lui.</li>
+<li><b>O cameră și recordere de sunet:</b> alege „TC + Waveform” sau „Waveform”: fiecare clip se aliniază cu sunetul extern după forma de undă.</li>
+<li><b>Două sau mai multe camere:</b> cel mai sigur e <b>timecode sincronizat</b> (jam-sync) pe toate aparatele. Fără el, ține un <b>recorder pornit continuu</b> toată ziua (ZOOM-ul ambiental sau recorderul de la DJ) și alege-l la „Sursă audio de bază”: toate camerele se aliniază cu el. O <b>clapetă</b> sau o bătaie din palme la pornirea camerelor ajută mult unde sunetul e liniștit sau egal.</li>
+</ul>
 
 <!-- 17 -->
 <h2 id="c17">17. Panourile 03 Highlight-uri și 04 Best Moment</h2>
@@ -477,6 +484,9 @@ La final îți arată un rezumat; planurile se salvează pentru verificare (capi
 <tr><td>⛔ Anulează</td><td>Oprește operația în curs: scanarea, verificarea ceasurilor, importul sau construirea timeline-urilor (între loturile de clipuri).
 Ce s-a importat rămâne. Un timeline început și neterminat rămâne în proiect cu numele <code>…_ANULAT</code>; cele care n-au început nu se mai fac.</td></tr>
 </table>
+<p><b>Raportul de la final</b> (și cel de import, și mesajele de eroare) se deschide într-o fereastră cu scroll: o poți mări sau micșora din colț, iar
+butonul <b>Copiază</b> pune tot textul în clipboard, ca să-l poți lipi într-un mesaj sau într-un fișier.</p>
+<figure><img src="img/j_raport.png" alt="" style="max-width:62%"><figcaption>Raportul de la final: se derulează, se redimensionează și se poate copia.</figcaption></figure>
 <p>Butoanele 2 și 3 îți cer <b>confirmarea</b> înainte; în ferestrele de confirmare, butonul implicit este „Anulează”, ca să nu pornești ceva din greșeală.</p>
 <div class="box tip"><b>Vrei o nouă variantă de timeline?</b> Schimbă numele în panoul 02 (sau 03/04) și apasă din nou butonul 3. Timeline-urile vechi
 rămân neatinse. Clipurile deja importate nu se importă a doua oară.</div>
@@ -495,7 +505,7 @@ Resolve 21 le face singur din Keywords. Dacă panoul e mic, trage-i marginea de 
 <h3>Timeline-urile</h3>
 <table>
 <tr><th>Timeline</th><th>Ce conține</th></tr>
-<tr><td>Timeline_Sincron (numele tău)</td><td>Toată ziua, sincronizată: camerele pe piste video separate, sunetele pe piste audio, la poziția lor reală. La sfârșit,
+<tr><td>Timeline_Sincron (numele tău)</td><td>Toată ziua, sincronizată: camerele pe piste video separate, sunetele pe piste audio, la poziția lor reală (cu „Scoate golurile” bifat: fără pauzele dintre filmări). La sfârșit,
 după golul ales: sunetele fără video, clipurile fără sunet și fără timecode, apoi drona.</td></tr>
 <tr><td>„NN_Nume - Sincronizat”</td><td>Doar momentul respectiv, sincronizat, cu goluri, sunete întregi.</td></tr>
 <tr><td>„NN_Nume - Lipite”</td><td>Doar momentul respectiv, clipurile lipite, fiecare sunet tăiat cât clipul lui.</td></tr>
@@ -548,6 +558,8 @@ orele reale și cadrele; corectezi și apeși din nou butonul 1.</td></tr>
 <tr><td>Un moment are prea multe clipuri</td><td>Lipsește un moment între: adaugă un rând cu ora lui sau scade pragul în „Propune momente”.</td></tr>
 <tr><td>Sunetul unui recorder e în alt moment</td><td>Ceasul recorderului era greșit și verificarea din sunet n-a avut destul sunet comun. Verifică jurnalul (tab 04).
 Sincronizarea „TC + Waveform” sau „Waveform” aliniază totuși sunetul pe timeline.</td></tr>
+<tr><td>Cadre din alt moment apar pe o pistă mai sus (V2) în timeline-ul mare</td><td>De obicei timecode-ul camerei a sărit la câteva clipuri. Din 7.5
+programul le pune singur după ora filmării și scrie în raport ce clipuri a corectat. Cu o singură cameră poți bifa și „Scoate golurile dintre filmări”.</td></tr>
 <tr><td>Nu văd Smart Bins</td><td>Media Pool › panoul Smart Bins (stânga jos) › Keywords. Trage marginea panoului ca să-l mărești.</td></tr>
 <tr><td>Media Offline în Resolve</td><td>Fișierele au fost mutate/redenumite după import. Pune-le înapoi sau folosește Relink în Resolve.</td></tr>
 <tr><td>Timeline-ul are în nume <code>_ANULAT</code></td><td>Ai apăsat Anulează în timpul construirii. Îl poți șterge din Resolve și reface cu butonul 3.</td></tr>

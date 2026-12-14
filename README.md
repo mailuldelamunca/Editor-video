@@ -11,7 +11,7 @@ Aplicație desktop care pregătește materialul unei nunți sau al unui botez (c
 - **Timecode care sare:** dacă la câteva clipuri ale unei camere TC-ul se abate de restul zilei (TC schimbat o vreme), clipurile se așază după ora filmării, nu mai urcă pe alte piste peste alt moment. Start TC-ul din Resolve nu se schimbă.
 - **Căsuță nouă în panoul 02, „Scoate golurile dintre filmări”** (nebifată implicit): clipurile se lipesc în ordinea filmării; cu mai multe camere, ce se filmează deodată rămâne sincronizat; sunetele separate se taie cât clipurile și se leagă de ele.
 - **Raportul de la final** are scroll, se poate redimensiona și copia.
-- Manualele PDF descriu încă 7.1.0; noutățile de mai sus sunt și în Help (F1) și în [HELP.md](HELP.md).
+- Manualele PDF (RO și EN) sunt actualizate pentru 7.5.0.
 
 ## Ce face
 - **Momente**: împarte materialul pe momente (pregătiri, biserică, ședință foto, petrecere...). În Resolve fiecare moment devine un Smart Bin (din Keywords) cu video și sunete, plus „00 MOMENTE WOW” pentru clipurile speciale. Culoarea momentului e Clip Color.

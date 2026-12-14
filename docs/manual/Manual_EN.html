@@ -10,7 +10,7 @@
 <section class="cover">
   <img src="img/logo.png" alt="">
   <h1>Editor video</h1>
-  <div class="sub">Media Organizer · Version 07 · <span class="gold">v7.1.0</span></div>
+  <div class="sub">Media Organizer · Version 07.5 · <span class="gold">v7.5.0</span></div>
   <div class="meta">User manual — every button, every setting, step by step<br>
   For Windows 10 / 11 and DaVinci Resolve Studio<br>December 2026</div>
 </section>
@@ -49,7 +49,7 @@ a demo set of clips (colored images with text), not with footage from a real eve
 
 <!-- 1 -->
 <h2 id="c1">1. What the program does</h2>
-<p><b>Editor video</b> (Media Organizer, Version 07) prepares the footage of a <b>wedding</b> or a <b>christening</b> for editing in
+<p><b>Editor video</b> (Media Organizer, Version 07.5) prepares the footage of a <b>wedding</b> or a <b>christening</b> for editing in
 <b>DaVinci Resolve Studio</b>. You give it the folder with everything recorded that day (cameras, lavalier mics, DJ recorder, ambient recorder,
 drone, photos) and the program:</p>
 <ol>
@@ -86,16 +86,16 @@ Tested with Resolve Studio 21.</td></tr>
 </table>
 <h3>Installing</h3>
 <ol class="steps">
-<li>Download <code>OrganizareMedia-Varianta07-v7.1.0-Setup.exe</code> from the <b>Releases</b> page of the GitHub project
+<li>Download <code>OrganizareMedia-Varianta07.5-v7.5.0-Setup.exe</code> from the <b>Releases</b> page of the GitHub project
 <code>mailuldelamunca/Editor-video</code>.</li>
 <li>Run it. It installs <b>for your user only</b>, without administrator rights, into
-<code>%LOCALAPPDATA%\Programs\Organizare Media Varianta 07</code>. Older installed versions stay separate.</li>
+<code>%LOCALAPPDATA%\Programs\Organizare Media Varianta 07.5</code>. Older installed versions (such as 7.1.0) stay separate, and the saved moment tables are shared.</li>
 <li>Optionally tick “Creează o scurtătură pe desktop” (Create a desktop shortcut).</li>
-<li>Start the program from the Start menu: <b>Organizare Media Varianta 07</b>.</li>
+<li>Start the program from the Start menu: <b>Organizare Media Varianta 07.5</b>.</li>
 </ol>
-<p><b>Without installing:</b> you can run <code>OrganizareMedia-Varianta07-v7.1.0.exe</code> directly (the same program in a single file).
+<p><b>Without installing:</b> you can run <code>OrganizareMedia-Varianta07.5-v7.5.0.exe</code> directly (the same program in a single file).
 The first start takes a few seconds while it unpacks.</p>
-<p><b>Uninstalling:</b> Windows › Settings › Apps › “Organizare Media — Varianta 07” › Uninstall. Your saved data (chapter 22) is kept, so you
+<p><b>Uninstalling:</b> Windows › Settings › Apps › “Organizare Media — Varianta 07.5” › Uninstall. Your saved data (chapter 22) is kept, so you
 don't lose your moment programs.</p>
 
 <!-- 3 -->
@@ -156,7 +156,7 @@ date in the metadata. A “Rec Run” timecode (not a time of day, it only count
 <figure><img src="img/a_header_proiect.png" alt=""><figcaption>Top: the title, the Help button and the “01 PROIECT” area with the source folder.</figcaption></figure>
 <p>From top to bottom the window has:</p>
 <ol>
-<li>The <b>title bar</b> with <b>“❓ Help / Ajutor”</b> (or the <span class="kbd">F1</span> key) and the version (<b>7.1.0</b>).</li>
+<li>The <b>title bar</b> with <b>“❓ Help / Ajutor”</b> (or the <span class="kbd">F1</span> key) and the version (<b>7.5.0</b>).</li>
 <li><b>01 PROIECT</b> (Project) — the source folder (chapter 6).</li>
 <li><b>Four tabs</b>: <b>01 Program</b> (the moments), <b>02 Momente</b> (what went into each moment), <b>03 Fișiere</b> (all files, WOW),
 <b>04 Ghid</b> (the log).</li>
@@ -417,7 +417,7 @@ adds the time at the end (e.g. <code>Timeline_Sincron_153012</code>); the old on
 <b>🕒 + 🔊 TC + Waveform (recommended, default)</b> — timecode as reference, audio for the offsets between devices;<br>
 <b>🕒 Timecode (TC)</b> — timecode only, when all devices were jam-synced;<br>
 <b>🔊 Waveform</b> — audio only (when you have no timecode);<br>
-<b>🗓 Metadate (fallback)</b> — file time only, the least precise.</td></tr>
+<b>🗓 Metadate (fallback)</b> — file time only, the least precise.<br><b>Jumping timecode:</b> if a few clips of one camera have a timecode that moves away from the rest of the day (for example TC changed for a while), the program places them by their recording time, so they don't climb onto another track over another moment. The report names those clips. The Start TC in Resolve is not changed.</td></tr>
 <tr><td>Sursă audio de bază (Base audio)</td><td>Which sound is preferred as reference for audio sync: <b>Lavaliere</b> (default), Recorder DJ, Recorder Ambiental
 or Oricare (any).</td></tr>
 <tr><td>Pauză între grupuri și Drona (Gap)</td><td>The gap (0–120 s, default 2 s) between the synchronized day, sounds without video, clips without sound and the drone,
@@ -436,7 +436,14 @@ The drone never goes into Highlights or Best Moment.</td></tr>
 <tr><td>Sunet întreg (Whole sound)</td><td>After scanning there is one box per sound source (e.g. Lavaliera · 01, Mix DJ Pult, Sunet Ambiental).
 <b>Ticked</b>: the recording stays uncut, start to end. <b>Unticked</b>: only the part under video clips stays.
 <b>Toate întregi</b> (All whole) / <b>Toate cât clipul</b> (All as long as the clip) set all boxes at once.</td></tr>
+<tr><td>Scoate golurile dintre filmări (Remove the gaps between recordings, new in 7.5)</td><td><b>Unticked (default)</b>: clips sit at their real time, with the pauses between them, as before.<br><b>Ticked</b>: the pauses when no camera was recording are removed from this timeline. With one camera, the clips are butted one after another, in recording order. With several cameras, what was filmed at the same time stays synced, stacked, and the blocks are butted together. Separate sounds (lavalier, DJ, ambient) are cut to the clips above them, stay aligned and are linked to their clip; the “Sunet întreg” boxes are not used (they turn grey). Highlights, Best Moment and per-moment timelines don't change.</td></tr>
 </table>
+<h3>One camera or several: how to help sync</h3>
+<ul>
+<li><b>One camera, no other sound device:</b> you don't need timecode. Tick “Remove the gaps” and you get the clips butted in recording order, each with its sound.</li>
+<li><b>One camera plus sound recorders:</b> choose “TC + Waveform” or “Waveform”: each clip is aligned with the external sound by its waveform.</li>
+<li><b>Two or more cameras:</b> the safest is <b>jam-synced timecode</b> on every device. Without it, keep <b>one recorder running</b> all day (the ambient ZOOM or the DJ recorder) and pick it as “Base audio”: every camera aligns to it. A <b>clapper</b> or a hand clap when the cameras start helps a lot where the sound is quiet or uniform.</li>
+</ul>
 
 <!-- 17 -->
 <h2 id="c17">17. Panels 03 Highlights and 04 Best Moment</h2>
@@ -472,6 +479,9 @@ in tab 02), Highlights and Best Moment (if ticked). All go into the <code>Timeli
 <tr><td>⛔ Anulează (Cancel)</td><td>Stops the running operation: scanning, the clock check, importing or building timelines (between batches of clips). What was imported stays.
 A started, unfinished timeline stays in the project named <code>…_ANULAT</code>; those not started are not built.</td></tr>
 </table>
+<p><b>The final report</b> (and the import report and error messages) opens in a scrolling window: resize it from the corner, and
+<b>Copiază</b> (Copy) puts the whole text on the clipboard, to paste into a message or a file.</p>
+<figure><img src="img/j_raport.png" alt="" style="max-width:62%"><figcaption>The final report: it scrolls, resizes and can be copied.</figcaption></figure>
 <p>Buttons 2 and 3 ask for <b>confirmation</b> first; in confirmation windows the default button is “Anulează” (Cancel), so nothing starts by accident.</p>
 <div class="box tip"><b>Want a new timeline version?</b> Change the name in panel 02 (or 03/04) and click button 3 again. Old timelines stay untouched.
 Clips already imported are reused, not imported twice.</div>
@@ -490,7 +500,7 @@ clips <b>and sounds</b>.</p>
 <h3>The timelines</h3>
 <table>
 <tr><th>Timeline</th><th>Contents</th></tr>
-<tr><td>Timeline_Sincron (your name)</td><td>The whole day, synchronized: cameras on separate video tracks, sounds on audio tracks, at their real position. At the end,
+<tr><td>Timeline_Sincron (your name)</td><td>The whole day, synchronized: cameras on separate video tracks, sounds on audio tracks, at their real position (with “Remove the gaps” ticked: without the pauses between recordings). At the end,
 after the chosen gap: sounds without video, clips without sound and timecode, then the drone.</td></tr>
 <tr><td>“NN_Name - Sincronizat”</td><td>Only that moment, synchronized, with gaps, whole sounds.</td></tr>
 <tr><td>“NN_Name - Lipite”</td><td>Only that moment, clips butted, each sound cut to its clip.</td></tr>
@@ -543,6 +553,8 @@ and frames; fix and click button 1 again.</td></tr>
 <tr><td>A moment has too many clips</td><td>A moment is missing in between: add a row with its time, or lower the threshold in “Suggest moments”.</td></tr>
 <tr><td>A recorder's sound is in another moment</td><td>The recorder's clock was wrong and the audio check didn't have enough shared sound. Check the log (tab 04).
 “TC + Waveform” or “Waveform” sync still aligns the sound on the timeline.</td></tr>
+<tr><td>Frames from another moment appear on a higher track (V2) in the main timeline</td><td>Usually the camera timecode jumped on a few clips. Since 7.5
+the program places them by recording time itself and lists the corrected clips in the report. With one camera you can also tick “Remove the gaps between recordings”.</td></tr>
 <tr><td>I can't see Smart Bins</td><td>Media Pool › Smart Bins panel (bottom left) › Keywords. Drag the panel edge to enlarge it.</td></tr>
 <tr><td>Media Offline in Resolve</td><td>Files were moved/renamed after import. Put them back or use Relink in Resolve.</td></tr>
 <tr><td>A timeline name ends in <code>_ANULAT</code></td><td>You clicked Cancel while it was being built. Delete it in Resolve and rebuild with button 3.</td></tr>
