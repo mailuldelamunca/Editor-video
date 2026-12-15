@@ -921,3 +921,10 @@ Ultimul task: v7.7.0 publicată pe GitHub.
 - Făcut: `Descriere_Simpla_Program.txt` (RO, apoi EN; CRLF pentru Notepad), regula scrisă în `CLAUDE.md`, fișierul pus în `installer.iss` ([Files]) pentru build-urile următoare, urcat în repo (commit 0f8dff9, link în README) și atașat la release-ul v7.7.0.
 - Installerul v7.7.0 deja publicat nu conține fișierul (e doar atașat separat la release); de la următorul build intră și în installer.
 Ultimul task: descrierea simplă a programului, RO + EN.
+
+## 2026-12-15 (12) — Început Varianta 08, ramura feature/ai-regizor (Claude Code, PC utilizator)
+- Cererea utilizatorului: o versiune nouă, separată, ca să nu se strice v7.7.0 și să se poată reveni oricând la sesiunea veche.
+- Făcut: clonat `mailuldelamunca/Editor-video` în `D:\Proiecte AI\Varianta 08`, creată ramura `feature/ai-regizor` din `main` (v7.7.0, 239baa2), urcată pe GitHub. Nicio schimbare în cod. Secțiune nouă „Varianta 08” în CLAUDE.md (reguli și ce e de hotărât).
+- Pornită o sesiune nouă de Claude Code în acest folder; sesiunea veche rămâne pe `Organizare_Media-11` (Varianta 07.7).
+- Următorul pas: utilizatorul spune ce vrea de la „AI regizor”; întâi rezumatul înțelegerii, apoi „Pornește”. Propus ca prim pas: folder de date separat pentru 08.
+Ultimul task: ramura feature/ai-regizor creată și urcată, fără schimbări în cod.

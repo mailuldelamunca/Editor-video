@@ -24,6 +24,12 @@ Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci
 - `test_v75.py` (v7.5.0): salturi de TC la o cameră (`_tc_jumps`), căsuța „Scoate golurile dintre filmări” (`close_gaps`, `_close_gaps`).
 - `test_drona_durata.py` (Varianta 05): folderul Drona, plasarea lipită, durata totală; partea de fereastră doar în Python 3.14.
 
+## Varianta 08 — ramura `feature/ai-regizor` (început 2026-12-15)
+- Folder: `D:\Proiecte AI\Varianta 08` = clonă Git a repo-ului public `mailuldelamunca/Editor-video`, ramura `feature/ai-regizor`, pornită din `main` = v7.7.0 (commit 239baa2).
+- Lucrează DOAR pe această ramură, în acest folder. `main` (v7.7.0) și folderele `Varianta 07.x` de pe Desktop rămân neatinse; sesiunea veche de lucru rămâne pe `C:\Users\gugum\Desktop\Organizare_Media-11`.
+- Repo PUBLIC: fără media, cadre cu oameni, chei sau nume de clienți. Commit-uri cu `-c user.name=mailuldelamunca -c user.email=mailuldelamunca@users.noreply.github.com`.
+- De hotărât cu utilizatorul înainte de orice cod: (1) folder de date separat (`%APPDATA%\OrganizareMedia\Varianta08`), ca încercările din 08 să nu schimbe momentele / stelele salvate de 07.x (acum toate folosesc `...\Varianta07\program_momente.json`); (2) AppId, nume EXE și folder de instalare noi pentru 08; (3) ce înseamnă „AI regizor” — cerințele se cer utilizatorului, cu rezumatul înțelegerii, și se începe doar la „Pornește”.
+
 ## Descrierea simplă a programului (cerința utilizatorului, 2026-12-15)
 - `Descriere_Simpla_Program.txt` (română + engleză, pas cu pas, fără etape sărite) descrie ce face programul.
 - La FIECARE update de acum încolo: actualizeaz-o (funcțiile noi, versiunea din antet) și include-o peste tot: în folderul variantei noi, în installer (`installer.iss`, secțiunea [Files]), în repo-ul GitHub și ca fișier atașat la release.
