@@ -347,6 +347,21 @@ if have_qt:
     check(shown and not shown[-1][2] and "1 respinse" in shown[-1][1], "🧠 Învață: rezumatul (Ollama oprit, reguli calculate)")
     p = ai.load_profile()
     check(any(ev.get("totaluri", {}).get("respinse") == 1 for ev in p["evenimente"].values()), "profilul are corectura din fereastră")
+
+    # v8.0.0: coloana „🎬 Scenariu (peste AI)” + ținerea minte pe folder
+    check(w.files_table.columnCount() == 10 and hasattr(w, "roles_read_btn"), "tab 03: coloana Scenariu + butonul 🎨")
+    cb = w.files_table.cellWidget(2, 9)
+    cb.setCurrentIndex(cb.findData("final"))
+    cb5 = w.files_table.cellWidget(5, 9)
+    cb5.setCurrentIndex(cb5.findData("inceput"))
+    cb5.setCurrentIndex(cb5.findData(""))
+    check(gui_files[2].scene_role == "final" and gui_files[2].scene_role_fixed, "Scenariu: 🔴 Final pus pe clip")
+    saved = json.load(open(app_gui.store_path(), encoding="utf-8"))["folders"][key]["rol"]
+    check(saved.get(gui_files[2].path) == "final" and saved.get(gui_files[5].path) == "-", "Scenariu: ținut minte (și „scos de om”)")
+    fresh = [vid(f"A{i}.mp4") for i in range(6)]
+    w._apply_saved_roles(fresh)
+    check(fresh[2].scene_role == "final" and fresh[5].scene_role == "" and fresh[5].scene_role_fixed,
+          "Scenariu: revine după o scanare nouă")
     w.close()
 
 # 7. Varianta 07 a rămas neatinsă ----------------------------------------------------------------------------------

@@ -33,12 +33,14 @@ import modul_ai_stele as ai_stele
 from media_organizer import (
     MediaScanner, ClusteringEngine, WOW_KEYWORD, TIMELINE_NONE, TIMELINE_SYNC, TIMELINE_PACKED,
     MediaFile, MomentCluster, EventSlot, DAVINCI_COLORS, DEFAULT_COLOR_SEQUENCE,
-    OperationCancelled, find_moments_file, read_moments_file, stars_of, set_wow_stars, STAR_TEXT
+    OperationCancelled, find_moments_file, read_moments_file, stars_of, set_wow_stars, STAR_TEXT,
+    ROLE_COLORS, ROLE_TEXT, set_scene_role
 )
 from resolve_timeline import (
     TimelineOptions, TimelineError, TimelineCancelled, build_plan, build_in_resolve, save_plan_json, build_highlight_plan, build_best_moment_plan, whole_moment_warning,
     arrange_main, audio_sources, append_drone, correct_moments, tag_in_resolve, moment_plan, moment_timeline_name, TIMELINES_BIN,
-    SYNC_WAVEFORM, SYNC_METADATA, SYNC_TIMECODE, SYNC_COMBINED, MASTER_CHOICES, FFMPEG_BIN
+    SYNC_WAVEFORM, SYNC_METADATA, SYNC_TIMECODE, SYNC_COMBINED, MASTER_CHOICES, FFMPEG_BIN,
+    drone_star_items, read_roles_from_resolve, role_color_warnings
 )
 
 LIGHT_STYLE = """
@@ -398,6 +400,28 @@ def folder_key(folder: str) -> str:
     return os.path.normcase(os.path.normpath(folder.strip())) if folder and folder.strip() else ""
 
 
+class ResolveRolesThread(QThread):
+    """v8.0.0: citește din Resolve culorile de scenariu (Blue / Yellow / Pink) puse de om pe clipuri."""
+    progress = pyqtSignal(str)
+    finished = pyqtSignal(dict)
+    error = pyqtSignal(str)
+
+    def __init__(self, clusters):
+        super().__init__()
+        self.clusters = clusters
+
+    def cancel(self):
+        pass
+
+    def run(self):
+        try:
+            self.finished.emit(read_roles_from_resolve(self.clusters, log=self.progress.emit))
+        except TimelineError as e:
+            self.error.emit(str(e))
+        except Exception as e:
+            self.error.emit(f"{type(e).__name__}: {e}")
+
+
 class AiStarsThread(QThread):
     """Varianta 08: recomandările de stele cu modelul local din Ollama (modul_ai_stele)."""
     progress = pyqtSignal(str)
@@ -537,7 +561,8 @@ class TimelineThread(QThread):
                 raise TimelineCancelled()
             if self.options.make_highlights:
                 self.progress.emit("Construiesc și timeline-ul de highlight-uri (secvențe scurte, fără gap) ...")
-                hp = build_highlight_plan(base_plan, self.options, log=self.progress.emit)
+                hp = build_highlight_plan(base_plan, self.options, log=self.progress.emit,
+                                          extra=drone_star_items(base_plan, self.clusters))   # v8.0.0: Drona cu stele
                 if self.plan_json_dir and os.path.isdir(self.plan_json_dir):
                     try:
                         save_plan_json(hp, os.path.join(self.plan_json_dir, "Timeline_Plan_Highlights.json"))
@@ -555,7 +580,8 @@ class TimelineThread(QThread):
                 raise TimelineCancelled()
             if self.options.make_best_moment:
                 self.progress.emit("Construiesc și timeline-ul Best Moment ...")
-                bp = build_best_moment_plan(base_plan, self.options, log=self.progress.emit)
+                bp = build_best_moment_plan(base_plan, self.options, log=self.progress.emit,
+                                            extra=drone_star_items(base_plan, self.clusters))
                 if self.plan_json_dir and os.path.isdir(self.plan_json_dir):
                     try:
                         save_plan_json(bp, os.path.join(self.plan_json_dir, "Timeline_Plan_BestMoment.json"))
@@ -866,13 +892,27 @@ class MainWindow(QMainWindow):
         ai_row.addStretch()
         files_layout.addLayout(ai_row)
 
+        role_row = QHBoxLayout()                # v8.0.0: scenariul impus de om (are prioritate peste stelele AI)
+        role_row.addWidget(QLabel(f"<b>🎬 Scenariul tău</b> (ultima coloană; are prioritate peste stelele AI): "
+                                  f"🔵 Început = {ROLE_COLORS['inceput']} · 🟡 Cuprins = {ROLE_COLORS['cuprins']} · "
+                                  f"🔴 Final = {ROLE_COLORS['final']} în DaVinci Resolve."))
+        self.roles_read_btn = QPushButton("🎨 Citește culorile din Resolve")
+        self.roles_read_btn.setToolTip("Citește din Media Pool culorile puse de tine pe clipuri: Blue = Început, Yellow = Cuprins,\n"
+                                       "Pink = Final (Resolve nu are roșu). Nu schimbă nimic în Resolve. Se citesc și singure\n"
+                                       "la butoanele 2 și 3, înainte ca programul să pună culorile.")
+        self.roles_read_btn.clicked.connect(self.read_roles_from_resolve)
+        role_row.addWidget(self.roles_read_btn)
+        role_row.addStretch()
+        files_layout.addLayout(role_row)
+
         self.files_table = QTableWidget()
         self.files_table.setAlternatingRowColors(True)
         self.files_table.setShowGrid(False)
         self.files_table.verticalHeader().setDefaultSectionSize(38)
-        self.files_table.setColumnCount(9)
+        self.files_table.setColumnCount(10)
         self.files_table.setHorizontalHeaderLabels([
-            "⭐ WOW", "Fișier", "Tip", "Categorie / Rol", "Dispozitiv", "Oră Start", "Durată", "Timecode", "Culoare DaVinci"
+            "⭐ WOW", "Fișier", "Tip", "Categorie / Rol", "Dispozitiv", "Oră Start", "Durată", "Timecode", "Culoare DaVinci",
+            "🎬 Scenariu (peste AI)"
         ])
         self.files_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         self.files_table.setColumnWidth(0, 65)
@@ -1183,7 +1223,8 @@ class MainWindow(QMainWindow):
         return box.clickedButton() is yes_btn
 
     def _active_thread(self):
-        for attr in ("scanner_thread", "clock_thread", "exec_thread", "timeline_thread", "ai_thread", "ai_learn_thread"):
+        for attr in ("scanner_thread", "clock_thread", "exec_thread", "timeline_thread", "ai_thread", "ai_learn_thread",
+                     "roles_thread"):
             th = getattr(self, attr, None)
             if th is not None and th.isRunning():
                 return attr, th
@@ -1458,11 +1499,11 @@ class MainWindow(QMainWindow):
         self.clear_schedule()
         sample = [
             ("01_Moment_13-13", "13:00", "C0149", "CAMERA -089", "", "", "Orange"),
-            ("02_Moment_13-43", "13:30", "C0151", "CAMERA -091", "", "", "Yellow"),
+            ("02_Moment_13-43", "13:30", "C0151", "CAMERA -091", "", "", "Tan"),
             ("03_Moment_14-21", "14:15", "C0153", "CAMERA -092", "", "", "Green"),
-            ("04_Moment_15-47", "15:30", "C0155", "CAMERA -094", "", "", "Blue"),
+            ("04_Moment_15-47", "15:30", "C0155", "CAMERA -094", "", "", "Navy"),
             ("05_Moment_16-43", "16:30", "C0157", "CAMERA -096", "", "", "Purple"),
-            ("06_Moment_17-20", "17:15", "C0158", "CAMERA -097", "", "", "Pink"),
+            ("06_Moment_17-20", "17:15", "C0158", "CAMERA -097", "", "", "Chocolate"),
         ]
         for name, t_str, v_cue, lav_cue, dj_cue, amb_cue, col in sample:
             self.add_schedule_row(name, t_str, v_cue, lav_cue, dj_cue, amb_cue, col)
@@ -1472,12 +1513,12 @@ class MainWindow(QMainWindow):
         wedding_moments = [
             ("01_Pregatiri_Mire", "11:00", "", "", "", "", "Orange"),
             ("02_Pregatiri_Mireasa", "12:30", "", "", "", "", "Apricot"),
-            ("03_First_Look", "14:00", "", "", "", "", "Yellow"),
+            ("03_First_Look", "14:00", "", "", "", "", "Tan"),
             ("04_Cununie_Civila", "15:00", "", "", "", "", "Green"),
-            ("05_Cununie_Religioasa", "16:30", "", "", "", "", "Blue"),
+            ("05_Cununie_Religioasa", "16:30", "", "", "", "", "Navy"),
             ("06_Sedinta_Foto", "18:00", "", "", "", "", "Teal"),
             ("07_Receptie_Petrecere", "19:30", "", "", "", "", "Purple"),
-            ("08_Dansul_Mirilor", "20:30", "", "", "", "", "Pink"),
+            ("08_Dansul_Mirilor", "20:30", "", "", "", "", "Chocolate"),
             ("09_Tort_Traditii", "23:30", "", "", "", "", "Violet")
         ]
         for name, t_str, v, l, d, a, col in wedding_moments:
@@ -1488,10 +1529,10 @@ class MainWindow(QMainWindow):
         self.clear_schedule()
         baptism_moments = [
             ("01_Acasa_Pregatiri", "11:30", "", "", "", "", "Lime"),
-            ("02_Biserica_Slujba", "13:00", "", "", "", "", "Blue"),
+            ("02_Biserica_Slujba", "13:00", "", "", "", "", "Navy"),
             ("03_Sedinta_Foto_Parc", "14:45", "", "", "", "", "Green"),
             ("04_Petrecere_Restaurant", "16:30", "", "", "", "", "Orange"),
-            ("05_Tort_Botez", "20:00", "", "", "", "", "Pink")
+            ("05_Tort_Botez", "20:00", "", "", "", "", "Chocolate")
         ]
         for name, t_str, v, l, d, a, col in baptism_moments:
             self.add_schedule_row(name, t_str, v, l, d, a, col)
@@ -1603,6 +1644,7 @@ class MainWindow(QMainWindow):
         self.scanned_files = files
         self._scanned_key = folder_key(self.src_edit.text())
         self._apply_saved_wow(files)
+        self._apply_saved_roles(files)
         self.log(f"🧭 {len(files)} fișiere citite.")
         self._open_propose_dialog(files)
 
@@ -1808,10 +1850,13 @@ class MainWindow(QMainWindow):
             self.log(f"Ignorate (proxy / cache): {len(skipped)} elemente, ex. {skipped[0]}")
         wow_detected = sum(1 for f in files if f.is_wow_moment)
         restored = self._apply_saved_wow(files)
+        self._apply_saved_roles(files)
         self.log(f"Scanare gata: {len(files)} fișiere găsite. (⭐ Markere FX6 găsite: {wow_detected})"
                  + (f" · stele puse de tine: {restored}" if restored else ""))
 
         self.clusters = ClusteringEngine.cluster_by_schedule(files, schedule, sync_time_of_day=True)
+        for line in role_color_warnings(self.clusters):
+            self.log("⚠ " + line)
         self.log(f"Grupare realizată cu succes: {len(self.clusters)} momente conțin fișiere!")
         n_drone = sum(1 for f in files if f.is_drone)
         if n_drone:
@@ -2086,6 +2131,7 @@ class MainWindow(QMainWindow):
         self.restore_program(src)
         if self.scanned_files:
             self._apply_saved_wow(self.scanned_files)
+            self._apply_saved_roles(self.scanned_files)
             if self.clusters:
                 self.populate_files_table()
         self.log(f"📂 Preluat din 7.x (doar citire): {len(entry['rows'])} momente, {n_wow} clipuri cu stele.")
@@ -2279,6 +2325,91 @@ class MainWindow(QMainWindow):
                 col_item.setForeground(QColor("#047857"))
             self.files_table.setItem(row, 8, col_item)
 
+            if f.file_type == "Video":           # v8.0.0: scenariul (Început / Cuprins / Final)
+                role_cb = QComboBox()
+                for r in ("", "inceput", "cuprins", "final"):
+                    role_cb.addItem(ROLE_TEXT[r], r)
+                role_cb.setCurrentIndex(max(0, role_cb.findData(getattr(f, "scene_role", ""))))
+                role_cb.setToolTip("🔵 Început: intră sigur primul în Highlights / Best Moment (în ordinea filmării).\n"
+                                   "🟡 Cuprins: intră sigur, la locul lui din zi, fără să fie scos de limita de durată.\n"
+                                   "🔴 Final: intră sigur ultimul. Are prioritate 100% peste stelele AI.")
+                role_cb.currentIndexChanged.connect(
+                    lambda _i, idx=row, cb=role_cb: self.set_file_role(idx, cb.currentData()))
+                role_cb.installEventFilter(self)
+                role_cb.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                self.files_table.setCellWidget(row, 9, role_cb)
+
+    # ---------- v8.0.0: scenariul impus de om (Început / Cuprins / Final) ----------
+    def _saved_roles(self) -> dict:
+        entry = load_store().get("folders", {}).get(folder_key(self.src_edit.text()), {})
+        return entry.get("rol", {}) if isinstance(entry.get("rol", {}), dict) else {}
+
+    def _remember_roles(self, changes: dict, fixed: bool = False):
+        """Ține minte rolurile în program_momente.json → folders[...]["rol"] = {cale: rol}. `fixed` = ales în tab 03
+        (atunci și „fără rol” se ține minte, ca „-”, ca o culoare veche din Resolve să nu-l pună la loc)."""
+        key = folder_key(self.src_edit.text())
+        if not key or not changes:
+            return
+        store = load_store()
+        saved = store.setdefault("folders", {}).setdefault(key, {}).setdefault("rol", {})
+        for path, role in changes.items():
+            if role or fixed:
+                saved[path] = role or "-"
+            else:
+                saved.pop(path, None)
+        write_store(store)
+
+    def _apply_saved_roles(self, files) -> int:
+        saved, n = self._saved_roles(), 0
+        for f in files:
+            if f.file_type == "Video" and f.path in saved:
+                set_scene_role(f, "" if saved[f.path] == "-" else saved[f.path])
+                f.scene_role_fixed = True
+                n += bool(f.scene_role)
+        return n
+
+    def set_file_role(self, file_idx: int, role: str):
+        if 0 <= file_idx < len(self.scanned_files):
+            f = self.scanned_files[file_idx]
+            set_scene_role(f, role or "")
+            f.scene_role_fixed = True
+            self._remember_roles({f.path: f.scene_role}, fixed=True)
+            self.log(f"🎬 {f.filename}: {ROLE_TEXT[f.scene_role] if f.scene_role else 'fără scenariu'}")
+
+    def read_roles_from_resolve(self):
+        if not self.clusters:
+            QMessageBox.information(self, "Citește culorile din Resolve", "Apasă întâi „🔍 1. Scanează și Aplică”.")
+            return
+        attr, th = self._active_thread()
+        if th is not None:
+            QMessageBox.information(self, "Citește culorile din Resolve", "Așteaptă să se termine operația în curs.")
+            return
+        self.roles_thread = ResolveRolesThread(self.clusters)
+        self.roles_thread.progress.connect(self.log)
+        self.roles_thread.finished.connect(self.on_roles_read)
+        self.roles_thread.error.connect(lambda m: (self.roles_read_btn.setEnabled(True),
+                                                   show_report(self, "Citește culorile din Resolve", m, error=True)))
+        self.roles_read_btn.setEnabled(False)
+        self.roles_thread.start()
+
+    def on_roles_read(self, result: dict):
+        self.roles_read_btn.setEnabled(True)
+        roles = result.get("roles", {})
+        key = folder_key(self.src_edit.text())       # Resolve are ultimul cuvânt: alegerile din tab 03 se înlocuiesc
+        if key:
+            store = load_store()
+            store.setdefault("folders", {}).setdefault(key, {})["rol"] = {
+                f.path: f.scene_role for f in self.scanned_files if getattr(f, "scene_role", "")}
+            write_store(store)
+        self.populate_files_table()
+        counts = Counter(f.scene_role for f in self.scanned_files if getattr(f, "scene_role", ""))
+        lines = [f"Am citit culorile din proiectul „{result.get('project', '')}”: {result.get('found', 0)} clipuri găsite, "
+                 f"{len(roles)} schimbate.",
+                 "Scenariul de acum: " + (", ".join(f"{ROLE_TEXT[r]} {counts[r]}" for r in ("inceput", "cuprins", "final")
+                                                    if counts[r]) or "niciun clip marcat") + "."]
+        lines += [""] + result.get("warnings", []) if result.get("warnings") else []
+        show_report(self, "Citește culorile din Resolve", "\n".join(lines))
+
     def toggle_file_wow(self, file_idx: int, level):
         """Tab 03: 0 = fără; 1-3 stele (True/False = 1/0, ca înainte)."""
         if 0 <= file_idx < len(self.scanned_files):
@@ -2353,6 +2484,7 @@ class MainWindow(QMainWindow):
 
     def on_exec_finished(self, report):
         self._exec_done_ui()
+        self._remember_roles(report.get("roles_read") or {})
         self.progress_bar.setValue(100)
         warnings = report.get("warnings", [])
         for w in warnings:
@@ -2504,6 +2636,7 @@ class MainWindow(QMainWindow):
 
     def on_timeline_finished(self, report):
         self._timeline_done_ui()
+        self._remember_roles((report.get("media") or {}).get("roles_read") or {})
         self.progress_bar.setValue(100)
         mins = int(report.get("total_seconds", 0) // 60)
         secs = int(report.get("total_seconds", 0) % 60)

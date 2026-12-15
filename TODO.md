@@ -31,7 +31,11 @@ Testat doar cu Ollama simulat (`test_v80_ai_stele.py`).
 - [ ] Același lucru cu `qwen2.5vl:7b`; de comparat calitatea.
 - [ ] Ciclul complet: Pune propunerile în tabel → corecturi în tab 03 → „🧠 Învață” → o a doua nuntă cu profilul (se vede efectul regulilor?).
 - [ ] Scorul minim (6 din 10) și numărul de cadre pe clip (1-3) — de reglat după primele rezultate reale.
-- [ ] Drona e acum analizată (cererea utilizatorului, 2026-12-15), dar stelele de pe clipurile din Drona NU intră încă în Highlights / Best Moment (regula veche: Drona doar în timeline-ul mare). De hotărât: ⭐⭐ de pe dronă la începutul Highlights?
+- [x] Drona cu stele intră în Highlights / Best Moment (hotărât de utilizator 2026-12-15): ⭐ / ⭐⭐ la început, ⭐⭐⭐ la final (`drone_star_items`). Dronele fără stele rămân doar în timeline-ul mare.
+- [ ] Scenariul 🔵 Început / 🟡 Cuprins / 🔴 Final (Blue / Yellow / Pink): testat doar cu Resolve simulat (`test_v80_scenariu.py`). De verificat în Resolve real: citirea Clip Color (butonul 🎨 și butoanele 2 / 3), un clip colorat de mână nu e acoperit.
+- [ ] Culorile automate ale momentelor nu mai folosesc Blue / Yellow / Pink (rezervate scenariului). Momentele salvate înainte cu aceste culori dau doar avertisment; de schimbat de mână în tab 01.
+- [ ] 🟡 Cuprins: acum „intră sigur, la locul lui” cu bucata obișnuită (Max. segment). De întrebat dacă trebuie pus ÎNTREG (netăiat).
+- [ ] Pasul următor: „🎬 Generează Film Principal (30 min)” (faster-whisper) — plan în HANDOFF.md, 2026-12-15 (15).
 - [ ] Proba reală după reguli: doar 2 ⭐⭐⭐ (sărutul de la biserică a fost etichetat „ceremonie” de 4b). De refăcut analiza cu 7b pe toată nunta și de comparat.
 - [ ] ⭐ se completează și cu alte categorii (detalii, pregătiri, dronă) după emoție / zâmbete / verighete; de întrebat dacă ⭐ trebuie să fie STRICT doar emoție / zâmbete / verighete.
 - [ ] EXE + installer v8.0.0 neconstruite încă (primul build face un `build-env` nou în `Varianta08`).

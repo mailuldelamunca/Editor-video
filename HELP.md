@@ -127,6 +127,20 @@ Bucata din clip se ia **în jurul cadrului pe care ai pus steaua** (în „Propu
 4. Corectezi în coloana **⭐ WOW**: pui „—” la propunerile proaste și stele pe clipurile care îți plac.
 5. Apeși **„🧠 Învață din corecțiile mele”**. Programul compară ce a propus AI-ul cu stelele tale și scrie regulile tale de stil în `profil_gusturi.json` (ce păstrezi, ce respingi, ce nivel de stele folosești pe fiecare fel de cadru, plus câteva reguli scrise de model din exemplele tale). La nunțile următoare modelul primește automat aceste reguli. Modelul nu se „antrenează”: primește regulile ca text, deci le urmează doar aproximativ.
 
+### 🎬 Scenariul tău: Început / Cuprins / Final (Varianta 08)
+
+Tu ai ultimul cuvânt peste stelele AI. În tab-ul 03, ultima coloană **🎬 Scenariu (peste AI)**, sau direct în DaVinci Resolve, cu **Clip Color** pe clip:
+
+- **🔵 Început** = **Blue** în Resolve: clipul intră sigur **primul** în Highlights și Best Moment (în ordinea zilei), înaintea clipurilor ⭐⭐;
+- **🟡 Cuprins** = **Yellow**: clipul intră sigur în corpul filmului, **la locul lui din zi** (în momentul lui), oricât de scurtă e durata cerută;
+- **🔴 Final** = **Pink** (Resolve nu are roșu): clipul intră sigur **ultimul**, după clipurile ⭐⭐⭐, și închide filmul.
+
+Dacă ai ales clipuri de Început, clipurile ⭐⭐ ale AI-ului nu mai sunt obligatorii: completează doar timpul rămas (la fel ⭐⭐⭐ față de Final). AI-ul umple restul duratei. Bucata din clip se ia ca la celelalte (cât cere „Max. segment”).
+
+**Culorile din Resolve:** butonul **„🎨 Citește culorile din Resolve”** citește din Media Pool culorile puse de tine (nu schimbă nimic în Resolve; aici Resolve are ultimul cuvânt). Butoanele 2 și 3 le citesc și singure, înainte să pună culorile momentelor, și nu le acoperă. Excepție: un clip la care ai ales în tab-ul 03 rămâne cum l-ai ales acolo. Ca să nu se încurce, culorile automate ale momentelor nu mai folosesc Blue, Yellow și Pink; dacă tu dai unui moment una dintre ele, primești un avertisment. Alegerile se țin minte pe folder.
+
+**Drona în Highlights / Best Moment (Varianta 08):** clipurile din *Drona* cu stele intră acum și aici: ⭐ / ⭐⭐ la început, ⭐⭐⭐ la final; cu 🔵 / 🟡 la început, cu 🔴 la final. Fără sunetul altor surse. Dronele fără stele rămân doar în timeline-ul mare.
+
 ## 5. Setările timeline-ului (panourile 02, 03, 04)
 
 | Setare | Ce face |
@@ -305,6 +319,20 @@ In tab 03, the **🤖 AI local** row. An image model that runs on **your graphic
 3. At the end you see the **report** (also in `raport_stele.txt`). Stars are **not applied by themselves**: click **“📥 Pune propunerile în tabel”** (put suggestions in the table); stars you set yourself are not changed.
 4. Correct them in the **⭐ WOW** column: set “—” on bad suggestions and add stars to the clips you like.
 5. Click **“🧠 Învață din corecțiile mele”** (learn from my corrections). The program compares the AI's suggestions with your stars and writes your style rules to `profil_gusturi.json` (what you keep, what you reject, which star level you use for each kind of shot, plus a few rules the model writes from your examples). At the next weddings the model gets these rules automatically. The model is not “trained”: it gets the rules as text, so it follows them only roughly.
+
+### 🎬 Your storyline: Start / Body / End (Version 08)
+
+You have the last word over the AI stars. In tab 03, the last column **🎬 Scenariu (peste AI)**, or directly in DaVinci Resolve with the clip's **Clip Color**:
+
+- **🔵 Început** (Start) = **Blue** in Resolve: the clip always goes **first** in Highlights and Best Moment (in the order of the day), before the ⭐⭐ clips;
+- **🟡 Cuprins** (Body) = **Yellow**: the clip always goes into the body of the film, **at its place in the day** (in its moment), however short the requested length;
+- **🔴 Final** (End) = **Pink** (Resolve has no red): the clip always goes **last**, after the ⭐⭐⭐ clips.
+
+If you picked Start clips, the AI's ⭐⭐ clips are no longer guaranteed: they only fill the remaining time (same for ⭐⭐⭐ versus End). The AI fills the rest. The piece of the clip is taken as for the others (as long as “Max. segment” allows).
+
+**Colors from Resolve:** the **“🎨 Citește culorile din Resolve”** button reads the colors you set in the Media Pool (it changes nothing in Resolve; here Resolve has the last word). Buttons 2 and 3 also read them by themselves before setting the moment colors, and do not paint over them. Exception: a clip you set in tab 03 stays as you set it there. To avoid mix-ups the automatic moment colors no longer use Blue, Yellow and Pink; if you give a moment one of them, you get a warning. Choices are remembered per folder.
+
+**Drone in Highlights / Best Moment (Version 08):** starred clips from *Drona* now go in too: ⭐ / ⭐⭐ at the start, ⭐⭐⭐ at the end; with 🔵 / 🟡 at the start, with 🔴 at the end. Without other sources' sound. Unstarred drone clips stay only in the main timeline.
 
 ## 5. Timeline settings (panels 02, 03, 04)
 

@@ -81,9 +81,16 @@ def is_proxy_filename(filename: str) -> bool:
     return stem.endswith("_proxy") or stem.endswith("-proxy") or filename.startswith("._")
 
 
+# v8.0.0: Blue, Yellow și Pink sunt rezervate pentru scenariu (Început / Cuprins / Final), nu pentru momente
 DEFAULT_COLOR_SEQUENCE = [
-    "Orange", "Blue", "Purple", "Yellow", "Pink", "Teal", "Lime", "Violet", "Apricot", "Navy", "Brown"
+    "Orange", "Navy", "Purple", "Apricot", "Teal", "Lime", "Violet", "Brown", "Tan", "Beige", "Chocolate"
 ]
+
+# v8.0.0 · scenariul impus de utilizator peste stelele AI (tab 03 sau Clip Color în DaVinci Resolve)
+ROLE_START, ROLE_BODY, ROLE_END = "inceput", "cuprins", "final"
+ROLE_COLORS = {ROLE_START: "Blue", ROLE_BODY: "Yellow", ROLE_END: "Pink"}   # Resolve nu are „Red”: Pink e cel mai apropiat
+ROLE_BY_COLOR = {c: r for r, c in ROLE_COLORS.items()}
+ROLE_TEXT = {"": "—", ROLE_START: "🔵 Început", ROLE_BODY: "🟡 Cuprins", ROLE_END: "🔴 Final"}
 
 def natural_sort_key(s: str):
     return [int(text) if text.isdigit() else text.lower() for text in re.split(r'(\d+)', s)]
@@ -258,6 +265,8 @@ class MediaFile:
     drone_subdir: str = ""          # subfolderul din „Drona” (păstrat, ca două fișiere cu același nume să nu se suprapună)
     wow_stars: int = 0              # v7.6: 0 = fără; 1 ⭐ = prioritate în Highlights/Best Moment; 2 ⭐⭐ = la început; 3 ⭐⭐⭐ = la sfârșit
     wow_at: Optional[float] = None  # v7.6: secunda din clip a cadrului marcat (bucata pentru Highlights/Best Moment se ia în jurul ei)
+    scene_role: str = ""            # v8.0.0: "" / "inceput" / "cuprins" / "final" — impus de om, are prioritate peste stele
+    scene_role_fixed: bool = False  # v8.0.0: ales în tab 03 → culoarea din Resolve nu-l mai schimbă la butoanele 2 / 3
 
 
 def source_unit_for(path: Path) -> str:
@@ -1067,6 +1076,28 @@ def wow_sound_paths(clusters: List[MomentCluster]) -> set:
     return {a.path for a in files if a.file_type == "Audio" and any(_recorded_together(w, a) for w in wow)}
 
 
+def base_color(f: "MediaFile", cluster: "MomentCluster") -> str:
+    """Culoarea pe care o pune programul fără scenariu: Green la clipurile WOW, altfel culoarea momentului."""
+    return "Green" if (f.is_wow_moment and f.file_type == "Video") else cluster.color
+
+
+def role_color(f: "MediaFile") -> str:
+    """v8.0.0: culoarea scenariului (Blue / Yellow / Pink) sau "" dacă clipul nu are rol."""
+    return ROLE_COLORS.get(getattr(f, "scene_role", ""), "") if f.file_type == "Video" else ""
+
+
+def set_scene_role(f: "MediaFile", role: str) -> None:
+    f.scene_role = role if role in ROLE_COLORS else ""
+
+
+def role_from_resolve_color(current: str, base: str, known: str = "") -> str:
+    """Rolul citit din Clip Color-ul din Resolve. O culoare de scenariu contează doar dacă e alta decât cea pusă de program
+    (altfel e culoarea momentului). O altă culoare = rolul a fost scos în Resolve."""
+    if current in ROLE_BY_COLOR and (current != base or known == ROLE_BY_COLOR[current]):
+        return ROLE_BY_COLOR[current]
+    return ""
+
+
 def media_tags(clusters: List[MomentCluster]) -> Dict[str, Tuple[List[str], str]]:
     """
     Ce primește fiecare fișier în Media Pool: {cale: (keywords, Clip Color)}. Keyword = numele momentului (din el Resolve face
@@ -1080,7 +1111,7 @@ def media_tags(clusters: List[MomentCluster]) -> Dict[str, Tuple[List[str], str]
         for f in c.files:
             if f.file_type not in ("Video", "Audio"):
                 continue
-            words, color = tags.get(f.path, ([], "Green" if (f.is_wow_moment and f.file_type == "Video") else c.color))
+            words, color = tags.get(f.path, ([], role_color(f) or base_color(f, c)))
             for w in [c.name] + ([WOW_KEYWORD] if (f.is_wow_moment and f.file_type == "Video") or f.path in wow_sounds else []):
                 if w not in words:
                     words.append(w)

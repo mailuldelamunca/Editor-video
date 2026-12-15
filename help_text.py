@@ -174,6 +174,27 @@ plus câteva reguli scrise de model din exemplele tale). La nunțile următoare 
 Modelul nu se „antrenează”: primește regulile ca text, deci le urmează doar aproximativ.</li>
 </ol>
 
+<h3>🎬 Scenariul tău: Început / Cuprins / Final (Varianta 08)</h3>
+<p>Tu ai ultimul cuvânt peste stelele AI. În tab-ul 03, ultima coloană <b>🎬 Scenariu (peste AI)</b>, sau direct în
+DaVinci Resolve, cu <b>Clip Color</b> pe clip:</p>
+<ul>
+<li><b>🔵 Început</b> = <b>Blue</b> în Resolve: clipul intră sigur <b>primul</b> în Highlights și Best Moment (în ordinea zilei),
+înaintea clipurilor ⭐⭐;</li>
+<li><b>🟡 Cuprins</b> = <b>Yellow</b>: clipul intră sigur în corpul filmului, <b>la locul lui din zi</b> (în momentul lui), oricât de
+scurtă e durata cerută;</li>
+<li><b>🔴 Final</b> = <b>Pink</b> (Resolve nu are roșu): clipul intră sigur <b>ultimul</b>, după clipurile ⭐⭐⭐, și închide filmul.</li>
+</ul>
+<p>Dacă ai ales clipuri de Început, clipurile ⭐⭐ ale AI-ului nu mai sunt obligatorii: completează doar timpul rămas (la fel
+⭐⭐⭐ față de Final). AI-ul umple restul duratei. Bucata din clip se ia ca la celelalte (cât cere „Max. segment”).</p>
+<p><b>Culorile din Resolve:</b> butonul <b>„🎨 Citește culorile din Resolve”</b> citește din Media Pool culorile puse de tine
+(nu schimbă nimic în Resolve; aici Resolve are ultimul cuvânt). Butoanele 2 și 3 le citesc și singure, înainte să pună
+culorile momentelor, și nu le acoperă. Excepție: un clip la care ai ales în tab-ul 03 rămâne cum l-ai ales acolo.
+Ca să nu se încurce, culorile automate ale momentelor nu mai folosesc Blue, Yellow și Pink; dacă tu dai unui moment una dintre
+ele, primești un avertisment. Alegerile se țin minte pe folder.</p>
+<p><b>Drona în Highlights / Best Moment (Varianta 08):</b> clipurile din <i>Drona</i> cu stele intră acum și aici:
+⭐ / ⭐⭐ la început, ⭐⭐⭐ la final; cu 🔵 / 🟡 la început, cu 🔴 la final. Fără sunetul altor surse. Dronele fără stele rămân
+doar în timeline-ul mare.</p>
+
 <h2>5. Setările timeline-ului (panourile 02, 03, 04)</h2>
 <table>
 <tr><th>Setare</th><th>Ce face</th></tr>
@@ -393,6 +414,27 @@ writes your style rules to <code>profil_gusturi.json</code> (what you keep, what
 shot, plus a few rules the model writes from your examples). At the next weddings the model gets these rules automatically.
 The model is not “trained”: it gets the rules as text, so it follows them only roughly.</li>
 </ol>
+
+<h3>🎬 Your storyline: Start / Body / End (Version 08)</h3>
+<p>You have the last word over the AI stars. In tab 03, the last column <b>🎬 Scenariu (peste AI)</b>, or directly in
+DaVinci Resolve with the clip's <b>Clip Color</b>:</p>
+<ul>
+<li><b>🔵 Început</b> (Start) = <b>Blue</b> in Resolve: the clip always goes <b>first</b> in Highlights and Best Moment (in the
+order of the day), before the ⭐⭐ clips;</li>
+<li><b>🟡 Cuprins</b> (Body) = <b>Yellow</b>: the clip always goes into the body of the film, <b>at its place in the day</b>
+(in its moment), however short the requested length;</li>
+<li><b>🔴 Final</b> (End) = <b>Pink</b> (Resolve has no red): the clip always goes <b>last</b>, after the ⭐⭐⭐ clips.</li>
+</ul>
+<p>If you picked Start clips, the AI's ⭐⭐ clips are no longer guaranteed: they only fill the remaining time (same for ⭐⭐⭐
+versus End). The AI fills the rest. The piece of the clip is taken as for the others (as long as “Max. segment” allows).</p>
+<p><b>Colors from Resolve:</b> the <b>“🎨 Citește culorile din Resolve”</b> button reads the colors you set in the Media Pool
+(it changes nothing in Resolve; here Resolve has the last word). Buttons 2 and 3 also read them by themselves before setting the
+moment colors, and do not paint over them. Exception: a clip you set in tab 03 stays as you set it there. To avoid mix-ups the
+automatic moment colors no longer use Blue, Yellow and Pink; if you give a moment one of them, you get a warning.
+Choices are remembered per folder.</p>
+<p><b>Drone in Highlights / Best Moment (Version 08):</b> starred clips from <i>Drona</i> now go in too: ⭐ / ⭐⭐ at the start,
+⭐⭐⭐ at the end; with 🔵 / 🟡 at the start, with 🔴 at the end. Without other sources' sound. Unstarred drone clips stay only
+in the main timeline.</p>
 
 <h2>5. Timeline settings (panels 02, 03, 04)</h2>
 <table>

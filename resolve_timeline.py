@@ -28,7 +28,8 @@ from datetime import datetime, date, timedelta
 from typing import Callable, Dict, List, Optional, Tuple
 
 from media_organizer import (MediaFile, MomentCluster, FFPROBE_BIN, media_tags, WOW_KEYWORD, stars_of,
-                             TIMELINE_SYNC, TIMELINE_PACKED)
+                             TIMELINE_SYNC, TIMELINE_PACKED, ROLE_START, ROLE_BODY, ROLE_END, ROLE_COLORS, ROLE_TEXT,
+                             base_color, role_from_resolve_color, set_scene_role)
 
 try:
     import numpy as np
@@ -1994,16 +1995,75 @@ STAR_OPEN_ZONE = "⭐⭐ Început"     # v7.6: clipurile ⭐⭐ deschid Highligh
 STAR_CLOSE_ZONE = "⭐⭐⭐ Final"    # v7.6: clipurile ⭐⭐⭐ le încheie
 
 
-def _take_star_clips(by_zone: Dict[int, List[PlacedClip]]):
-    """Scoate din momente clipurile ⭐⭐ și ⭐⭐⭐ (apar o singură dată, la început / la sfârșit, în ordinea filmării)."""
-    opening, closing, rest = [], [], {}
+def _role(it: PlacedClip) -> str:
+    return getattr(it.media, "scene_role", "") or ""
+
+
+def _take_star_clips(by_zone: Dict[int, List[PlacedClip]], extra: List[PlacedClip] = ()):
+    """Scoate din momente clipurile de început și de final (apar o singură dată, în ordinea filmării).
+
+    v8.0.0 — scenariul impus de om are prioritate 100% peste stelele AI:
+      🔵 Început: primele, apoi ⭐⭐; 🔴 Final: ultimele, după ⭐⭐⭐; 🟡 Cuprins: rămâne în momentul lui, la locul lui.
+    Clipurile cu rol intră sigur (`forced`). ⭐⭐ / ⭐⭐⭐ intră sigur doar dacă omul n-a ales clipuri pentru acel capăt;
+    altfel completează timpul rămas. `extra` = clipurile din Drona cu stele sau rol (⭐ / ⭐⭐ → început, ⭐⭐⭐ → final).
+    Întoarce (restul pe zone, început, final, id-urile clipurilor care intră sigur)."""
+    m_open, m_close, a_open, a_close, rest, forced = [], [], [], [], {}, set()
     for z, lst in by_zone.items():
         rest[z] = []
         for it in lst:
-            level = stars_of(it.media)
-            (opening if level == 2 else closing if level == 3 else rest[z]).append(it)
+            role, level = _role(it), stars_of(it.media)
+            if role == ROLE_START:
+                m_open.append(it)
+            elif role == ROLE_END:
+                m_close.append(it)
+            elif role == ROLE_BODY:
+                rest[z].append(it)
+                forced.add(id(it))
+            elif level == 2:
+                a_open.append(it)
+            elif level == 3:
+                a_close.append(it)
+            else:
+                rest[z].append(it)
+    for it in extra:                                   # Drona nu are moment: merge la început sau la final
+        role, level = _role(it), stars_of(it.media)
+        if role in (ROLE_START, ROLE_BODY):
+            m_open.append(it)
+        elif role == ROLE_END:
+            m_close.append(it)
+        elif level == 3:
+            a_close.append(it)
+        elif level:
+            a_open.append(it)
     key = lambda it: it.record_sec
-    return rest, sorted(opening, key=key), sorted(closing, key=key)
+    m_open, m_close, a_open, a_close = (sorted(x, key=key) for x in (m_open, m_close, a_open, a_close))
+    forced |= {id(it) for it in m_open + m_close}
+    if not m_open:
+        forced |= {id(it) for it in a_open}
+    if not m_close:
+        forced |= {id(it) for it in a_close}
+    return rest, m_open + a_open, a_close + m_close, forced
+
+
+def drone_star_items(base: TimelinePlan, clusters: List[MomentCluster], min_clip: float = 0.0) -> List[PlacedClip]:
+    """v8.0.0: clipurile din Drona cu stele sau cu rol, pentru Highlights / Best Moment (înainte nu intrau deloc).
+    Primesc o poziție pe axa timeline-ului mare după ora filmării (doar ca să fie în ordinea zilei); sunet extern nu primesc."""
+    pairs = [(it.record_sec, it.media.start_time) for it in base.items if it.kind == "video" and it.media.start_time]
+    offset = _weighted_median([(rec - _seconds_of_day(_tod(t)), 1.0) for rec, t in pairs]) if pairs else 0.0
+    out = []
+    for cl in clusters:
+        if not cl.is_drone:
+            continue
+        for f in cl.files:
+            if f.file_type != "Video" or not (stars_of(f) or getattr(f, "scene_role", "")):
+                continue
+            if f.duration <= 0 or f.duration < min_clip or not os.path.exists(f.path):
+                continue
+            rec = (_seconds_of_day(_tod(f.start_time)) + offset) if f.start_time else 0.0
+            out.append(PlacedClip(media=f, kind="video", track_key=DRONE_TRACK, record_sec=rec, src_in_sec=0.0,
+                                  length_sec=f.duration, moment=cl.name, color="Green" if f.is_wow_moment else cl.color,
+                                  sync_info="dronă", track_index=1, packed=True))
+    return out
 
 
 def _with_star_zones(zones, own, received, opening, closing):
@@ -2126,6 +2186,7 @@ def _assemble_highlight(
     whole: Optional[Dict[int, str]] = None,
     skip: frozenset = frozenset(),
     single_track: bool = False,
+    zone_sort: Optional[Dict[int, Callable[[PlacedClip], tuple]]] = None,
 ) -> TimelinePlan:
     """
     v7.7: `whole` = {zonă: nume moment} pentru momentele TOT (puse întregi, vezi _whole_layout); `single_track` = toate
@@ -2180,7 +2241,7 @@ def _assemble_highlight(
             hp.moments.append(MomentSpan(name, cursor, length, color))
             cursor += length
             continue
-        mine = sorted(own.get(zi, []), key=lambda it: it.record_sec)   # ale zonei, în ordinea petrecerii
+        mine = sorted(own.get(zi, []), key=(zone_sort or {}).get(zi, lambda it: it.record_sec))   # în ordinea petrecerii
         foreign = list(received.get(zi, []))
         rng.shuffle(foreign)
         total = len(mine) + len(foreign)
@@ -2208,6 +2269,8 @@ def _assemble_highlight(
                 continue
             hp.items.append(replace(vc, track_key=vkey, track_index=v_idx[vkey], sync_info=f"din {zones[origin]}"))
             for au in base.items:
+                if it.media.is_drone:                                    # drona nu primește sunetul altor surse
+                    break
                 if au.kind != "audio" or au.record_sec >= b or au.record_sec + au.length_sec <= a:
                     continue
                 if au.media.file_type == "Audio":                        # sursă externă: pe pista ei
@@ -2246,6 +2309,7 @@ def _fit_to_duration(
     bounds_fn: Callable[[int, PlacedClip], Tuple[float, float, float]],
     target: float,
     fixed=frozenset(),
+    forced=None,
 ):
     """
     Alege din repartizarea completă atâtea clipuri cât să umple `target` secunde. Fiecare moment dă cel puțin un clip,
@@ -2276,8 +2340,11 @@ def _fit_to_duration(
             seen.add(e[2])
             first.append(e)
     # v7.6: ⭐⭐ / ⭐⭐⭐ (zonele fixe) intră sigur; ⭐ intră înaintea celorlalte
-    must = [e for e in ranked if e[1] in fixed]
-    starred = [e for e in ranked if e[1] not in fixed and stars_of(e[3].media) >= 1]
+    # v8.0.0: `forced` = id-urile care intră sigur (scenariul omului; ⭐⭐ / ⭐⭐⭐ doar dacă omul n-a ales acel capăt)
+    if forced is None:
+        forced = {id(e[3]) for e in ranked if e[1] in fixed}
+    must = [e for e in ranked if id(e[3]) in forced]
+    starred = [e for e in ranked if id(e[3]) not in forced and (stars_of(e[3].media) >= 1 or e[1] in fixed)]
     head_ids = {id(e[3]) for e in must + starred}
     first = [e for e in first if id(e[3]) not in head_ids and e[2] not in fixed]
     first_ids = {id(e[3]) for e in first} | head_ids
@@ -2310,12 +2377,13 @@ def _fit_to_duration(
 
 def _assemble_for_duration(base, rng, zones, own, received, bounds_fn, ignored, min_clip, target, label, log,
                            fixed=frozenset(), whole=None, skip=frozenset(), single_track=False,
-                           count_seconds: float = 10.0) -> TimelinePlan:
+                           count_seconds: float = 10.0, forced=None, zone_sort=None) -> TimelinePlan:
     whole = whole or {}
     rest_target = max(0.0, target - count_seconds * len(whole))   # v7.7: un moment TOT se socotește 10 s
-    own, received, lengths, used, available = _fit_to_duration(rng, zones, own, received, bounds_fn, rest_target, fixed)
+    own, received, lengths, used, available = _fit_to_duration(rng, zones, own, received, bounds_fn, rest_target, fixed,
+                                                               forced)
     plan = _assemble_highlight(base, rng, zones, own, received, lambda _z, it: lengths[id(it)], ignored, min_clip, log,
-                               whole, skip, single_track)
+                               whole, skip, single_track, zone_sort)
     whole_len = sum(m.length_sec for m in plan.moments if m.name in set(whole.values()))
     rest_len = plan.total_seconds - whole_len
     notes = [f"Durată cerută {target / 60:g} min, obținută {plan.total_seconds / 60:.1f} min, din {used} clipuri "
@@ -2335,10 +2403,36 @@ def _assemble_for_duration(base, rng, zones, own, received, bounds_fn, ignored, 
     return plan
 
 
+def _scenario(zones, fixed, opening, closing, forced, by_zone, log, label):
+    """v8.0.0: ordinea în zonele de început / final (întâi rolul omului, apoi stelele) și un rând în raport."""
+    first_zone, last_zone = (min(fixed) if opening else None), (max(fixed) if closing else None)
+    zone_sort = {}
+    if first_zone is not None:
+        zone_sort[first_zone] = lambda it: (0 if _role(it) in (ROLE_START, ROLE_BODY) else 1, it.record_sec)
+    if last_zone is not None:
+        zone_sort[last_zone] = lambda it: (1 if _role(it) == ROLE_END else 0, it.record_sec)
+    n = {r: sum(1 for it in opening + closing + [x for v in by_zone.values() for x in v] if _role(it) == r)
+         for r in (ROLE_START, ROLE_BODY, ROLE_END)}
+    drones = sum(1 for it in opening + closing if it.media.is_drone)
+    parts = [f"{ROLE_TEXT[r]}: {k}" for r, k in n.items() if k]
+    if parts or drones:
+        log(f"{label} · scenariul tău: " + (", ".join(parts) if parts else "—")
+            + (f" · din Drona: {drones}" if drones else "") + " (intră sigur, peste stelele AI).")
+    return zone_sort
+
+
+def _keep_body_home(by_zone, forced):
+    """🟡 Cuprins: clipul rămâne în momentul lui (nu e dat altei zone). Întoarce (de împărțit, de păstrat)."""
+    give = {z: [it for it in lst if id(it) not in forced] for z, lst in by_zone.items()}
+    keep = {z: [it for it in lst if id(it) in forced] for z, lst in by_zone.items()}
+    return give, keep
+
+
 def build_highlight_plan(
     base: TimelinePlan,
     options: TimelineOptions,
     log: Callable[[str], None] = lambda m: None,
+    extra: List[PlacedClip] = (),
 ) -> TimelinePlan:
     """
     „Highlights": toate clipurile, fiecare o singură dată, din fiecare o secvență scurtă (1 - 2,5 s după lungimea
@@ -2350,8 +2444,9 @@ def build_highlight_plan(
     target = options.highlight_total_seconds
     min_clip = options.highlight_min_clip_seconds if target is None else options.min_segment_seconds
     zones, by_zone, ignored = _usable_by_zone(base, min_clip)
-    by_zone, opening, closing = _take_star_clips(by_zone)
+    by_zone, opening, closing, forced = _take_star_clips(by_zone, [it for it in extra if it.length_sec >= min_clip])
     skip = frozenset(id(it) for it in opening + closing)
+    by_zone, body = _keep_body_home(by_zone, forced)
     n_zones = len(zones)
     whole_set = set(options.whole_moments)
     active = [z for z in range(n_zones) if zones[z] not in whole_set]     # v7.7: momentele TOT nu dau și nu primesc
@@ -2371,19 +2466,23 @@ def build_highlight_plan(
                 own[zi].extend(chunk)
             else:
                 received[dest].extend((it, zi) for it in chunk)
+    for zi in active:
+        own[zi].extend(body.get(zi, []))
     shift = 1 if opening else 0
     whole = {z + shift: zones[z] for z in range(n_zones) if zones[z] in whole_set}
     zones, own, received, fixed = _with_star_zones(zones, own, received, opening, closing)
+    zone_sort = _scenario(zones, fixed, opening, closing, forced, body, log, "Highlight-uri")
     if target is not None:
         def bounds(_zi: int, it: PlacedClip) -> Tuple[float, float, float]:
             hi = min(options.highlight_long_seconds, it.length_sec)
             lo = min(options.highlight_short_seconds, hi)
             return lo, min(hi, max(lo, highlight_clip_length(it.length_sec, options) or lo)), hi
         return _assemble_for_duration(base, rng, zones, own, received, bounds, ignored, min_clip, target, "Highlight-uri", log,
-                                      fixed, whole, skip, options.highlight_single_track, options.whole_count_seconds)
+                                      fixed, whole, skip, options.highlight_single_track, options.whole_count_seconds,
+                                      forced, zone_sort)
     return _assemble_highlight(base, rng, zones, own, received,
                                lambda zi, it: highlight_clip_length(it.length_sec, options),
-                               ignored, min_clip, log, whole, skip, options.highlight_single_track)
+                               ignored, min_clip, log, whole, skip, options.highlight_single_track, zone_sort)
 
 
 def best_moment_assignments(
@@ -2425,6 +2524,7 @@ def build_best_moment_plan(
     base: TimelinePlan,
     options: TimelineOptions,
     log: Callable[[str], None] = lambda m: None,
+    extra: List[PlacedClip] = (),
 ) -> TimelinePlan:
     """
     „Best Moment": ca „Highlights" (fără gap, 3 piste video + 3 audio, culorile momentului de origine, fără markere), dar:
@@ -2436,19 +2536,21 @@ def build_best_moment_plan(
     target = options.best_total_seconds
     min_clip = options.highlight_min_clip_seconds if target is None else options.min_segment_seconds
     zones, by_zone, ignored = _usable_by_zone(base, min_clip)
-    by_zone, opening, closing = _take_star_clips(by_zone)
+    by_zone, opening, closing, forced = _take_star_clips(by_zone, [it for it in extra if it.length_sec >= min_clip])
     skip = frozenset(id(it) for it in opening + closing)
+    by_zone, body = _keep_body_home(by_zone, forced)
     whole_set = set(options.whole_moments)
     active = [z for z in range(len(zones)) if zones[z] not in whole_set]   # v7.7: momentele TOT nu dau și nu primesc
     a_own, a_received = best_moment_assignments({j: by_zone[z] for j, z in enumerate(active)}, len(active), rng, options)
     own = {z: [] for z in range(len(zones))}
     received: Dict[int, List[Tuple[PlacedClip, int]]] = {z: [] for z in range(len(zones))}
     for j, z in enumerate(active):
-        own[z] = a_own[j]
+        own[z] = a_own[j] + body.get(z, [])
         received[z] = [(it, active[o]) for it, o in a_received[j]]
     shift = 1 if opening else 0
     whole = {z + shift: zones[z] for z in range(len(zones)) if zones[z] in whole_set}
     zones, own, received, fixed = _with_star_zones(zones, own, received, opening, closing)
+    zone_sort = _scenario(zones, fixed, opening, closing, forced, body, log, "Best Moment")
     ranges = options.best_zone_ranges or {}
     default = (options.best_default_min_seconds, options.best_default_max_seconds)
 
@@ -2466,9 +2568,10 @@ def build_best_moment_plan(
             lo, hi = zone_range(zi)
             return min(lo, it.length_sec), length_fn(zi, it), min(hi, it.length_sec)
         return _assemble_for_duration(base, rng, zones, own, received, bounds, ignored, min_clip, target, "Best Moment", log,
-                                      fixed, whole, skip, options.best_single_track, options.whole_count_seconds)
+                                      fixed, whole, skip, options.best_single_track, options.whole_count_seconds,
+                                      forced, zone_sort)
     return _assemble_highlight(base, rng, zones, own, received, length_fn, ignored, min_clip, log,
-                               whole, skip, options.best_single_track)
+                               whole, skip, options.best_single_track, zone_sort)
 
 
 # ---------------------------------------------------------------------------
@@ -2679,6 +2782,8 @@ def tag_in_resolve(
     warnings += [f"Nu s-a putut importa în Resolve: {os.path.basename(p)}" for p in not_imported]
 
     tagged, bad_kw, bad_color = 0, [], []
+    by_path, bases = _role_maps(clusters)
+    roles_read: Dict[str, str] = {}
     for i, p in enumerate(paths):
         if i % 40 == 0:
             check_cancel("la scrierea Keywords")
@@ -2686,6 +2791,13 @@ def tag_in_resolve(
         if item is None:
             continue
         words, color = tags[p]
+        f = by_path.get(p)
+        if f is not None:                     # v8.0.0: culoarea de scenariu pusă de om în Resolve nu se suprascrie
+            role = f.scene_role if f.scene_role_fixed else _role_of_item(item, f, bases[p])
+            if role != f.scene_role:
+                set_scene_role(f, role)
+                roles_read[p] = role
+            color = ROLE_COLORS.get(f.scene_role) or bases[p]
         try:
             ok_kw = bool(item.SetMetadata("Keywords", ", ".join(words)))
         except Exception:
@@ -2709,9 +2821,67 @@ def tag_in_resolve(
     wow = sum(1 for words, _c in tags.values() if WOW_KEYWORD in words)
     log(f"Media Pool: {len(paths) - before - len(not_imported)} fișiere importate acum, {before} erau deja; "
         f"{tagged} cu Keywords. Smart Bins: {len(keywords)} (unul pe moment" + (f", plus „{WOW_KEYWORD}” cu {wow} fișiere)." if wow else ")."))
+    if roles_read:
+        log(f"Scenariul citit din culorile din Resolve: {len(roles_read)} clipuri schimbate.")
     return {"pool_items": pool_items, "resolve": resolve, "files": len(paths), "imported": len(paths) - before - len(not_imported),
             "already": before, "tagged": tagged, "keywords": keywords, "wow_files": wow, "warnings": warnings,
-            "project": project.GetName()}
+            "project": project.GetName(), "roles_read": roles_read}
+
+
+def _role_maps(clusters: List[MomentCluster]):
+    """{cale: clip video} și {cale: culoarea pusă de program fără scenariu}."""
+    by_path, bases = {}, {}
+    for c in clusters:
+        for f in c.files:
+            if f.file_type == "Video":
+                by_path.setdefault(f.path, f)
+                bases.setdefault(f.path, base_color(f, c))
+    return by_path, bases
+
+
+def _role_of_item(item, f: MediaFile, base: str) -> str:
+    try:
+        current = str(item.GetClipColor() or "")
+    except Exception:
+        return f.scene_role
+    return role_from_resolve_color(current, base, f.scene_role)
+
+
+def role_color_warnings(clusters: List[MomentCluster]) -> List[str]:
+    """Momentele care au o culoare de scenariu: în Resolve nu se poate deosebi clipul marcat de restul momentului."""
+    out = []
+    for c in clusters:
+        if c.color in ROLE_COLORS.values():
+            role = next(r for r, col in ROLE_COLORS.items() if col == c.color)
+            out.append(f"Momentul „{c.name}” are culoarea {c.color}, aceeași cu „{ROLE_TEXT[role]}”: în Resolve nu pot "
+                       "deosebi clipurile marcate de restul momentului. Schimbă-i culoarea în tab-ul 01.")
+    return out
+
+
+def read_roles_from_resolve(clusters: List[MomentCluster], log: Callable[[str], None] = lambda m: None,
+                            resolve=None) -> dict:
+    """v8.0.0: citește din Media Pool culorile puse de om (Blue = Început, Yellow = Cuprins, Pink = Final) și le pune pe
+    clipuri (butonul „🎨”: Resolve are ultimul cuvânt, și peste alegerile din tab 03). Nu importă și nu schimbă nimic
+    în Resolve. Întoarce {"roles": {cale: rol}, "found": n, "warnings": [...]}."""
+    resolve = resolve or connect_resolve()
+    project = resolve.GetProjectManager().GetCurrentProject()
+    if project is None:
+        raise TimelineError("Nu e deschis niciun proiect în DaVinci Resolve.")
+    pool_items = _pool_index(project.GetMediaPool())
+    by_path, bases = _role_maps(clusters)
+    changed, found = {}, 0
+    for p, f in by_path.items():
+        item = pool_items.get(_norm(p))
+        if item is None:
+            continue
+        found += 1
+        role = _role_of_item(item, f, bases[p])
+        f.scene_role_fixed = False
+        if role != f.scene_role:
+            set_scene_role(f, role)
+            changed[p] = role
+    log(f"Resolve ({project.GetName()}): {found} clipuri găsite în Media Pool, {len(changed)} cu scenariul schimbat.")
+    return {"roles": changed, "found": found, "warnings": role_color_warnings(clusters), "project": project.GetName()}
 
 
 def _to_float(v, default: float) -> float:

@@ -200,6 +200,32 @@ nimic. Totul e în tab-ul „03 Fișiere”, pe rândul „🤖 AI local”.
    aceste reguli. Modelul nu se „antrenează”: primește regulile ca
    text, deci le urmează doar aproximativ.
 
+NOU ÎN 8.0.0: SCENARIUL TĂU (ÎNCEPUT / CUPRINS / FINAL)
+------------------------------------------------------
+Tu ai ultimul cuvânt peste stelele AI. În tab-ul „03 Fișiere”,
+ultima coloană „🎬 Scenariu (peste AI)”, sau direct în DaVinci
+Resolve, cu Clip Color pe clip:
+  🔵 Început = Blue: clipul intră sigur PRIMUL în Highlights și
+     Best Moment, în ordinea zilei, înaintea clipurilor ⭐⭐.
+  🟡 Cuprins = Yellow: clipul intră sigur în corpul filmului, la
+     locul lui din zi, oricât de scurtă e durata cerută.
+  🔴 Final = Pink (Resolve nu are roșu): clipul intră sigur
+     ULTIMUL, după clipurile ⭐⭐⭐, și închide filmul.
+Dacă ai ales clipuri de Început, ⭐⭐ ale AI-ului doar completează
+timpul rămas (la fel ⭐⭐⭐ față de Final). AI-ul umple restul.
+Butonul „🎨 Citește culorile din Resolve” citește culorile puse de
+tine în Media Pool (nu schimbă nimic în Resolve). Butoanele 2 și 3
+le citesc și singure și nu le acoperă; un clip ales în tab-ul 03
+rămâne cum l-ai ales acolo. Culorile automate ale momentelor nu mai
+folosesc Blue, Yellow și Pink. Alegerile se țin minte pe folder.
+
+NOU ÎN 8.0.0: DRONA ÎN HIGHLIGHTS ȘI BEST MOMENT
+-----------------------------------------------
+Clipurile din folderul Drona care au stele intră acum și în
+Highlights și Best Moment: ⭐ și ⭐⭐ la început, ⭐⭐⭐ la final
+(🔵 / 🟡 la început, 🔴 la final). Fără sunetul altor surse. Dronele
+fără stele rămân doar în timeline-ul mare, ca până acum.
+
 OPȚIONAL: NUMEȘTE CU AI
 -----------------------
 Butonul „🤖 Numește cu AI” din „Propune momente” poate propune nume
@@ -417,6 +443,34 @@ Everything is in tab "03 Fișiere" (Files), on the "🤖 AI local" row.
    weddings the model gets these rules automatically. The model is
    not "trained": it gets the rules as text, so it follows them only
    roughly.
+
+NEW IN 8.0.0: YOUR STORYLINE (START / BODY / END)
+------------------------------------------------
+You have the last word over the AI stars. In tab "03 Fișiere", the
+last column "🎬 Scenariu (peste AI)", or directly in DaVinci
+Resolve with the clip's Clip Color:
+  🔵 Început (Start) = Blue: the clip always goes FIRST in
+     Highlights and Best Moment, in the order of the day, before
+     the ⭐⭐ clips.
+  🟡 Cuprins (Body) = Yellow: the clip always goes into the body of
+     the film, at its place in the day, however short the length.
+  🔴 Final (End) = Pink (Resolve has no red): the clip always goes
+     LAST, after the ⭐⭐⭐ clips, and closes the film.
+If you picked Start clips, the AI's ⭐⭐ only fill the remaining
+time (same for ⭐⭐⭐ versus End). The AI fills the rest.
+The "🎨 Citește culorile din Resolve" button (read colors from
+Resolve) reads the colors you set in the Media Pool (it changes
+nothing in Resolve). Buttons 2 and 3 read them by themselves and
+do not paint over them; a clip set in tab 03 stays as set there.
+Automatic moment colors no longer use Blue, Yellow and Pink.
+Choices are remembered per folder.
+
+NEW IN 8.0.0: DRONE IN HIGHLIGHTS AND BEST MOMENT
+------------------------------------------------
+Starred clips from the Drona folder now go into Highlights and Best
+Moment too: ⭐ and ⭐⭐ at the start, ⭐⭐⭐ at the end (🔵 / 🟡 at the
+start, 🔴 at the end). Without other sources' sound. Unstarred drone
+clips stay only in the main timeline, as before.
 
 OPTIONAL: NAME WITH AI
 ----------------------
