@@ -45,8 +45,8 @@ def _dpapi(data: bytes, protect: bool) -> Optional[bytes]:
 
 
 def key_path() -> str:
-    base = os.environ.get("APPDATA") or os.path.expanduser("~")
-    return os.path.join(base, "OrganizareMedia", "Varianta07", "cheie_anthropic.bin")
+    from app_paths import roaming_dir
+    return roaming_dir("cheie_anthropic.bin")
 
 
 def load_key() -> str:

@@ -1,5 +1,5 @@
 """
-Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 07.7)
+Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.0.0)
 - Fișierele rămân pe loc pe disc: nu se copiază și nu se mută nimic; în DaVinci Resolve doar se importă.
 - Momentele (inclusiv „00 MOMENTE WOW”) devin Smart Bins în Resolve, din Keywords puse pe fiecare clip și sunet.
 - Culoarea momentului = Clip Color pe clipuri și sunete; clipurile WOW sunt VERZI (Green).
@@ -11,6 +11,7 @@ import os
 import re
 import sys
 import json
+from collections import Counter
 from pathlib import Path
 from datetime import datetime
 from dataclasses import replace
@@ -26,6 +27,8 @@ from PyQt6.QtCore import Qt, QEvent, QThread, pyqtSignal, QTime, QTimer
 from PyQt6.QtGui import QColor, QPixmap, QIcon, QPalette, QShortcut, QKeySequence
 
 from help_text import HELP_RO, HELP_EN
+from app_paths import roaming_dir, local_dir, legacy_store_path_07
+import modul_ai_stele as ai_stele
 
 from media_organizer import (
     MediaScanner, ClusteringEngine, WOW_KEYWORD, TIMELINE_NONE, TIMELINE_SYNC, TIMELINE_PACKED,
@@ -355,7 +358,7 @@ class ImportThread(QThread):
 
 def plans_dir() -> str:
     """Planurile timeline-urilor (JSON, pentru verificare) stau în profilul utilizatorului, nu lângă materialul filmat."""
-    folder = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "OrganizareMedia", "Varianta07", "planuri")
+    folder = local_dir("planuri")
     try:
         os.makedirs(folder, exist_ok=True)
     except OSError:
@@ -366,8 +369,7 @@ def plans_dir() -> str:
 
 def store_path() -> str:
     """Programul de momente salvat (pe folder sursă) stă în profilul utilizatorului; nu se scrie nimic lângă material."""
-    base = os.environ.get("APPDATA") or os.path.expanduser("~")
-    return os.path.join(base, "OrganizareMedia", "Varianta07", "program_momente.json")
+    return roaming_dir("program_momente.json")
 
 
 def load_store() -> dict:
@@ -394,6 +396,66 @@ def write_store(data: dict) -> bool:
 
 def folder_key(folder: str) -> str:
     return os.path.normcase(os.path.normpath(folder.strip())) if folder and folder.strip() else ""
+
+
+class AiStarsThread(QThread):
+    """Varianta 08: recomandările de stele cu modelul local din Ollama (modul_ai_stele)."""
+    progress = pyqtSignal(str)
+    step = pyqtSignal(int, int)
+    finished = pyqtSignal(dict)
+    error = pyqtSignal(str)
+
+    def __init__(self, files, moment_of, settings, profile, source):
+        super().__init__()
+        self.files, self.moment_of, self.settings = files, moment_of, settings
+        self.profile, self.source = profile, source
+        self._cancel = False
+
+    def cancel(self):
+        self._cancel = True
+
+    def run(self):
+        try:
+            model, url = self.settings["model"], self.settings["url"]
+            self.progress.emit(f"🤖 Verific Ollama ({url}) și modelul {model} ...")
+            ai_stele.check_ollama(model, url)
+
+            def on_progress(i, n, text):
+                self.step.emit(i, n)
+                if text != "gata":
+                    self.progress.emit(f"🤖 {i + 1}/{n}: {text}")
+
+            result = ai_stele.recommend_stars(
+                self.files, FFMPEG_BIN, self.moment_of, model=model, url=url,
+                min_score=int(self.settings.get("min_scor", ai_stele.DEFAULT_MIN_SCORE)),
+                only_unstarred=bool(self.settings.get("doar_fara_stele", True)), profile=self.profile,
+                source=self.source, progress=on_progress, cancelled=lambda: self._cancel)
+            self.finished.emit(result)
+        except ai_stele.OllamaError as e:
+            self.error.emit(str(e))
+        except Exception as e:
+            self.error.emit(f"{type(e).__name__}: {e}")
+
+
+class AiLearnThread(QThread):
+    """Varianta 08: „🧠 Învață din corecțiile mele” (comparația + regulile scrise de model, local)."""
+    finished = pyqtSignal(dict, dict)
+    error = pyqtSignal(str)
+
+    def __init__(self, key, rec, final_wow, profile, settings):
+        super().__init__()
+        self.key, self.rec, self.final_wow, self.profile, self.settings = key, rec, final_wow, profile, settings
+
+    def cancel(self):
+        pass                                        # o singură cerere scurtă; se termină singură
+
+    def run(self):
+        try:
+            summarize = lambda prof: ai_stele.summarize_rules_with_model(prof, self.settings["model"], self.settings["url"])
+            profile, cmp = ai_stele.learn_from_corrections(self.key, self.rec, self.final_wow, self.profile, summarize)
+            self.finished.emit(profile, cmp)
+        except Exception as e:
+            self.error.emit(f"{type(e).__name__}: {e}")
 
 
 class TimelineThread(QThread):
@@ -521,7 +583,7 @@ class TimelineThread(QThread):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Organizare Media — Varianta 07.7")
+        self.setWindowTitle("Organizare Media — Varianta 08")
         self.setWindowIcon(QIcon(resource_path("assets/app.ico")))
         self.resize(1400, 940)
         self.setMinimumSize(1100, 720)
@@ -576,7 +638,7 @@ class MainWindow(QMainWindow):
 
         brand_copy = QVBoxLayout()
         brand_copy.setSpacing(2)
-        title_label = QLabel("Organizare Media · Varianta 07.7")
+        title_label = QLabel("Organizare Media · Varianta 08")
         title_label.setObjectName("appTitle")
         subtitle_label = QLabel("Organizează, sincronizează și pregătește materialul pentru DaVinci Resolve")
         subtitle_label.setObjectName("appSubtitle")
@@ -590,7 +652,7 @@ class MainWindow(QMainWindow):
         help_btn.clicked.connect(self.show_help)
         header_layout.addWidget(help_btn)
         header_layout.addSpacing(10)
-        version_badge = QLabel("MEDIA WORKFLOW  ·  7.7.0")
+        version_badge = QLabel("MEDIA WORKFLOW  ·  8.0.0")
         version_badge.setObjectName("versionBadge")
         header_layout.addWidget(version_badge)
         main_layout.addLayout(header_layout)
@@ -688,6 +750,11 @@ class MainWindow(QMainWindow):
                                  "ca să-l găsești și data viitoare, pe orice calculator.")
         btn_save_file.clicked.connect(self.save_moments_file)
         save_row.addWidget(btn_save_file)
+        btn_from07 = QPushButton("📂 Preia din 7.x (doar citire)")
+        btn_from07.setToolTip("Citește (fără să schimbe nimic acolo) momentele și stelele salvate de Varianta 07.x\n"
+                              "pentru acest folder sursă și le copiază în Varianta 08.")
+        btn_from07.clicked.connect(self.import_from_07)
+        save_row.addWidget(btn_from07)
         btn_help_sched = QPushButton("❓ Help / Ajutor")
         btn_help_sched.clicked.connect(self.show_help)
         save_row.addWidget(btn_help_sched)
@@ -759,6 +826,45 @@ class MainWindow(QMainWindow):
         files_top.addWidget(QLabel("<b>Puteți bifa direct în tabel orice clip ca ⭐ Moment WOW (va fi colorat VERDE în DaVinci și apare și în Smart Bin-ul „00 MOMENTE WOW”, cu sunetele lui):</b>"))
         files_top.addStretch()
         files_layout.addLayout(files_top)
+
+        ai_row = QHBoxLayout()                  # Varianta 08: stele recomandate de AI local (Ollama), învățare din corecturi
+        ai_row.addWidget(QLabel("<b>🤖 AI local:</b>"))
+        self.ai_model_combo = QComboBox()
+        self.ai_model_combo.setEditable(True)
+        self.ai_model_combo.addItems(ai_stele.MODEL_CHOICES)
+        self.ai_model_combo.setCurrentText(ai_stele.load_settings()["model"])
+        self.ai_model_combo.setToolTip(f"Modelul de imagine din Ollama. {ai_stele.DEFAULT_MODEL} = rapid (implicit); "
+                                       f"{ai_stele.ALT_MODEL} = mai lent, înțelege mai fin profilul tău de gusturi.")
+        self.ai_model_combo.currentTextChanged.connect(self._ai_save_settings)
+        ai_row.addWidget(self.ai_model_combo)
+        self.ai_only_unstarred = QCheckBox("Doar clipurile fără stele")
+        self.ai_only_unstarred.setChecked(bool(ai_stele.load_settings()["doar_fara_stele"]))
+        self.ai_only_unstarred.setToolTip("Bifat: clipurile pe care ai pus deja stele nu se mai analizează (și nu se schimbă).")
+        self.ai_only_unstarred.toggled.connect(self._ai_save_settings)
+        ai_row.addWidget(self.ai_only_unstarred)
+        self.ai_recommend_btn = QPushButton("🤖 Recomandă stele")
+        self.ai_recommend_btn.setToolTip("Modelul din Ollama se uită la 1-3 cadre din fiecare clip video și propune:\n"
+                                         "⭐⭐ început (dronă, locație, detalii), ⭐⭐⭐ final (artificii, dans, sărut, petrecere),\n"
+                                         "⭐ WOW (lacrimi, zâmbete, verighete). Totul rulează pe placa ta video; nimic nu pleacă pe internet.\n"
+                                         "Scrie recomandari_stele.json și raport_stele.txt; stelele intră în tabel doar dacă alegi tu.")
+        self.ai_recommend_btn.clicked.connect(self.ai_recommend_stars)
+        ai_row.addWidget(self.ai_recommend_btn)
+        self.ai_load_btn = QPushButton("📥 Pune propunerile în tabel")
+        self.ai_load_btn.setToolTip("Pune stelele propuse de AI pe clipuri (doar pe cele fără stele puse de tine).\n"
+                                    "Apoi le corectezi aici, în coloana ⭐ WOW, și apeși „🧠 Învață din corecțiile mele”.")
+        self.ai_load_btn.clicked.connect(lambda: self.ai_load_proposals())
+        ai_row.addWidget(self.ai_load_btn)
+        self.ai_report_btn = QPushButton("📄 Raport")
+        self.ai_report_btn.setToolTip("Arată ultimul raport de recomandări pentru acest folder.")
+        self.ai_report_btn.clicked.connect(self.ai_show_report)
+        ai_row.addWidget(self.ai_report_btn)
+        self.ai_learn_btn = QPushButton("🧠 Învață din corecțiile mele")
+        self.ai_learn_btn.setToolTip("Compară ce a propus AI-ul cu stelele tale finale din acest tabel și scrie regulile tale\n"
+                                     "de stil în profil_gusturi.json. La următoarele nunți modelul le primește automat.")
+        self.ai_learn_btn.clicked.connect(self.ai_learn)
+        ai_row.addWidget(self.ai_learn_btn)
+        ai_row.addStretch()
+        files_layout.addLayout(ai_row)
 
         self.files_table = QTableWidget()
         self.files_table.setAlternatingRowColors(True)
@@ -1077,7 +1183,7 @@ class MainWindow(QMainWindow):
         return box.clickedButton() is yes_btn
 
     def _active_thread(self):
-        for attr in ("scanner_thread", "clock_thread", "exec_thread", "timeline_thread"):
+        for attr in ("scanner_thread", "clock_thread", "exec_thread", "timeline_thread", "ai_thread", "ai_learn_thread"):
             th = getattr(self, attr, None)
             if th is not None and th.isRunning():
                 return attr, th
@@ -1109,7 +1215,7 @@ class MainWindow(QMainWindow):
     def show_help(self):
         """Ghidul complet, în română sau engleză."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help / Ajutor — Organizare Media 7.7.0")
+        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.0.0")
         dlg.resize(980, 760)
         lay = QVBoxLayout(dlg)
         top = QHBoxLayout()
@@ -1946,6 +2052,186 @@ class MainWindow(QMainWindow):
         box.timeline_buttons = buttons
         return box
 
+    # ---------- Varianta 08: preluarea opțională din 7.x (doar citire) ----------
+    def import_from_07(self):
+        """Copiază în salvarea lui 08 momentele și stelele salvate de 07.x pentru folderul sursă. Fișierul lui 07 doar se citește."""
+        src = self.src_edit.text().strip()
+        key = folder_key(src)
+        if not key:
+            QMessageBox.warning(self, "Preia din 7.x", "Alege întâi folderul sursă.")
+            return
+        try:
+            with open(legacy_store_path_07(), encoding="utf-8") as fh:      # deschis doar pentru citire
+                old = json.load(fh)
+        except (OSError, ValueError):
+            QMessageBox.information(self, "Preia din 7.x", f"Nu am găsit salvarea Variantei 07.x:\n{legacy_store_path_07()}")
+            return
+        entry = (old.get("folders") or {}).get(key) if isinstance(old, dict) else None
+        if not isinstance(entry, dict) or not entry.get("rows"):
+            QMessageBox.information(self, "Preia din 7.x", f"Varianta 07.x nu are momente salvate pentru:\n{src}")
+            return
+        n_wow = sum(1 for v in (entry.get("wow") or {}).values() if v and v[0])
+        if not self._confirm("Preia din 7.x", f"Copiez în Varianta 08 cele {len(entry['rows'])} momente și {n_wow} clipuri cu stele "
+                             "salvate de 7.x pentru acest folder?\nTabelul de momente al lui 08 pentru acest folder se înlocuiește. "
+                             "Salvarea lui 7.x rămâne neschimbată.", "Preia"):
+            return
+        store = load_store()
+        store.setdefault("folders", {})[key] = json.loads(json.dumps(entry))
+        store["last_source"] = src
+        write_store(store)
+        self._program_key = key
+        self.restore_program(src)
+        if self.scanned_files:
+            self._apply_saved_wow(self.scanned_files)
+            if self.clusters:
+                self.populate_files_table()
+        self.log(f"📂 Preluat din 7.x (doar citire): {len(entry['rows'])} momente, {n_wow} clipuri cu stele.")
+
+    # ---------- Varianta 08: stele recomandate de AI local (Ollama) + învățarea din corecturi ----------
+    def _ai_settings(self) -> dict:
+        s = ai_stele.load_settings()
+        s["model"] = self.ai_model_combo.currentText().strip() or ai_stele.DEFAULT_MODEL
+        s["doar_fara_stele"] = self.ai_only_unstarred.isChecked()
+        return s
+
+    def _ai_save_settings(self, *_args):
+        ai_stele.save_settings(self._ai_settings())
+
+    def _ai_ready(self, title: str, check_busy: bool = True) -> bool:
+        if not self.scanned_files or getattr(self, "_scanned_key", "") != folder_key(self.src_edit.text()):
+            QMessageBox.information(self, title, "Apasă întâi „🔍 1. Scanează și Aplică” pentru acest folder sursă.")
+            return False
+        attr, th = self._active_thread()
+        if check_busy and th is not None:
+            QMessageBox.information(self, title, "Așteaptă să se termine operația în curs (sau apasă Anulează).")
+            return False
+        return True
+
+    def ai_recommend_stars(self):
+        title = "Recomandă stele (AI local)"
+        if not self._ai_ready(title):
+            return
+        settings = self._ai_settings()
+        clips, n_drone, n_starred = ai_stele.candidate_clips(self.scanned_files, settings["doar_fara_stele"])
+        if not clips:
+            QMessageBox.information(self, title, "Nu am clipuri video de analizat"
+                                    + (" (toate au deja stele)." if n_starred else "."))
+            return
+        profile = ai_stele.load_profile()
+        learned = len(profile.get("evenimente") or {})
+        if not self._confirm(title, f"Analizez {len(clips)} clipuri video cu modelul „{settings['model']}”, pe placa ta video "
+                             "(local, prin Ollama: nicio imagine nu pleacă pe internet).\n"
+                             f"Durează cam {max(1, round(len(clips) * 3 / 60))} min sau mai mult; „Anulează” oprește oricând "
+                             "și păstrează ce s-a analizat.\n"
+                             + (f"Folosesc profilul tău de gusturi ({learned} nunți învățate).\n" if learned else "")
+                             + (f"Sar {n_drone} clipuri din Drona (nu intră în Highlights / Best Moment).\n" if n_drone else "")
+                             + "Stelele NU se pun singure: la final vezi raportul și alegi tu.", "Pornește"):
+            return
+        moment_of = {f.path: c.name for c in self.clusters for f in c.files}
+        self.ai_thread = AiStarsThread(list(self.scanned_files), moment_of, settings, profile, self.src_edit.text().strip())
+        self.ai_thread.progress.connect(self.log)
+        self.ai_thread.step.connect(lambda i, n: self.progress_bar.setValue(int(100 * i / max(1, n))))
+        self.ai_thread.finished.connect(self.on_ai_stars_finished)
+        self.ai_thread.error.connect(self.on_ai_stars_error)
+        self._ai_buttons(False)
+        self._set_cancel_enabled(True)
+        self.tab_widget.setCurrentIndex(3)
+        self.ai_thread.start()
+
+    def _ai_buttons(self, on: bool):
+        for b in (self.ai_recommend_btn, self.ai_load_btn, self.ai_learn_btn, self.scan_apply_btn):
+            b.setEnabled(on)
+
+    def on_ai_stars_error(self, msg: str):
+        self._ai_buttons(True)
+        self._set_cancel_enabled(False)
+        self.progress_bar.setValue(0)
+        self.log(f"🤖 Eroare: {msg}")
+        show_report(self, "Recomandă stele (AI local)", "Nu am putut face recomandările.\n\n" + msg, error=True)
+
+    def on_ai_stars_finished(self, result: dict):
+        self._ai_buttons(True)
+        self._set_cancel_enabled(False)
+        self.progress_bar.setValue(100 if not result.get("anulat") else 0)
+        key = folder_key(self.src_edit.text())
+        ai_stele.save_recommendations(key, result)
+        text = ai_stele.write_report(result)
+        n = sum(1 for c in result["clipuri"].values() if c.get("stele"))
+        self.log(f"🤖 Gata: {n} stele propuse din {result['analizate']} clipuri. Raport: {ai_stele.report_path()}")
+        show_report(self, "Recomandă stele (AI local)", text + f"\n\nFișiere: {ai_stele.recommendations_path()}\n{ai_stele.report_path()}")
+        if n:
+            self.ai_load_proposals(ask=True, check_busy=False)
+
+    def ai_load_proposals(self, ask: bool = True, check_busy: bool = True):
+        title = "Pune propunerile în tabel"
+        if not self._ai_ready(title, check_busy):
+            return
+        key = folder_key(self.src_edit.text())
+        rec = ai_stele.load_recommendations(key)
+        if not rec.get("clipuri"):
+            QMessageBox.information(self, title, "Nu am recomandări pentru acest folder. Apasă întâi „🤖 Recomandă stele”.")
+            return
+        changes = ai_stele.proposals(rec, self.scanned_files)
+        if not changes:
+            QMessageBox.information(self, title, "Nu am stele noi de pus (clipurile propuse au deja stele puse de tine).")
+            return
+        counts = Counter(v[0] for v in changes.values())
+        if ask and not self._confirm(title, f"Pun pe clipuri stelele propuse de AI: "
+                                     + ", ".join(f"{STAR_TEXT[k]} {counts[k]}" for k in (2, 3, 1) if counts[k])
+                                     + ".\nStelele puse deja de tine nu se schimbă. Le poți corecta apoi în coloana ⭐ WOW.",
+                                     "Pune în tabel"):
+            return
+        by_path = {f.path: f for f in self.scanned_files}
+        for path, (stars, at) in changes.items():
+            c = rec["clipuri"][path]
+            set_wow_stars(by_path[path], stars, at, reason=f"Propus de AI local: {c.get('motiv', '')}")
+        self._remember_wow(changes)
+        rec["incarcate"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        ai_stele.save_recommendations(key, rec)
+        if self.clusters:
+            self.populate_files_table()
+        self.log(f"📥 Stele propuse de AI puse în tabel: {len(changes)}. Corectează-le în coloana ⭐ WOW, "
+                 "apoi apasă „🧠 Învață din corecțiile mele”.")
+
+    def ai_show_report(self):
+        rec = ai_stele.load_recommendations(folder_key(self.src_edit.text()))
+        if not rec:
+            QMessageBox.information(self, "Raport", "Nu am recomandări pentru acest folder.")
+            return
+        show_report(self, "Raport recomandări stele", ai_stele.report_text(rec))
+
+    def ai_learn(self):
+        title = "Învață din corecțiile mele"
+        key = folder_key(self.src_edit.text())
+        rec = ai_stele.load_recommendations(key)
+        if not rec.get("clipuri"):
+            QMessageBox.information(self, title, "Nu am recomandări AI pentru acest folder: apasă întâi „🤖 Recomandă stele”.")
+            return
+        if not rec.get("incarcate"):
+            QMessageBox.information(self, title, "Pune întâi propunerile în tabel („📥 Pune propunerile în tabel”) și corectează-le "
+                                    "în coloana ⭐ WOW. Altfel nu știu ce ai respins.")
+            return
+        attr, th = self._active_thread()
+        if th is not None:
+            QMessageBox.information(self, title, "Așteaptă să se termine operația în curs.")
+            return
+        settings = self._ai_settings()
+        self.ai_learn_thread = AiLearnThread(key, rec, self._saved_wow(), ai_stele.load_profile(), settings)
+        self.ai_learn_thread.finished.connect(self.on_ai_learned)
+        self.ai_learn_thread.error.connect(lambda m: (self._ai_buttons(True), show_report(self, title, m, error=True)))
+        self._ai_buttons(False)
+        self.log("🧠 Compar propunerile AI cu stelele tale și scriu regulile de stil (modelul local le rezumă) ...")
+        self.ai_learn_thread.start()
+
+    def on_ai_learned(self, profile: dict, cmp: dict):
+        self._ai_buttons(True)
+        if not ai_stele.save_profile(profile):
+            show_report(self, "Învață din corecțiile mele", f"Nu am putut scrie {ai_stele.profile_path()}.", error=True)
+            return
+        text = ai_stele.learn_summary_text(profile, cmp)
+        self.log("🧠 " + text.split("\n", 1)[0])
+        show_report(self, "Învață din corecțiile mele", text)
+
     def populate_files_table(self):
         self.files_table.setRowCount(len(self.scanned_files))
         for row, f in enumerate(self.scanned_files):
@@ -2272,9 +2558,9 @@ class MainWindow(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    app.setApplicationName("Organizare Media Varianta 07.7")
-    app.setApplicationVersion("7.7.0")
-    app.setOrganizationName("Organizare Media Varianta 07.7")
+    app.setApplicationName("Organizare Media Varianta 08")
+    app.setApplicationVersion("8.0.0")
+    app.setOrganizationName("Organizare Media Varianta 08")
     apply_light_theme(app)
     window = MainWindow()
     window.show()

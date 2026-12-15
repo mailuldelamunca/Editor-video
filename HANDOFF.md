@@ -928,3 +928,10 @@ Ultimul task: descrierea simplă a programului, RO + EN.
 - Pornită o sesiune nouă de Claude Code în acest folder; sesiunea veche rămâne pe `Organizare_Media-11` (Varianta 07.7).
 - Următorul pas: utilizatorul spune ce vrea de la „AI regizor”; întâi rezumatul înțelegerii, apoi „Pornește”. Propus ca prim pas: folder de date separat pentru 08.
 Ultimul task: ramura feature/ai-regizor creată și urcată, fără schimbări în cod.
+
+## 2026-12-15 (13) — Varianta 08 v8.0.0: date separate + stele recomandate de AI local (Claude Code, PC utilizator)
+- Cererea utilizatorului: modulul `modul_ai_stele.py` cu Ollama local (`qwen3-vl:4b-instruct` implicit, `qwen2.5vl:7b` la alegere), raport + `recomandari_stele.json`, propunerile încărcabile în tabel, „🧠 Învață din corecțiile mele” → `profil_gusturi.json` în prompt; 08 complet separat de 07.
+- Făcut: `app_paths.py` (toate datele în `Varianta08`; 07 doar citit, opțional, cu „📂 Preia din 7.x”); versiunea 8.0.0, AppId/EXE/folder de instalare noi, `build-env` în `Varianta08`; modulul AI; rândul „🤖 AI local” în tab 03; Help RO/EN + `HELP.md`; `Descriere_Simpla_Program.txt` (8.0.0).
+- Teste: `test_v80_ai_stele.py` trece în 3.13 și 3.14 (Ollama simulat și oprit; verifică că `Varianta07` rămâne neatinsă); toate testele vechi trec. Sintaxa verificată (`py_compile` pe toate fișierele).
+- NETESTAT: Ollama real, Resolve real; EXE și installer neconstruite.
+Ultimul task: v8.0.0 — stele AI local + învățare, pe ramura feature/ai-regizor (commit local).

@@ -151,8 +151,8 @@ def frame_points(block: Block, n: int = FRAMES_PER_BLOCK) -> List[tuple]:
 
 
 def frames_dir() -> str:
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    return os.path.join(base, "OrganizareMedia", "Varianta07", "cadre")
+    from app_paths import local_dir
+    return local_dir("cadre")
 
 
 def extract_frames(block: Block, ffmpeg: str, out_dir: Optional[str] = None, width: int = 480,
@@ -164,23 +164,32 @@ def extract_frames(block: Block, ffmpeg: str, out_dir: Optional[str] = None, wid
     for f, at, when, clip_start in frame_points(block):
         if cancelled():
             break
-        size = os.path.getsize(f.path) if os.path.exists(f.path) else 0
-        key = hashlib.sha1(f"{f.path}|{size}|{at:.1f}".encode("utf-8")).hexdigest()[:16]
-        dst = os.path.join(out_dir, f"{key}.jpg")
-        if not os.path.exists(dst):
-            try:
-                subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-ss", f"{at:.2f}", "-i", f.path, "-frames:v", "1",
-                                "-vf", f"scale={width}:-2", "-q:v", "4", "-y", dst],
-                               timeout=60, capture_output=True,
-                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            except (OSError, subprocess.SubprocessError):
-                continue
-        if os.path.exists(dst):
+        dst = cached_frame(f.path, at, ffmpeg, out_dir, width)
+        if dst:
             out.append(dst)
             info.append(Frame(dst, when, f, clip_start))
     block.frames = out
     block.frame_info = info
     return out
+
+
+def cached_frame(path: str, at: float, ffmpeg: str, out_dir: Optional[str] = None, width: int = 480) -> Optional[str]:
+    """Un cadru (JPG) din clip la secunda `at`, în cache-ul de cadre (același nume pentru același clip și secundă,
+    deci „Propune momente” și „Recomandă stele” își folosesc cadrele unul altuia). None dacă ffmpeg nu reușește."""
+    out_dir = out_dir or frames_dir()
+    os.makedirs(out_dir, exist_ok=True)
+    size = os.path.getsize(path) if os.path.exists(path) else 0
+    key = hashlib.sha1(f"{path}|{size}|{at:.1f}".encode("utf-8")).hexdigest()[:16]
+    dst = os.path.join(out_dir, f"{key}.jpg")
+    if not os.path.exists(dst):
+        try:
+            subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-ss", f"{at:.2f}", "-i", path, "-frames:v", "1",
+                            "-vf", f"scale={width}:-2", "-q:v", "4", "-y", dst],
+                           timeout=60, capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except (OSError, subprocess.SubprocessError):
+            return None
+    return dst if os.path.exists(dst) else None
 
 
 def ai_frames(block: Block) -> List[str]:

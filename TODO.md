@@ -24,3 +24,12 @@ Testat doar în teste automate (`test_v77.py`); pe nunta de test momentul TOT av
 - [ ] **Best Moment cu același moment TOT**, pe un timeline NOU, aceleași verificări.
 - [ ] Același lucru cu **„Un singur track video” bifat**: bucățile pe V1, iar camerele momentului TOT tot una sub alta.
 - [ ] Fereastra **Continuă / Anulează** când durata cerută e sub dublul momentelor TOT, și avertismentul în raport.
+
+## Varianta 08 (v8.0.0, 2026-12-15) — de verificat cu Ollama real
+Testat doar cu Ollama simulat (`test_v80_ai_stele.py`).
+- [ ] „🤖 Recomandă stele” pe nunta de test cu `qwen3-vl:4b-instruct`: cât durează pe clip, câte stele propune, dacă propunerile au sens.
+- [ ] Același lucru cu `qwen2.5vl:7b`; de comparat calitatea.
+- [ ] Ciclul complet: Pune propunerile în tabel → corecturi în tab 03 → „🧠 Învață” → o a doua nuntă cu profilul (se vede efectul regulilor?).
+- [ ] Scorul minim (6 din 10) și numărul de cadre pe clip (1-3) — de reglat după primele rezultate reale.
+- [ ] Drona e sărită (nu intră în Highlights / Best Moment); de hotărât dacă utilizatorul vrea dronă ⭐⭐ la începutul Highlights (ar schimba regula proiectului).
+- [ ] EXE + installer v8.0.0 neconstruite încă (primul build face un `build-env` nou în `Varianta08`).

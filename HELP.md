@@ -2,7 +2,7 @@
 
 [Română](#organizare-media--varianta-07--ghid-complet) · [English](#media-organizer--version-07--complete-guide)
 
-# Organizare Media · Varianta 07 — Ghid complet
+# Organizare Media · Varianta 08 — Ghid complet
 
 Programul ia materialul unei nunți sau al unui botez (camere, lavaliere, recordere, dronă), îl împarte pe **momente** și îl pregătește în **DaVinci Resolve Studio**: import, etichete pe momente, culori și timeline-uri sincronizate. **Fișierele tale nu se copiază, nu se mută și nu se modifică.** Rămân pe disc exact unde sunt.
 
@@ -117,6 +117,16 @@ Lista tuturor fișierelor. Alegi **⭐ / ⭐⭐ / ⭐⭐⭐** la clipurile speci
 
 Bucata din clip se ia **în jurul cadrului pe care ai pus steaua** (în „Propune momente”). Stelele se țin minte pe folder și revin după o scanare nouă. Timeline-ul mare și cele pe moment nu se schimbă.
 
+### 🤖 Stele recomandate de AI local (Varianta 08)
+
+În tab-ul 03, rândul **🤖 AI local**. Un model de imagine care rulează pe **placa ta video**, prin programul gratuit **Ollama** (`http://localhost:11434`). **Nicio imagine nu pleacă pe internet și nu plătești nimic.**
+
+1. Pornește Ollama (iconița din bara de jos). Modelul implicit e `qwen3-vl:4b-instruct` (rapid); în lista **Model** poți alege `qwen2.5vl:7b` (mai lent, înțelege mai fin profilul tău de gusturi). Un model lipsă se descarcă cu `ollama pull nume-model`.
+2. Apeși **„🔍 1. Scanează și Aplică”**, apoi **„🤖 Recomandă stele”**. Din fiecare clip video se scot 1-3 cadre (clipurile scurte: unul, la mijloc). Modelul propune: **⭐⭐** început (cadre spectaculoase de introducere: dronă, locație, detalii de la pregătiri), **⭐⭐⭐** final (artificii, dans, sărut, petrecere), **⭐** WOW (emoție reală: lacrimi, zâmbete, verighete). Clipurile din folderul *Drona* sunt sărite (Drona nu intră în Highlights / Best Moment). Cu **„Doar clipurile fără stele”** bifat, clipurile pe care ai pus deja stele nu se analizează. „⛔ Anulează” oprește oricând și păstrează ce s-a analizat.
+3. La final vezi **raportul** (și în `raport_stele.txt`). Stelele **nu se pun singure**: apeși **„📥 Pune propunerile în tabel”** (stelele puse deja de tine nu se schimbă).
+4. Corectezi în coloana **⭐ WOW**: pui „—” la propunerile proaste și stele pe clipurile care îți plac.
+5. Apeși **„🧠 Învață din corecțiile mele”**. Programul compară ce a propus AI-ul cu stelele tale și scrie regulile tale de stil în `profil_gusturi.json` (ce păstrezi, ce respingi, ce nivel de stele folosești pe fiecare fel de cadru, plus câteva reguli scrise de model din exemplele tale). La nunțile următoare modelul primește automat aceste reguli. Modelul nu se „antrenează”: primește regulile ca text, deci le urmează doar aproximativ.
+
 ## 5. Setările timeline-ului (panourile 02, 03, 04)
 
 | Setare | Ce face |
@@ -159,17 +169,19 @@ Bucata din clip se ia **în jurul cadrului pe care ai pus steaua** (în „Propu
 
 ## 8. Unde salvează programul
 
-- Programul de momente: `%APPDATA%\OrganizareMedia\Varianta07\program_momente.json`
-- Cheia API (dacă ai bifat „Ține minte”), criptată: `%APPDATA%\OrganizareMedia\Varianta07\cheie_anthropic.bin`
-- Cadrele scoase pentru „Propune momente”: `%LOCALAPPDATA%\OrganizareMedia\Varianta07\cadre` (le poți șterge oricând)
-- Planurile timeline-urilor (pentru verificare): `%LOCALAPPDATA%\OrganizareMedia\Varianta07\planuri`
+- Programul de momente: `%APPDATA%\OrganizareMedia\Varianta08\program_momente.json`
+- Cheia API (dacă ai bifat „Ține minte”), criptată: `%APPDATA%\OrganizareMedia\Varianta08\cheie_anthropic.bin`
+- Cadrele scoase pentru „Propune momente”: `%LOCALAPPDATA%\OrganizareMedia\Varianta08\cadre` (le poți șterge oricând)
+- Planurile timeline-urilor (pentru verificare): `%LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri`
+- Stelele AI: `recomandari_stele.json`, `raport_stele.txt`, `profil_gusturi.json` și `setari_ai_stele.json`, toate în `%APPDATA%\OrganizareMedia\Varianta08`
+- Varianta 08 nu scrie nimic în folderele `Varianta07`. „📂 Preia din 7.x (doar citire)” (tab 01) doar citește de acolo momentele și stelele salvate pentru folderul sursă și le copiază în 08.
 - În folderul tău media se scrie doar `Momente.txt`, și numai când apeși „💾 Salvează în fișierul Momente”.
 
 Tasta **F1** deschide oricând acest ghid.
 
 ---
 
-# Media Organizer · Version 07 — Complete Guide
+# Media Organizer · Version 08 — Complete Guide
 
 The program takes the footage of a wedding or a christening (cameras, lavalier mics, recorders, drone), splits it into **moments** and prepares it in **DaVinci Resolve Studio**: import, moment labels, colors and synchronized timelines. **Your files are never copied, moved or changed.** They stay on disk exactly where they are.
 
@@ -284,6 +296,16 @@ All files. Pick **⭐ / ⭐⭐ / ⭐⭐⭐** on special clips: they turn green i
 
 The piece is taken **around the frame you starred** (in “Propune momente”). Stars are remembered per folder and come back after a new scan. The main and per-moment timelines don't change.
 
+### 🤖 Stars suggested by local AI (Version 08)
+
+In tab 03, the **🤖 AI local** row. An image model that runs on **your graphics card** through the free program **Ollama** (`http://localhost:11434`). **No image leaves your PC and nothing is paid.**
+
+1. Start Ollama (the icon in the taskbar). The default model is `qwen3-vl:4b-instruct` (fast); in the **Model** list you can pick `qwen2.5vl:7b` (slower, follows your taste profile more closely). A missing model is downloaded with `ollama pull model-name`.
+2. Click **“🔍 1. Scanează și Aplică”**, then **“🤖 Recomandă stele”** (Suggest stars). 1-3 frames are taken from every video clip (short clips: one, in the middle). The model suggests: **⭐⭐** start (spectacular intro shots: drone, venue, preparation details), **⭐⭐⭐** end (fireworks, dance, kiss, party), **⭐** WOW (real emotion: tears, smiles, rings). Clips from the *Drona* folder are skipped (drone footage never goes into Highlights / Best Moment). With **“Doar clipurile fără stele”** (only clips without stars) ticked, clips you already starred are not analyzed. “⛔ Anulează” stops at any time and keeps what was analyzed.
+3. At the end you see the **report** (also in `raport_stele.txt`). Stars are **not applied by themselves**: click **“📥 Pune propunerile în tabel”** (put suggestions in the table); stars you set yourself are not changed.
+4. Correct them in the **⭐ WOW** column: set “—” on bad suggestions and add stars to the clips you like.
+5. Click **“🧠 Învață din corecțiile mele”** (learn from my corrections). The program compares the AI's suggestions with your stars and writes your style rules to `profil_gusturi.json` (what you keep, what you reject, which star level you use for each kind of shot, plus a few rules the model writes from your examples). At the next weddings the model gets these rules automatically. The model is not “trained”: it gets the rules as text, so it follows them only roughly.
+
 ## 5. Timeline settings (panels 02, 03, 04)
 
 | Setting | What it does |
@@ -326,10 +348,12 @@ The piece is taken **around the frame you starred** (in “Propune momente”). 
 
 ## 8. Where the program saves
 
-- Moment program: `%APPDATA%\OrganizareMedia\Varianta07\program_momente.json`
-- API key (if “Remember” is ticked), encrypted: `%APPDATA%\OrganizareMedia\Varianta07\cheie_anthropic.bin`
-- Frames taken for “Suggest moments”: `%LOCALAPPDATA%\OrganizareMedia\Varianta07\cadre` (safe to delete anytime)
-- Timeline plans (for checking): `%LOCALAPPDATA%\OrganizareMedia\Varianta07\planuri`
+- Moment program: `%APPDATA%\OrganizareMedia\Varianta08\program_momente.json`
+- API key (if “Remember” is ticked), encrypted: `%APPDATA%\OrganizareMedia\Varianta08\cheie_anthropic.bin`
+- Frames taken for “Suggest moments”: `%LOCALAPPDATA%\OrganizareMedia\Varianta08\cadre` (safe to delete anytime)
+- Timeline plans (for checking): `%LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri`
+- AI stars: `recomandari_stele.json`, `raport_stele.txt`, `profil_gusturi.json` and `setari_ai_stele.json`, all in `%APPDATA%\OrganizareMedia\Varianta08`
+- Version 08 writes nothing into the `Varianta07` folders. “📂 Preia din 7.x (doar citire)” (tab 01, take over from 7.x, read-only) only reads the moments and stars saved there for the source folder and copies them into 08.
 - The only thing written to your media folder is `Momente.txt`, and only when you click “💾 Salvează în fișierul Momente”.
 
 Press **F1** anytime to open this guide.

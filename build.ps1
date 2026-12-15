@@ -2,7 +2,7 @@ $ErrorActionPreference = "Stop"
 $projectRoot = Split-Path -Parent $PSCommandPath
 Push-Location $projectRoot
 try {
-    $buildEnvironment = Join-Path $env:LOCALAPPDATA "OrganizareMedia\Varianta07\build-env"
+    $buildEnvironment = Join-Path $env:LOCALAPPDATA "OrganizareMedia\Varianta08\build-env"
     $buildPython = Join-Path $buildEnvironment "Scripts\python.exe"
     if (-not (Test-Path -LiteralPath $buildPython -PathType Leaf)) {
         & py -3.13 -m venv $buildEnvironment
@@ -35,7 +35,7 @@ try {
     }
 
     & $buildPython -m PyInstaller --noconfirm --clean --onefile --windowed `
-        --name OrganizareMedia-Varianta07.7-v7.7.0 `
+        --name OrganizareMedia-Varianta08-v8.0.0 `
         --icon "assets\app.ico" `
         --add-data "assets\app.ico;assets" `
         --add-binary "$ffmpegPath;bin" `
@@ -70,7 +70,7 @@ try {
         throw "Compilarea installer-ului Inno Setup a eșuat cu codul $LASTEXITCODE."
     }
 
-    Write-Host "Build complet: dist\OrganizareMedia-Varianta07.7-v7.7.0.exe și dist\OrganizareMedia-Varianta07.7-v7.7.0-Setup.exe"
+    Write-Host "Build complet: dist\OrganizareMedia-Varianta08-v8.0.0.exe și dist\OrganizareMedia-Varianta08-v8.0.0-Setup.exe"
 }
 finally {
     Pop-Location
