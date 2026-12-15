@@ -35,7 +35,7 @@ Testat doar cu Ollama simulat (`test_v80_ai_stele.py`).
 - [ ] Scenariul 🔵 Început / 🟡 Cuprins / 🔴 Final (Blue / Yellow / Pink): testat doar cu Resolve simulat (`test_v80_scenariu.py`). De verificat în Resolve real: citirea Clip Color (butonul 🎨 și butoanele 2 / 3), un clip colorat de mână nu e acoperit.
 - [ ] Culorile automate ale momentelor nu mai folosesc Blue / Yellow / Pink (rezervate scenariului). Momentele salvate înainte cu aceste culori dau doar avertisment; de schimbat de mână în tab 01.
 - [ ] 🟡 Cuprins: acum „intră sigur, la locul lui” cu bucata obișnuită (Max. segment). De întrebat dacă trebuie pus ÎNTREG (netăiat).
-- [ ] Pasul următor: „🎬 Generează Film Principal (30 min)” (faster-whisper) — plan în HANDOFF.md, 2026-12-15 (15).
+- [ ] Pasul următor: „🎬 Generează Film Principal (30 min)” (faster-whisper) — plan în HANDOFF.md, 2026-12-15 (15). CUDA gata (pachetele `nvidia-*` în Python 3.13). De hotărât: doar lavaliere sau și DJ; în EXE sau prin Python 3.13 separat.
 - [ ] Proba reală după reguli: doar 2 ⭐⭐⭐ (sărutul de la biserică a fost etichetat „ceremonie” de 4b). De refăcut analiza cu 7b pe toată nunta și de comparat.
 - [ ] ⭐ se completează și cu alte categorii (detalii, pregătiri, dronă) după emoție / zâmbete / verighete; de întrebat dacă ⭐ trebuie să fie STRICT doar emoție / zâmbete / verighete.
 - [ ] EXE + installer v8.0.0 neconstruite încă (primul build face un `build-env` nou în `Varianta08`).

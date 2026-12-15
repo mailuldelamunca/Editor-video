@@ -960,4 +960,5 @@ Ultimul task: stele AI după cele 5 reguli, puse în tabelul Variantei 08.
 6. Resolve: timeline NOU `02_Film_Principal_30min` (dacă numele există: `_2`, `_3`…) prin `build_in_resolve`, aceeași conexiune; timeline-urile existente și Start TC nu se ating; nimic copiat sau mutat.
 7. Raport: durata obținută, ce s-a scos, transcrierea pe blocuri (fișier text local). Test cu Whisper simulat.
 - De întrebat utilizatorul: instalarea pachetelor `nvidia-*` vs. împrumutul din Resolve; care surse se transcriu (doar Lavaliere, sau și DJ); rămâne în EXE (+1–2 GB) sau rulează prin Python 3.13 separat.
-Ultimul task: Drona cu stele în Highlights / Best Moment, scenariul Început / Cuprins / Final, plan Film Principal.
+- Hotărât de utilizator (2026-12-15): DLL-urile CUDA din pachetele pip. Instalate în Python 3.13: `nvidia-cublas-cu12` 12.9.2.10, `nvidia-cudnn-cu12` 9.29.0.40 (+ `nvidia-cuda-nvrtc-cu12`). Proba fără folderul lui Resolve: tiny și large-v3 pe CUDA float16 OK (large-v3 încărcat + 30 s de liniște în 3,2 s). Codul trebuie să adauge `site-packages\nvidia\*\bin` cu `os.add_dll_directory` înainte de `import faster_whisper` (nu le găsește singur pe Windows).
+Ultimul task: Drona cu stele în Highlights / Best Moment, scenariul Început / Cuprins / Final, plan Film Principal; CUDA pentru faster-whisper instalat.
