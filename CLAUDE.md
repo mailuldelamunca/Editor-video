@@ -24,6 +24,10 @@ Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci
 - `test_v75.py` (v7.5.0): salturi de TC la o cameră (`_tc_jumps`), căsuța „Scoate golurile dintre filmări” (`close_gaps`, `_close_gaps`).
 - `test_drona_durata.py` (Varianta 05): folderul Drona, plasarea lipită, durata totală; partea de fereastră doar în Python 3.14.
 
+## Descrierea simplă a programului (cerința utilizatorului, 2026-12-15)
+- `Descriere_Simpla_Program.txt` (română + engleză, pas cu pas, fără etape sărite) descrie ce face programul.
+- La FIECARE update de acum încolo: actualizeaz-o (funcțiile noi, versiunea din antet) și include-o peste tot: în folderul variantei noi, în installer (`installer.iss`, secțiunea [Files]), în repo-ul GitHub și ca fișier atașat la release.
+
 ## Reguli de proiect
 - Drona: recunoscută după numele folderului, nu după fișier (`is_drone`). În v7 e un Keyword „Drona” (Smart Bin), nu folder. Doar în timeline-ul principal (`append_drone`), niciodată în Highlight-uri / Best Moment; nu se sincronizează.
 - Durata din 03/04 = tot timeline-ul (`highlight_total_seconds`, `best_total_seconds`); „Max. segment” = o bucată dintr-un clip; minimul e 1,5 s. `None` = comportamentul vechi (toate clipurile).

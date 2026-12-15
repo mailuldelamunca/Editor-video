@@ -52,6 +52,7 @@ Ghidul complet, pas cu pas: **[HELP.md](HELP.md)**.
 ## Documente
 | Fișier | Ce conține |
 |---|---|
+| [Descriere_Simpla_Program.txt](Descriere_Simpla_Program.txt) | Ce face programul, pas cu pas, pe scurt (română + engleză) |
 | [HELP.md](HELP.md) | Ghidul utilizatorului, română + engleză (același ca în aplicație) |
 | [docs/Manual_Editor_Video_RO.pdf](docs/Manual_Editor_Video_RO.pdf) | Manualul complet în română (PDF) |
 | [docs/Manual_Editor_Video_EN.pdf](docs/Manual_Editor_Video_EN.pdf) | Full user manual in English (PDF) |
@@ -88,6 +89,8 @@ Programul nu trimite nimic pe internet. Singura excepție, opțională și amân
 - The moment program **saves itself** per source folder. Full **help in Romanian and English** (F1 in the app, or [HELP.md](HELP.md)).
 
 **Install:** download `OrganizareMedia-Varianta07.7-v7.7.0-Setup.exe` from [Releases](../../releases/latest) and run it (per-user install). In Resolve set *External scripting using* = **Local**.
+
+📄 **Simple description, step by step:** [Descriere_Simpla_Program.txt](Descriere_Simpla_Program.txt) (Romanian, then English)
 
 📘 **Detailed PDF manual:** [English](docs/Manual_Editor_Video_EN.pdf) · [Română](docs/Manual_Editor_Video_RO.pdf)
 
