@@ -915,3 +915,9 @@ Ultimul task: Varianta 07.7 construită (EXE + installer), așteaptă verificare
 - Release `v7.7.0` (Latest): EXE, installer și cele două manuale PDF.
 - Rămâne: încercarea în Resolve real a unui Highlights / Best Moment cu un moment TOT filmat cu două camere și cu lavalieră (verificat doar în test).
 Ultimul task: v7.7.0 publicată pe GitHub.
+
+## 2026-12-15 (11) — Descriere simplă a programului (Claude Code, PC utilizator)
+- Cererea utilizatorului: o descriere cât mai corectă, pas cu pas, fără etape sărite, în română și engleză, inclusă la fiecare update de acum încolo.
+- Făcut: `Descriere_Simpla_Program.txt` (RO, apoi EN; CRLF pentru Notepad), regula scrisă în `CLAUDE.md`, fișierul pus în `installer.iss` ([Files]) pentru build-urile următoare, urcat în repo (commit 0f8dff9, link în README) și atașat la release-ul v7.7.0.
+- Installerul v7.7.0 deja publicat nu conține fișierul (e doar atașat separat la release); de la următorul build intră și în installer.
+Ultimul task: descrierea simplă a programului, RO + EN.
