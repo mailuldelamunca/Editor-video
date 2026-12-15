@@ -970,3 +970,15 @@ Ultimul task: Drona cu stele în Highlights / Best Moment, scenariul Început / 
 - Măsurat (doar local, textul nu a fost afișat): large-v3 pe 10 min de lavalieră reală = 3,9 s (~150× timp real).
 - NETESTAT: o nuntă întreagă cap-coadă și timeline-ul în Resolve real.
 Ultimul task: Film Principal din vorbire + EXE v8.0.0.
+
+## 2026-12-16 (17) — Pauză; ramura urcată pe GitHub (Claude Code, PC utilizator)
+- Stare: ramura `feature/ai-regizor` urcată pe GitHub (repo public `mailuldelamunca/Editor-video`), cu tot ce e în intrările 13–16. `main` (v7.7.0) neatins. EXE + installer v8.0.0 construite local în `dist\` (`OrganizareMedia-Varianta08-v8.0.0.exe` și `-Setup.exe`, ~240 MB, fără Whisper); NU sunt urcate (fără release).
+- Date locale (NU în repo): `%APPDATA%\OrganizareMedia\Varianta08\program_momente.json` (nunta de test, 50 de stele AI), `raport_stele.txt/.html`, cache-ul de cadre și transcrieri în `%LOCALAPPDATA%\OrganizareMedia\Varianta08`.
+- Python 3.13 al utilizatorului are acum `nvidia-cublas-cu12`, `nvidia-cudnn-cu12`, `nvidia-cuda-nvrtc-cu12` (pentru faster-whisper pe GPU).
+- De făcut data viitoare (în ordine):
+  1. Proba reală cap-coadă: instalarea v8.0.0, nunta din `D:\0000 Proiect In Lucru`, „🎬 Generează Film Principal” în DaVinci Resolve real → verificat timpul, blocurile alese, alternanța Cam A / Cam B, dansul / tortul păstrate, 🟡 întregi.
+  2. Highlights / Best Moment în Resolve real cu stelele AI, Drona cu stele și scenariul 🔵 / 🟡 / 🔴; butonul „🎨 Citește culorile din Resolve”.
+  3. De întrebat utilizatorul: Film Principal începe / se încheie cu 🔵 Început / 🔴 Final? Ce alte nume de momente cheie fără vorbire (`KEY_MOMENT_RE`)?
+  4. După verificare: release v8.0.0 pe GitHub (EXE + installer + `Descriere_Simpla_Program.txt`) și, la cererea utilizatorului, merge în `main`.
+  5. Restul din `TODO.md`, secțiunea Varianta 08.
+Ultimul task: push pe GitHub al ramurii feature/ai-regizor + HANDOFF pentru continuare.
