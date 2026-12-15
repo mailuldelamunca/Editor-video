@@ -68,6 +68,10 @@ class OllamaError(Exception):
     """Ollama nu răspunde, modelul lipsește sau răspunsul nu se poate citi. Mesajul e pentru utilizator."""
 
 
+class ReplyFormatError(OllamaError):
+    """Modelul a răspuns, dar nu în JSON-ul cerut (se mai încearcă o dată)."""
+
+
 # ---------------------------------------------------------------- fișierele (toate în %APPDATA%\OrganizareMedia\Varianta08)
 def recommendations_path() -> str:
     return roaming_dir("recomandari_stele.json")
@@ -196,7 +200,7 @@ def _parse_json_reply(text: str) -> dict:
                 return json.loads(m.group(0))
             except ValueError:
                 pass
-    raise OllamaError("Modelul nu a răspuns în formatul cerut (JSON).")
+    raise ReplyFormatError("Modelul nu a răspuns în formatul cerut (JSON): " + repr(text[:80]))
 
 
 def ollama_chat(model: str, system: str, user: str, images: Iterable[str] = (), schema: Optional[dict] = None,
@@ -211,7 +215,7 @@ def ollama_chat(model: str, system: str, user: str, images: Iterable[str] = (), 
         msg["images"] = imgs
     payload = {"model": model, "stream": False, "keep_alive": "10m",
                "messages": [{"role": "system", "content": system}, msg],
-               "options": {"temperature": 0.2}}
+               "options": {"temperature": 0.2, "num_predict": 400}}   # un răspuns scurt; oprește un răspuns fără sfârșit
     if schema:
         payload["format"] = schema
     reply = _http(url, "/api/chat", payload, timeout=timeout)
@@ -347,8 +351,12 @@ def recommend_stars(files, ffmpeg: str, moment_of: Optional[Dict[str, str]] = No
             result["erori"].append(f"{f.filename}: nu am putut scoate niciun cadru.")
             continue
         try:
-            ans = _clean_answer(ask(system, _clip_text(f, moment_of.get(f.path, ""), [s for s, _ in frames]),
-                                    [fr for _, fr in frames]), len(frames))
+            text = _clip_text(f, moment_of.get(f.path, ""), [s for s, _ in frames])
+            try:
+                reply = ask(system, text, [fr for _, fr in frames])
+            except ReplyFormatError:                 # se întâmplă rar; a doua încercare de obicei merge
+                reply = ask(system, text, [fr for _, fr in frames])
+            ans = _clean_answer(reply, len(frames))
             fails = 0
         except OllamaError as e:
             fails += 1
