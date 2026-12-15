@@ -195,6 +195,24 @@ ele, primești un avertisment. Alegerile se țin minte pe folder.</p>
 ⭐ / ⭐⭐ la început, ⭐⭐⭐ la final; cu 🔵 / 🟡 la început, cu 🔴 la final. Fără sunetul altor surse. Dronele fără stele rămân
 doar în timeline-ul mare.</p>
 
+<h3>🎬 Film Principal (25–30 min) din vorbire (Varianta 08)</h3>
+<p>Panoul <b>05</b>. Butonul <b>„🎬 Generează Film Principal (30 min)”</b> creează un timeline NOU (implicit
+<code>02_Film_Principal_30min</code>; cele existente nu se ating):</p>
+<ol>
+<li>Transcrie în română <b>lavalierele și DJ-ul</b> (ambientalul nu) cu <b>Whisper</b> (faster-whisper, model <code>large-v3</code>)
+pe <b>placa video</b>. Rulează separat, prin <b>Python 3.13</b> instalat pe PC (nu e în EXE). Nimic nu pleacă de pe PC; transcrierea
+se ține minte, deci a doua oară merge repede.</li>
+<li>Păstrează <b>blocurile vorbite</b> (jurăminte, discursuri, toasturi), scoate pauzele și timpii morți dintre ele.</li>
+<li>Păstrează <b>obligatoriu</b> momentele cheie fără vorbire, recunoscute după nume (dans, vals, tort, artificii, buchet,
+jartieră) și clipurile <b>🟡 Cuprins, întregi</b>, netăiate.</li>
+<li>Dacă e prea mult, rămân blocurile vorbite cele mai importante (multe cuvinte, „da”, „promit”, „sănătate”, clipuri cu stele)
+până la durata aleasă (25–30 min).</li>
+<li>Pune totul pe V1, cu <b>camerele alternând</b> (Cam A / Cam B…) la capăt de frază, planuri de 4–10 s; sunetul extern merge
+continuu dedesubt. Folosește sincronizarea din panoul 02.</li>
+</ol>
+<p>La final: raportul și transcrierea în <code>%LOCALAPPDATA%\\OrganizareMedia\\Varianta08\\planuri\\Film_Principal_transcriere.txt</code>
+(doar local). Ai nevoie de Python 3.13 cu <code>faster-whisper</code>, <code>nvidia-cublas-cu12</code> și <code>nvidia-cudnn-cu12</code>.</p>
+
 <h2>5. Setările timeline-ului (panourile 02, 03, 04)</h2>
 <table>
 <tr><th>Setare</th><th>Ce face</th></tr>
@@ -435,6 +453,24 @@ Choices are remembered per folder.</p>
 <p><b>Drone in Highlights / Best Moment (Version 08):</b> starred clips from <i>Drona</i> now go in too: ⭐ / ⭐⭐ at the start,
 ⭐⭐⭐ at the end; with 🔵 / 🟡 at the start, with 🔴 at the end. Without other sources' sound. Unstarred drone clips stay only
 in the main timeline.</p>
+
+<h3>🎬 Main Film (25–30 min) from speech (Version 08)</h3>
+<p>Panel <b>05</b>. The <b>“🎬 Generează Film Principal (30 min)”</b> button creates a NEW timeline (by default
+<code>02_Film_Principal_30min</code>; existing ones are never touched):</p>
+<ol>
+<li>Transcribes the <b>lavaliers and the DJ</b> (not the ambient recorder) in Romanian with <b>Whisper</b> (faster-whisper,
+<code>large-v3</code>) on the <b>graphics card</b>. It runs separately, through <b>Python 3.13</b> installed on the PC (not in the EXE).
+Nothing leaves the PC; the transcript is cached, so the second run is fast.</li>
+<li>Keeps the <b>spoken blocks</b> (vows, speeches, toasts) and removes the pauses and dead time between them.</li>
+<li>Always keeps the key moments without speech, recognized by name (dance, waltz, cake, fireworks, bouquet, garter) and the
+<b>🟡 Body clips, whole</b>, uncut.</li>
+<li>If it is too long, the most important spoken blocks stay (many words, “da”, “promit”, “sănătate”, starred clips) up to the chosen
+length (25–30 min).</li>
+<li>Everything goes on V1 with the <b>cameras alternating</b> (Cam A / Cam B…) at the end of sentences, 4–10 s shots; the external
+sound runs continuously underneath. It uses the sync from panel 02.</li>
+</ol>
+<p>At the end: the report and the transcript in <code>%LOCALAPPDATA%\\OrganizareMedia\\Varianta08\\planuri\\Film_Principal_transcriere.txt</code>
+(local only). You need Python 3.13 with <code>faster-whisper</code>, <code>nvidia-cublas-cu12</code> and <code>nvidia-cudnn-cu12</code>.</p>
 
 <h2>5. Timeline settings (panels 02, 03, 04)</h2>
 <table>

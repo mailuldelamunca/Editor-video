@@ -350,6 +350,9 @@ if have_qt:
 
     # v8.0.0: coloana „🎬 Scenariu (peste AI)” + ținerea minte pe folder
     check(w.files_table.columnCount() == 10 and hasattr(w, "roles_read_btn"), "tab 03: coloana Scenariu + butonul 🎨")
+    check(hasattr(w, "film_btn") and w.film_name_edit.text() == "02_Film_Principal_30min"
+          and (w.film_min_spin.value(), w.film_max_spin.value()) == (25, 30), "panoul 05 Film Principal (25–30 min)")
+    check(w._timeline_options().name, "setările timeline-ului se citesc pentru Film Principal")
     cb = w.files_table.cellWidget(2, 9)
     cb.setCurrentIndex(cb.findData("final"))
     cb5 = w.files_table.cellWidget(5, 9)

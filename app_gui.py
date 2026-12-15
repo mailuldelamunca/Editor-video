@@ -29,6 +29,7 @@ from PyQt6.QtGui import QColor, QPixmap, QIcon, QPalette, QShortcut, QKeySequenc
 from help_text import HELP_RO, HELP_EN
 from app_paths import roaming_dir, local_dir, legacy_store_path_07
 import modul_ai_stele as ai_stele
+import film_principal as film
 
 from media_organizer import (
     MediaScanner, ClusteringEngine, WOW_KEYWORD, TIMELINE_NONE, TIMELINE_SYNC, TIMELINE_PACKED,
@@ -478,6 +479,71 @@ class AiLearnThread(QThread):
             summarize = lambda prof: ai_stele.summarize_rules_with_model(prof, self.settings["model"], self.settings["url"])
             profile, cmp = ai_stele.learn_from_corrections(self.key, self.rec, self.final_wow, self.profile, summarize)
             self.finished.emit(profile, cmp)
+        except Exception as e:
+            self.error.emit(f"{type(e).__name__}: {e}")
+
+
+class FilmThread(QThread):
+    """v8.0.0: „🎬 Generează Film Principal”: planul de bază, transcrierea (Python 3.13 separat), planul filmului,
+    apoi timeline-ul NOU în Resolve."""
+    progress = pyqtSignal(str)
+    finished = pyqtSignal(dict)
+    error = pyqtSignal(str)
+    cancelled = pyqtSignal(str)
+
+    def __init__(self, clusters, options, film_options):
+        super().__init__()
+        self.clusters, self.options, self.film_options = clusters, options, film_options
+        self._cancel = False
+
+    def cancel(self):
+        self._cancel = True
+
+    def run(self):
+        stop = lambda: self._cancel
+        try:
+            base = build_plan(self.clusters, self.options, log=self.progress.emit, cancelled=stop)
+            sources = film.speech_sources(base)
+            self.progress.emit(f"🎬 Surse de vorbire (lavaliere + DJ): {len(sources)} fișiere.")
+            transcripts = {}
+            if sources:
+                py = film.find_python()
+                if not py:
+                    raise film.FilmError("Nu găsesc Python 3.13 (cu faster-whisper).")
+                self.progress.emit("Verific Python 3.13 + faster-whisper: " + film.check_whisper(py))
+                data = film.run_whisper(sources, self.film_options, log=self.progress.emit, cancelled=stop, python_cmd=py)
+                transcripts = data.get("files", {})
+                for path, msg in data.get("errors", {}).items():
+                    self.progress.emit(f"⚠ {os.path.basename(path)}: {msg}")
+            if self._cancel:
+                raise TimelineCancelled()
+            plan = film.build_film_plan(base, self.clusters, transcripts, self.film_options, log=self.progress.emit)
+            spans = film.spans_on_timeline(base, transcripts)
+            text_path = film.write_transcript(plan.notes, spans, os.path.join(plans_dir(), "Film_Principal_transcriere.txt"))
+            try:
+                save_plan_json(plan, os.path.join(plans_dir(), "Timeline_Plan_FilmPrincipal.json"))
+            except Exception:
+                pass
+            if not plan.items:
+                raise film.FilmError("Planul filmului e gol: nu am găsit vorbire cu imagine și nici momente obligatorii.")
+            self.progress.emit("Import în Media Pool și culori, apoi timeline-ul nou ...")
+            tags = tag_in_resolve(self.clusters, log=self.progress.emit, cancelled=stop)
+            pool_items, resolve = tags.pop("pool_items", None), tags.pop("resolve", None)
+            report = build_in_resolve(plan, replace(self.options, name=self.film_options.name), log=self.progress.emit,
+                                      cancelled=stop, pool_items=pool_items, resolve=resolve)
+            report["notes"] = plan.notes
+            report["transcript"] = text_path
+            report["roles_read"] = tags.get("roles_read") or {}
+            report.setdefault("warnings", []).extend(plan.warnings)
+            self.finished.emit(report)
+        except TimelineCancelled as e:
+            self.cancelled.emit(str(e) if str(e) and not str(e).startswith("Anulat de utilizator") else
+                                "Anulat. Timeline-urile existente nu au fost atinse.")
+        except TimelineError as e:
+            if self._cancel:
+                self.cancelled.emit(str(e))
+            else:
+                self.error.emit(str(e))
         except Exception as e:
             self.error.emit(f"{type(e).__name__}: {e}")
 
@@ -1150,6 +1216,43 @@ class MainWindow(QMainWindow):
         bm_layout.addWidget(self.bm_single_check)
         main_layout.addWidget(bm_box)
 
+        film_box = QGroupBox("05   🎬 FILM PRINCIPAL · din vorbire (Whisper local, pe placa video)")
+        film_box.setObjectName("surfaceCard")
+        film_layout = QHBoxLayout(film_box)
+        film_layout.addWidget(QLabel("Nume:"))
+        self.film_name_edit = QLineEdit(film.FilmOptions.name)
+        self.film_name_edit.setMinimumWidth(190)
+        film_layout.addWidget(self.film_name_edit)
+        film_layout.addSpacing(10)
+        film_layout.addWidget(QLabel("Durată:"))
+        self.film_min_spin = QSpinBox()
+        self.film_min_spin.setRange(5, 120)
+        self.film_min_spin.setValue(25)
+        self.film_min_spin.setSuffix(" min")
+        self.film_max_spin = QSpinBox()
+        self.film_max_spin.setRange(5, 120)
+        self.film_max_spin.setValue(30)
+        self.film_max_spin.setSuffix(" min")
+        film_layout.addWidget(self.film_min_spin)
+        film_layout.addWidget(QLabel("–"))
+        film_layout.addWidget(self.film_max_spin)
+        film_layout.addSpacing(10)
+        film_layout.addWidget(QLabel("Model:"))
+        self.film_model_combo = QComboBox()
+        self.film_model_combo.addItems(list(film.MODELS))
+        film_layout.addWidget(self.film_model_combo)
+        film_info = QLabel("Transcrie lavalierele și DJ-ul în română, scoate pauzele, păstrează dansul / tortul și 🟡 Cuprins, "
+                           "alternează camerele")
+        film_info.setWordWrap(True)
+        film_layout.addWidget(film_info, 1)
+        self.film_btn = QPushButton("🎬 Generează Film Principal (30 min)")
+        self.film_btn.setEnabled(False)
+        self.film_btn.setToolTip("Transcrierea rulează separat, prin Python 3.13 cu faster-whisper, pe placa video; nimic nu "
+                                 "pleacă de pe PC.\nCreează un timeline NOU în DaVinci Resolve; cele existente nu se ating.")
+        self.film_btn.clicked.connect(self.start_film_principal)
+        film_layout.addWidget(self.film_btn)
+        main_layout.addWidget(film_box)
+
         # 4. Bara de Jos: Butoane Acțiune & Progres
         bottom_box = QHBoxLayout()
         bottom_box.setSpacing(9)
@@ -1224,7 +1327,7 @@ class MainWindow(QMainWindow):
 
     def _active_thread(self):
         for attr in ("scanner_thread", "clock_thread", "exec_thread", "timeline_thread", "ai_thread", "ai_learn_thread",
-                     "roles_thread"):
+                     "roles_thread", "film_thread"):
             th = getattr(self, attr, None)
             if th is not None and th.isRunning():
                 return attr, th
@@ -1937,6 +2040,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(100)
         self.execute_btn.setEnabled(len(self.clusters) > 0)
         self.timeline_btn.setEnabled(len(self.clusters) > 0)
+        self.film_btn.setEnabled(len(self.clusters) > 0)
         self.tab_widget.setCurrentIndex(1)
 
     def on_moment_item_changed(self, item):
@@ -2465,6 +2569,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(0)
         self.execute_btn.setEnabled(len(self.clusters) > 0)
         self.timeline_btn.setEnabled(len(self.clusters) > 0)
+        self.film_btn.setEnabled(len(self.clusters) > 0)
         self.scan_apply_btn.setEnabled(True)
 
     def on_exec_cancelled(self, msg):
@@ -2503,12 +2608,9 @@ class MainWindow(QMainWindow):
         self.log(self.SMART_BINS_HELP)
         show_report(self, "Import DaVinci Resolve", msg)
 
-    def start_timeline_build(self):
-        if not self.clusters:
-            QMessageBox.warning(self, "Atenție", "Scanează mai întâi fișierele (butonul 1).")
-            return
-
-        options = TimelineOptions(
+    def _timeline_options(self) -> TimelineOptions:
+        """Setările din panourile 02-04 (folosite de butonul 3 și de Film Principal)."""
+        return TimelineOptions(
             name=self.tl_name_edit.text().strip() or "Timeline_Sincron",
             sync_mode=self.tl_sync_combo.currentData(),
             master_category=self.tl_master_combo.currentData(),
@@ -2538,6 +2640,13 @@ class MainWindow(QMainWindow):
             highlight_single_track=self.hl_single_check.isChecked(),
             best_single_track=self.bm_single_check.isChecked(),
         )
+
+    def start_timeline_build(self):
+        if not self.clusters:
+            QMessageBox.warning(self, "Atenție", "Scanează mai întâi fișierele (butonul 1).")
+            return
+
+        options = self._timeline_options()
         used = [c for c in self.clusters if options.include_drone or not c.is_drone]
         n_files = sum(len(c.files) for c in used)
         n_drone = sum(c.video_count for c in used if c.is_drone)
@@ -2616,6 +2725,68 @@ class MainWindow(QMainWindow):
         self.timeline_thread.cancelled.connect(self.on_timeline_cancelled)
         self.timeline_thread.start()
 
+    # ---------- v8.0.0: Film Principal ----------
+    def start_film_principal(self):
+        if not self.clusters:
+            QMessageBox.warning(self, "Atenție", "Scanează mai întâi fișierele (butonul 1).")
+            return
+        attr, th = self._active_thread()
+        if th is not None:
+            QMessageBox.information(self, "Film Principal", "Așteaptă să se termine operația în curs.")
+            return
+        lo, hi = sorted((self.film_min_spin.value(), self.film_max_spin.value()))
+        film_options = film.FilmOptions(name=self.film_name_edit.text().strip() or film.FilmOptions.name,
+                                        target_seconds=hi * 60.0, min_seconds=lo * 60.0,
+                                        model=self.film_model_combo.currentText())
+        options = self._timeline_options()
+        n_lav = sum(c.lavaliere_count for c in self.clusters)
+        n_dj = sum(c.dj_count for c in self.clusters)
+        key = [c.name for c in self.clusters if not c.is_drone and film.KEY_MOMENT_RE.search(c.name)]
+        n_yellow = sum(1 for f in self.scanned_files if getattr(f, "scene_role", "") == "cuprins")
+        lines = [f"Creez timeline-ul NOU „{film_options.name}” ({lo}–{hi} min).", "",
+                 f"• Transcriu în română {n_lav} fișiere de lavalieră și {n_dj} de DJ (ambientalul nu), cu Whisper "
+                 f"„{film_options.model}” pe placa video, prin Python 3.13. Prima dată poate dura mult; apoi e în cache.",
+                 "• Nimic nu pleacă de pe PC; transcrierea rămâne doar local.",
+                 "• Păstrez blocurile vorbite, scot pauzele și timpii morți; camerele alternează la capăt de frază.",
+                 "• Momente cheie păstrate obligatoriu: " + (", ".join(key) if key else "niciunul recunoscut după nume") + ".",
+                 f"• 🟡 Cuprins: {n_yellow} clipuri, întregi.",
+                 f"• Sincronizarea din panoul 02 ({self.tl_sync_combo.currentText()}). Timeline-urile existente nu se ating.",
+                 "", "Continui?"]
+        if not self._confirm("🎬 Film Principal", "\n".join(lines), "Generează"):
+            self.log("Film Principal anulat înainte de pornire.")
+            return
+        self._set_cancel_enabled(True)
+        for b in (self.film_btn, self.timeline_btn, self.execute_btn, self.scan_apply_btn):
+            b.setEnabled(False)
+        self.progress_bar.setRange(0, 0)
+        self.tab_widget.setCurrentIndex(3)
+        self.log(f"🎬 Pornesc Film Principal „{film_options.name}” ...")
+        self.film_thread = FilmThread(self.clusters, options, film_options)
+        self.film_thread.progress.connect(self.log)
+        self.film_thread.finished.connect(self.on_film_finished)
+        self.film_thread.error.connect(self.on_film_error)
+        self.film_thread.cancelled.connect(self.on_timeline_cancelled)
+        self.film_thread.start()
+
+    def on_film_error(self, msg):
+        self._timeline_done_ui()
+        self.log(f"EROARE Film Principal: {msg}")
+        show_report(self, "Eroare Film Principal", msg, error=True)
+
+    def on_film_finished(self, report):
+        self._timeline_done_ui()
+        self._remember_roles(report.get("roles_read") or {})
+        self.progress_bar.setValue(100)
+        m, s = int(report.get("total_seconds", 0) // 60), int(report.get("total_seconds", 0) % 60)
+        msg = (f"Timeline creat în DaVinci Resolve: {report.get('timeline')}\n\n"
+               f"• Clipuri: {report.get('video_clips')} video + {report.get('audio_clips')} audio\n"
+               f"• Durată: {m} min {s} s\n\n" + "\n".join(report.get("notes", [])) +
+               f"\n\nTranscrierea (doar local): {report.get('transcript')}")
+        if report.get("warnings"):
+            msg += "\n\nAtenție:\n" + "\n".join("  • " + w for w in report["warnings"])
+        self.log(f"✅ Film Principal gata: {report.get('timeline')} ({m} min {s} s).")
+        show_report(self, "🎬 Film Principal", msg)
+
     def on_timeline_cancelled(self, msg):
         self._timeline_done_ui()
         self.log(f"⛔ {msg}")
@@ -2627,6 +2798,7 @@ class MainWindow(QMainWindow):
         self.progress_bar.setValue(0)
         self.timeline_btn.setEnabled(len(self.clusters) > 0)
         self.execute_btn.setEnabled(len(self.clusters) > 0)
+        self.film_btn.setEnabled(len(self.clusters) > 0)
         self.scan_apply_btn.setEnabled(True)
 
     def on_timeline_error(self, err_msg):

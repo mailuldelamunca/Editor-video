@@ -141,6 +141,18 @@ Dacă ai ales clipuri de Început, clipurile ⭐⭐ ale AI-ului nu mai sunt obli
 
 **Drona în Highlights / Best Moment (Varianta 08):** clipurile din *Drona* cu stele intră acum și aici: ⭐ / ⭐⭐ la început, ⭐⭐⭐ la final; cu 🔵 / 🟡 la început, cu 🔴 la final. Fără sunetul altor surse. Dronele fără stele rămân doar în timeline-ul mare.
 
+### 🎬 Film Principal (25–30 min) din vorbire (Varianta 08)
+
+Panoul **05**. Butonul **„🎬 Generează Film Principal (30 min)”** creează un timeline NOU (implicit `02_Film_Principal_30min`; cele existente nu se ating):
+
+1. Transcrie în română **lavalierele și DJ-ul** (ambientalul nu) cu **Whisper** (faster-whisper, model `large-v3`) pe **placa video**. Rulează separat, prin **Python 3.13** instalat pe PC (nu e în EXE). Nimic nu pleacă de pe PC; transcrierea se ține minte, deci a doua oară merge repede.
+2. Păstrează **blocurile vorbite** (jurăminte, discursuri, toasturi), scoate pauzele și timpii morți dintre ele.
+3. Păstrează **obligatoriu** momentele cheie fără vorbire, recunoscute după nume (dans, vals, tort, artificii, buchet, jartieră) și clipurile **🟡 Cuprins, întregi**, netăiate.
+4. Dacă e prea mult, rămân blocurile vorbite cele mai importante (multe cuvinte, „da”, „promit”, „sănătate”, clipuri cu stele) până la durata aleasă (25–30 min).
+5. Pune totul pe V1, cu **camerele alternând** (Cam A / Cam B…) la capăt de frază, planuri de 4–10 s; sunetul extern merge continuu dedesubt. Folosește sincronizarea din panoul 02.
+
+La final: raportul și transcrierea în `%LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri\Film_Principal_transcriere.txt` (doar local). Ai nevoie de Python 3.13 cu `faster-whisper`, `nvidia-cublas-cu12` și `nvidia-cudnn-cu12`.
+
 ## 5. Setările timeline-ului (panourile 02, 03, 04)
 
 | Setare | Ce face |
@@ -333,6 +345,18 @@ If you picked Start clips, the AI's ⭐⭐ clips are no longer guaranteed: they 
 **Colors from Resolve:** the **“🎨 Citește culorile din Resolve”** button reads the colors you set in the Media Pool (it changes nothing in Resolve; here Resolve has the last word). Buttons 2 and 3 also read them by themselves before setting the moment colors, and do not paint over them. Exception: a clip you set in tab 03 stays as you set it there. To avoid mix-ups the automatic moment colors no longer use Blue, Yellow and Pink; if you give a moment one of them, you get a warning. Choices are remembered per folder.
 
 **Drone in Highlights / Best Moment (Version 08):** starred clips from *Drona* now go in too: ⭐ / ⭐⭐ at the start, ⭐⭐⭐ at the end; with 🔵 / 🟡 at the start, with 🔴 at the end. Without other sources' sound. Unstarred drone clips stay only in the main timeline.
+
+### 🎬 Main Film (25–30 min) from speech (Version 08)
+
+Panel **05**. The **“🎬 Generează Film Principal (30 min)”** button creates a NEW timeline (by default `02_Film_Principal_30min`; existing ones are never touched):
+
+1. Transcribes the **lavaliers and the DJ** (not the ambient recorder) in Romanian with **Whisper** (faster-whisper, `large-v3`) on the **graphics card**. It runs separately, through **Python 3.13** installed on the PC (not in the EXE). Nothing leaves the PC; the transcript is cached, so the second run is fast.
+2. Keeps the **spoken blocks** (vows, speeches, toasts) and removes the pauses and dead time between them.
+3. Always keeps the key moments without speech, recognized by name (dance, waltz, cake, fireworks, bouquet, garter) and the **🟡 Body clips, whole**, uncut.
+4. If it is too long, the most important spoken blocks stay (many words, “da”, “promit”, “sănătate”, starred clips) up to the chosen length (25–30 min).
+5. Everything goes on V1 with the **cameras alternating** (Cam A / Cam B…) at the end of sentences, 4–10 s shots; the external sound runs continuously underneath. It uses the sync from panel 02.
+
+At the end: the report and the transcript in `%LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri\Film_Principal_transcriere.txt` (local only). You need Python 3.13 with `faster-whisper`, `nvidia-cublas-cu12` and `nvidia-cudnn-cu12`.
 
 ## 5. Timeline settings (panels 02, 03, 04)
 

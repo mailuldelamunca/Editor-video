@@ -38,6 +38,7 @@ try {
         --name OrganizareMedia-Varianta08-v8.0.0 `
         --icon "assets\app.ico" `
         --add-data "assets\app.ico;assets" `
+        --add-data "transcriere_whisper.py;." `
         --add-binary "$ffmpegPath;bin" `
         --add-binary "$ffprobePath;bin" `
         app_gui.py

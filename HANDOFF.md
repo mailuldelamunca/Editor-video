@@ -962,3 +962,11 @@ Ultimul task: stele AI după cele 5 reguli, puse în tabelul Variantei 08.
 - De întrebat utilizatorul: instalarea pachetelor `nvidia-*` vs. împrumutul din Resolve; care surse se transcriu (doar Lavaliere, sau și DJ); rămâne în EXE (+1–2 GB) sau rulează prin Python 3.13 separat.
 - Hotărât de utilizator (2026-12-15): DLL-urile CUDA din pachetele pip. Instalate în Python 3.13: `nvidia-cublas-cu12` 12.9.2.10, `nvidia-cudnn-cu12` 9.29.0.40 (+ `nvidia-cuda-nvrtc-cu12`). Proba fără folderul lui Resolve: tiny și large-v3 pe CUDA float16 OK (large-v3 încărcat + 30 s de liniște în 3,2 s). Codul trebuie să adauge `site-packages\nvidia\*\bin` cu `os.add_dll_directory` înainte de `import faster_whisper` (nu le găsește singur pe Windows).
 Ultimul task: Drona cu stele în Highlights / Best Moment, scenariul Început / Cuprins / Final, plan Film Principal; CUDA pentru faster-whisper instalat.
+
+## 2026-12-15 (16) — 🎬 Film Principal din vorbire (Claude Code, PC utilizator)
+- Cererea utilizatorului: modulul „🎬 Generează Film Principal (30 min)”: transcrie lavalierele ȘI DJ-ul (nu ambientalul); NU în EXE, ci separat prin Python 3.13 (cu `site-packages\nvidia\*\bin`); 🟡 Cuprins ÎNTREGI; momentele cheie fără vorbire (dans, tort…) păstrate obligatoriu după nume; apoi EXE nou.
+- Făcut: `transcriere_whisper.py` (proces separat, `python -I -X utf8`, progres JSON pe stdout, cache pe fișier, ffmpeg pe bucăți de 20 min — PyAV-ul instalat dă `metadata_errors` cu faster-whisper 1.2.1), `film_principal.py` (surse, `run_whisper` cu Anulează = oprește procesul, `choose_intervals`, `build_film_plan`: V1 cu camerele alternând la capăt de frază, 4–10 s, sunetul extern continuu, bucățile lipite unite), panoul 05 în fereastră (`FilmThread`, nume, durată 25–30 min, model large-v3 / medium / small), `_timeline_options()` comun cu butonul 3. `build.ps1` (`--add-data transcriere_whisper.py`) și `installer.iss` îl pun lângă EXE.
+- Teste: `test_v80_film.py` (Whisper simulat; proces copil simulat + anulare; `tiny` REAL pe un ton generat, pe CUDA float16) + toate testele vechi trec în 3.13 și 3.14.
+- Măsurat (doar local, textul nu a fost afișat): large-v3 pe 10 min de lavalieră reală = 3,9 s (~150× timp real).
+- NETESTAT: o nuntă întreagă cap-coadă și timeline-ul în Resolve real.
+Ultimul task: Film Principal din vorbire + EXE v8.0.0.

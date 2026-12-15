@@ -226,6 +226,30 @@ Highlights și Best Moment: ⭐ și ⭐⭐ la început, ⭐⭐⭐ la final
 (🔵 / 🟡 la început, 🔴 la final). Fără sunetul altor surse. Dronele
 fără stele rămân doar în timeline-ul mare, ca până acum.
 
+NOU ÎN 8.0.0: 🎬 FILM PRINCIPAL (25–30 MIN) DIN VORBIRE
+------------------------------------------------------
+Panoul 05. Butonul „🎬 Generează Film Principal (30 min)” creează
+un timeline NOU, „02_Film_Principal_30min” (cele existente nu se
+ating). Pas cu pas:
+1. Transcrie în română lavalierele și DJ-ul (ambientalul nu) cu
+   Whisper (modelul large-v3), pe placa video. Rulează separat,
+   prin Python 3.13 instalat pe PC, ca EXE-ul să rămână mic. Nimic
+   nu pleacă de pe PC. Transcrierea se ține minte: a doua oară
+   merge repede.
+2. Păstrează blocurile vorbite (jurăminte, discursuri, toasturi) și
+   scoate pauzele și timpii morți dintre ele.
+3. Păstrează OBLIGATORIU momentele cheie fără vorbire, după nume
+   (dans, vals, tort, artificii, buchet, jartieră) și clipurile
+   🟡 Cuprins, ÎNTREGI, netăiate.
+4. Dacă iese prea lung, rămân blocurile vorbite cele mai importante
+   până la durata aleasă (implicit 25–30 min).
+5. Totul pe V1, cu camerele alternând (Cam A / Cam B) la capăt de
+   frază, planuri de 4–10 s. Sunetul extern merge continuu dedesubt.
+La final vezi raportul; transcrierea e în
+%LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri (doar local).
+Ai nevoie de Python 3.13 cu faster-whisper, nvidia-cublas-cu12 și
+nvidia-cudnn-cu12.
+
 OPȚIONAL: NUMEȘTE CU AI
 -----------------------
 Butonul „🤖 Numește cu AI” din „Propune momente” poate propune nume
@@ -471,6 +495,31 @@ Starred clips from the Drona folder now go into Highlights and Best
 Moment too: ⭐ and ⭐⭐ at the start, ⭐⭐⭐ at the end (🔵 / 🟡 at the
 start, 🔴 at the end). Without other sources' sound. Unstarred drone
 clips stay only in the main timeline, as before.
+
+NEW IN 8.0.0: 🎬 MAIN FILM (25–30 MIN) FROM SPEECH
+-------------------------------------------------
+Panel 05. The "🎬 Generează Film Principal (30 min)" button creates
+a NEW timeline, "02_Film_Principal_30min" (existing ones are never
+touched). Step by step:
+1. Transcribes the lavaliers and the DJ (not the ambient recorder)
+   in Romanian with Whisper (large-v3 model) on the graphics card.
+   It runs separately, through Python 3.13 installed on the PC, so
+   the EXE stays small. Nothing leaves the PC. The transcript is
+   remembered: the second run is fast.
+2. Keeps the spoken blocks (vows, speeches, toasts) and removes the
+   pauses and dead time between them.
+3. ALWAYS keeps the key moments without speech, by name (dance,
+   waltz, cake, fireworks, bouquet, garter) and the 🟡 Body clips,
+   WHOLE, uncut.
+4. If it is too long, the most important spoken blocks stay, up to
+   the chosen length (25–30 min by default).
+5. Everything on V1, with the cameras alternating (Cam A / Cam B) at
+   the end of sentences, 4–10 s shots. The external sound runs
+   continuously underneath.
+At the end you see the report; the transcript is in
+%LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri (local only).
+You need Python 3.13 with faster-whisper, nvidia-cublas-cu12 and
+nvidia-cudnn-cu12.
 
 OPTIONAL: NAME WITH AI
 ----------------------
