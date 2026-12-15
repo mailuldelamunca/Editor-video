@@ -31,5 +31,7 @@ Testat doar cu Ollama simulat (`test_v80_ai_stele.py`).
 - [ ] Același lucru cu `qwen2.5vl:7b`; de comparat calitatea.
 - [ ] Ciclul complet: Pune propunerile în tabel → corecturi în tab 03 → „🧠 Învață” → o a doua nuntă cu profilul (se vede efectul regulilor?).
 - [ ] Scorul minim (6 din 10) și numărul de cadre pe clip (1-3) — de reglat după primele rezultate reale.
-- [ ] Drona e sărită (nu intră în Highlights / Best Moment); de hotărât dacă utilizatorul vrea dronă ⭐⭐ la începutul Highlights (ar schimba regula proiectului).
+- [ ] Drona e acum analizată (cererea utilizatorului, 2026-12-15), dar stelele de pe clipurile din Drona NU intră încă în Highlights / Best Moment (regula veche: Drona doar în timeline-ul mare). De hotărât: ⭐⭐ de pe dronă la începutul Highlights?
+- [ ] Proba reală după reguli: doar 2 ⭐⭐⭐ (sărutul de la biserică a fost etichetat „ceremonie” de 4b). De refăcut analiza cu 7b pe toată nunta și de comparat.
+- [ ] ⭐ se completează și cu alte categorii (detalii, pregătiri, dronă) după emoție / zâmbete / verighete; de întrebat dacă ⭐ trebuie să fie STRICT doar emoție / zâmbete / verighete.
 - [ ] EXE + installer v8.0.0 neconstruite încă (primul build face un `build-env` nou în `Varianta08`).

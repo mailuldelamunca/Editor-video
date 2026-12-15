@@ -935,3 +935,10 @@ Ultimul task: ramura feature/ai-regizor creată și urcată, fără schimbări �
 - Teste: `test_v80_ai_stele.py` trece în 3.13 și 3.14 (Ollama simulat și oprit; verifică că `Varianta07` rămâne neatinsă); toate testele vechi trec. Sintaxa verificată (`py_compile` pe toate fișierele).
 - NETESTAT: Ollama real, Resolve real; EXE și installer neconstruite.
 Ultimul task: v8.0.0 — stele AI local + învățare, pe ramura feature/ai-regizor (commit local).
+
+## 2026-12-15 (14) — Stele AI: proba reală + cele 5 reguli de alegere (Claude Code, PC utilizator)
+- Proba reală cu Ollama pe nunta din `D:\0000 Proiect In Lucru` (doar citire): 4b = 519 clipuri în 35 min, prea generos (243 ⭐); 7b pe 40 de clipuri, mai selectiv. Reparat: a doua încercare la un răspuns care nu e JSON (commit 2df4ec9).
+- Cererea utilizatorului (5 reguli): `select_stars` în `modul_ai_stele.py` (limite 60 / nuntă, 8 / moment; anti-repetiție 90 s; penalizare neclar; ⭐⭐ / ⭐⭐⭐ max 6, deterministe; Drona analizată), implicit `qwen2.5vl:7b`, instrucțiuni și categorii în engleză, traduse în raport. „🧠 Învață” compară doar clipurile care erau în tabel (`in_tabel`). „📂 Preia din 7.x” păstrează stelele deja puse în 08.
+- Recalculat din analiza 4b + cele 20 de clipuri Drona analizate cu 7b: 50 de stele (⭐⭐ 6, ⭐⭐⭐ 2, ⭐ 42), puse în tabelul lui 08 (`%APPDATA%\OrganizareMedia\Varianta08\program_momente.json`, momentele copiate din 07 doar citit). Raport: `raport_stele.txt` și tabelul cu cadre `raport_stele.html` (doar local, are oameni).
+- Teste: `test_v80_ai_stele.py` (cu regulile) trece în 3.13 și 3.14; testele vechi trec.
+Ultimul task: stele AI după cele 5 reguli, puse în tabelul Variantei 08.

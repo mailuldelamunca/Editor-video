@@ -159,9 +159,10 @@ NOU ÎN 8.0.0: STELE RECOMANDATE DE AI LOCAL
 Un model de imagine care rulează pe placa ta video, prin programul
 gratuit Ollama. Nicio imagine nu pleacă pe internet și nu plătești
 nimic. Totul e în tab-ul „03 Fișiere”, pe rândul „🤖 AI local”.
-1. Pornești Ollama. Modelul implicit e „qwen3-vl:4b-instruct”
-   (rapid). În lista „Model” poți alege „qwen2.5vl:7b” (mai lent,
-   înțelege mai fin regulile tale).
+1. Pornești Ollama. Modelul implicit e „qwen2.5vl:7b” (mai
+   selectiv). În lista „Model” poți alege „qwen3-vl:4b-instruct”
+   (mai generos cu stelele). Modelul primește instrucțiunile și
+   categoriile în engleză; raportul le arată în română.
 2. Apeși „🔍 1. Scanează și Aplică”, apoi „🤖 Recomandă stele”.
    Programul scoate 1-3 cadre din fiecare clip video (unul la
    clipurile scurte) și modelul propune:
@@ -169,8 +170,21 @@ nimic. Totul e în tab-ul „03 Fișiere”, pe rândul „🤖 AI local”.
             locație, detalii de la pregătiri);
      ⭐⭐⭐ = final: artificii, dans, sărut, petrecere;
      ⭐    = WOW: emoție reală (lacrimi, zâmbete, verighete).
-   Clipurile din folderul Drona sunt sărite (Drona nu intră în
-   Highlights / Best Moment). Cu „Doar clipurile fără stele” bifat,
+   Clipurile din folderul Drona sunt analizate și ele.
+   Stelele finale le alege programul, după 5 reguli:
+     1) cel mult 60 de clipuri cu stele pe nuntă și 8 pe moment,
+        cele cu scorul cel mai mare;
+     2) același subiect filmat în 90 de secunde = un singur clip
+        cu stea, cel mai bun;
+     3) un cadru descris „neclar / blur / mișcat” pierde 3 puncte
+        și nu primește stele;
+     4) ⭐⭐ cel mult 6, doar detalii / locație / dronă din
+        pregătiri sau din Drona; ⭐⭐⭐ cel mult 6, doar artificii /
+        dans / petrecere / sărut din a doua parte a zilei; ⭐
+        restul, întâi emoție / zâmbete / verighete;
+     5) Drona e analizată și ea.
+   Raportul spune și de ce un clip n-a primit stele.
+   Cu „Doar clipurile fără stele” bifat,
    clipurile pe care ai pus deja stele nu se analizează.
    „⛔ Anulează” oprește oricând și păstrează ce s-a analizat.
 3. La final vezi un RAPORT (și în raport_stele.txt). Stelele NU se
@@ -359,9 +373,11 @@ NEW IN 8.0.0: STARS SUGGESTED BY LOCAL AI
 An image model that runs on your graphics card, through the free
 program Ollama. No image leaves your PC and nothing is paid.
 Everything is in tab "03 Fișiere" (Files), on the "🤖 AI local" row.
-1. Start Ollama. The default model is "qwen3-vl:4b-instruct" (fast).
-   In the "Model" list you can pick "qwen2.5vl:7b" (slower, follows
-   your rules more closely).
+1. Start Ollama. The default model is "qwen2.5vl:7b" (more
+   selective). In the "Model" list you can pick
+   "qwen3-vl:4b-instruct" (more generous with stars). The model gets
+   its instructions and categories in English; the report shows them
+   in Romanian.
 2. Click "🔍 1. Scanează și Aplică", then "🤖 Recomandă stele"
    (Suggest stars). The program takes 1-3 frames from every video
    clip (one for short clips) and the model suggests:
@@ -369,8 +385,21 @@ Everything is in tab "03 Fișiere" (Files), on the "🤖 AI local" row.
             from the preparations);
      ⭐⭐⭐ = end: fireworks, dance, kiss, party;
      ⭐    = WOW: real emotion (tears, smiles, rings).
-   Clips from the Drona folder are skipped (drone footage never goes
-   into Highlights / Best Moment). With "Doar clipurile fără stele"
+   Clips from the Drona folder are analyzed too. The final stars are
+   picked by the program, with 5 rules:
+     1) at most 60 starred clips per wedding and 8 per moment, the
+        highest scores;
+     2) the same subject filmed within 90 seconds = one starred
+        clip, the best one;
+     3) a frame described as "blurry / shaky" loses 3 points and
+        gets no stars;
+     4) ⭐⭐ at most 6, only details / venue / drone from the
+        preparations or the Drona folder; ⭐⭐⭐ at most 6, only
+        fireworks / dance / party / kiss from the second half of the
+        day; ⭐ the rest, emotion / smiles / rings first;
+     5) the Drona folder is analyzed too.
+   The report also says why a clip got no stars.
+   With "Doar clipurile fără stele"
    (only clips without stars) ticked, clips you already starred are
    not analyzed. "⛔ Anulează" stops at any time and keeps what was
    analyzed.

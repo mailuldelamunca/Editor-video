@@ -2073,10 +2073,13 @@ class MainWindow(QMainWindow):
         n_wow = sum(1 for v in (entry.get("wow") or {}).values() if v and v[0])
         if not self._confirm("Preia din 7.x", f"Copiez în Varianta 08 cele {len(entry['rows'])} momente și {n_wow} clipuri cu stele "
                              "salvate de 7.x pentru acest folder?\nTabelul de momente al lui 08 pentru acest folder se înlocuiește. "
-                             "Salvarea lui 7.x rămâne neschimbată.", "Preia"):
+                             "Stelele puse deja în 08 rămân. Salvarea lui 7.x rămâne neschimbată.", "Preia"):
             return
         store = load_store()
-        store.setdefault("folders", {})[key] = json.loads(json.dumps(entry))
+        mine = store.setdefault("folders", {}).get(key) or {}
+        new = {**mine, **json.loads(json.dumps(entry))}
+        new["wow"] = {**(entry.get("wow") or {}), **(mine.get("wow") or {})}   # stelele puse deja în 08 rămân
+        store["folders"][key] = new
         store["last_source"] = src
         write_store(store)
         self._program_key = key
@@ -2187,6 +2190,7 @@ class MainWindow(QMainWindow):
             set_wow_stars(by_path[path], stars, at, reason=f"Propus de AI local: {c.get('motiv', '')}")
         self._remember_wow(changes)
         rec["incarcate"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        rec["in_tabel"] = [f.path for f in self.scanned_files if f.file_type == "Video"]   # pentru „🧠 Învață”
         ai_stele.save_recommendations(key, rec)
         if self.clusters:
             self.populate_files_table()

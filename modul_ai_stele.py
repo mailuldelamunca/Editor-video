@@ -8,6 +8,9 @@ Totul rulează pe PC-ul utilizatorului: cadrele merg doar la Ollama (http://loca
       ⭐⭐  = început (cadre spectaculoase de introducere: dronă, locație, detalii de la pregătiri)
       ⭐⭐⭐ = final (artificii, dans, sărut, petrecere)
       ⭐   = WOW (emoție reală: lacrimi, zâmbete, verighete)
+   Modelul primește instrucțiunile și etichetele în ENGLEZĂ (le înțelege mai bine); raportul le arată în română.
+   Stelele finale NU sunt cele ale modelului: `select_stars` le alege după 5 reguli fixe (limita pe nuntă și pe moment,
+   un singur clip dintr-un grup repetat, fără cadre neclare, ⭐⭐ / ⭐⭐⭐ doar din categoriile și momentele potrivite).
    Rezultatul: `recomandari_stele.json` (pe folder sursă) + `raport_stele.txt` (ușor de citit).
 2. `learn_from_corrections` — după ce utilizatorul a pus propunerile în tabel și le-a corectat în tab-ul 03, compară
    ce a propus AI-ul cu stelele salvate de el și scrie regulile lui de stil în `profil_gusturi.json`. Profilul intră
@@ -31,8 +34,8 @@ from typing import Callable, Dict, Iterable, List, Optional, Tuple
 from app_paths import roaming_dir
 
 # ---------------------------------------------------------------- setări
-DEFAULT_MODEL = "qwen3-vl:4b-instruct"      # rapid (implicit)
-ALT_MODEL = "qwen2.5vl:7b"                  # mai lent, înțelege mai fin regulile din profil
+DEFAULT_MODEL = "qwen2.5vl:7b"              # implicit (alegerea utilizatorului după proba reală: mai selectiv)
+ALT_MODEL = "qwen3-vl:4b-instruct"          # mai generos cu stelele
 MODEL_CHOICES = [DEFAULT_MODEL, ALT_MODEL]
 OLLAMA_URL = "http://localhost:11434"
 DEFAULT_MIN_SCORE = 6                       # sub acest scor (0-10) propunerea rămâne fără stele
@@ -43,26 +46,58 @@ EXAMPLES_KEPT = 15                          # câte exemple de cadre păstrate /
 
 STAR_LABEL = {0: "fără", 1: "⭐ WOW", 2: "⭐⭐ Început", 3: "⭐⭐⭐ Final"}
 
-# categoria → (eticheta în română, stelele obișnuite)
+# categoria (eticheta în engleză, pentru model) → (eticheta în română, pentru raport; stelele obișnuite)
 CATEGORIES: Dict[str, Tuple[str, int]] = {
-    "drona": ("cadru aerian / dronă", 2),
-    "locatie": ("locație, peisaj, clădire", 2),
-    "detalii": ("detalii de la pregătiri (rochie, pantofi, inele, buchet, parfum)", 2),
-    "pregatiri": ("pregătiri (machiaj, îmbrăcat)", 0),
-    "verighete": ("verighete, schimbul inelelor", 1),
-    "emotie": ("emoție reală, lacrimi", 1),
-    "zambete": ("zâmbete, râsete", 1),
-    "ceremonie": ("ceremonie, cununie", 0),
-    "portret": ("portret al mirilor", 0),
-    "sarut": ("sărut", 3),
-    "dans": ("dans (primul dans, ringul)", 3),
-    "petrecere": ("petrecere, invitați care dansează", 3),
-    "artificii": ("artificii, scântei, lumini", 3),
-    "tort": ("tort", 0),
-    "invitati": ("invitați, discuții", 0),
-    "altele": ("altceva / cadru obișnuit", 0),
+    "drone": ("cadru aerian / dronă", 2),
+    "venue": ("locație, peisaj, clădire", 2),
+    "details": ("detalii de la pregătiri (rochie, pantofi, inele, buchet, parfum)", 2),
+    "getting_ready": ("pregătiri (machiaj, îmbrăcat)", 0),
+    "rings": ("verighete, schimbul inelelor", 1),
+    "emotion": ("emoție reală, lacrimi", 1),
+    "smiles": ("zâmbete, râsete", 1),
+    "ceremony": ("ceremonie, cununie", 0),
+    "portrait": ("portret al mirilor", 0),
+    "kiss": ("sărut", 3),
+    "dance": ("dans (dansul mirilor, ringul)", 3),
+    "party": ("petrecere, invitați care dansează", 3),
+    "fireworks": ("artificii, scântei, lumini", 3),
+    "cake": ("tort", 0),
+    "guests": ("invitați, discuții", 0),
+    "other": ("altceva / cadru obișnuit", 0),
 }
+# etichetele în română din analizele făcute înainte de v8.0.0 (proba reală din 2026-12-15) → cele noi
+OLD_CATEGORIES = {"drona": "drone", "locatie": "venue", "detalii": "details", "pregatiri": "getting_ready",
+                  "verighete": "rings", "emotie": "emotion", "zambete": "smiles", "ceremonie": "ceremony",
+                  "portret": "portrait", "sarut": "kiss", "dans": "dance", "petrecere": "party", "artificii": "fireworks",
+                  "tort": "cake", "invitati": "guests", "altele": "other"}
 
+
+def norm_category(cat) -> str:
+    cat = str(cat or "").strip().lower()
+    cat = OLD_CATEGORIES.get(cat, cat)
+    return cat if cat in CATEGORIES else "other"
+
+
+def category_ro(cat) -> str:
+    return CATEGORIES[norm_category(cat)][0]
+
+
+# ---------------------------------------------------------------- cele 5 reguli de alegere (select_stars)
+SELECTION = {
+    "total_max": 60,          # 1. cel mult 50-60 de clipuri cu stele pe toată nunta ...
+    "per_moment_max": 8,      #    ... și cel mult 8 pe moment
+    "group_seconds": 90,      # 2. același subiect filmat în 90 s = un grup; doar cel mai bun clip din grup primește stea
+    "blur_penalty": 3,        # 3. „neclar / blur / mișcat” în motiv: scorul scade cu 3 și clipul nu primește stele
+    "intro_max": 6,           # 4. ⭐⭐ cel mult 6, doar detalii / locație / dronă din momentele de început
+    "final_max": 6,           #    ⭐⭐⭐ cel mult 6, doar artificii / dans / petrecere / sărut din a doua parte a zilei
+    "min_score": DEFAULT_MIN_SCORE,
+}
+BLUR_WORDS = ("neclar", "blur", "mișcat", "mişcat", "miscat", "out of focus", "unfocused", "shaky", "motion blur")
+INTRO_CATS = {"details", "venue", "drone"}
+FINAL_CATS = {"fireworks", "dance", "party", "kiss"}
+WOW_CATS = {"emotion", "smiles", "rings"}
+NO_STAR_CATS = {"other", "guests"}
+INTRO_MOMENT_RE = re.compile(r"preg[aă]t|dron|loca[tț]|venue|getting", re.I)
 
 class OllamaError(Exception):
     """Ollama nu răspunde, modelul lipsește sau răspunsul nu se poate citi. Mesajul e pentru utilizator."""
@@ -226,30 +261,32 @@ def ollama_chat(model: str, system: str, user: str, images: Iterable[str] = (), 
 STAR_SCHEMA = {
     "type": "object",
     "properties": {
-        "categorie": {"type": "string", "enum": list(CATEGORIES)},
-        "stele": {"type": "integer", "minimum": 0, "maximum": 3},
-        "cadru": {"type": "integer", "minimum": 1},
-        "scor": {"type": "integer", "minimum": 0, "maximum": 10},
-        "motiv": {"type": "string"},
+        "category": {"type": "string", "enum": list(CATEGORIES)},
+        "stars": {"type": "integer", "minimum": 0, "maximum": 3},
+        "frame": {"type": "integer", "minimum": 1},
+        "score": {"type": "integer", "minimum": 0, "maximum": 10},
+        "reason": {"type": "string"},
     },
-    "required": ["categorie", "stele", "cadru", "scor", "motiv"],
+    "required": ["category", "stars", "frame", "score", "reason"],
 }
 
 
 def system_prompt(profile: Optional[dict] = None) -> str:
-    cats = "\n".join(f"- {k}: {label}" for k, (label, _s) in CATEGORIES.items())
+    cats = ", ".join(CATEGORIES)
     text = (
-        "Ești asistentul unui videograf de nunți și botezuri. Primești câteva cadre din ACELAȘI clip video și decizi "
-        "dacă merită o stea pentru filmul scurt (Highlights / Best Moment).\n"
-        "Stele:\n"
-        "- 2 = ⭐⭐ ÎNCEPUT: cadre spectaculoase de introducere (dronă / cadru aerian, locația, detalii de la pregătiri).\n"
-        "- 3 = ⭐⭐⭐ FINAL: cadre de final (artificii, dans, sărut, petrecere).\n"
-        "- 1 = ⭐ WOW: un moment cu emoție reală (lacrimi, zâmbete sincere, verighete).\n"
-        "- 0 = cadru obișnuit, neclar, mișcat, întunecat, fără subiect sau repetitiv.\n"
-        "Fii selectiv: majoritatea clipurilor primesc 0. Nu ghici: judecă doar ce se vede.\n"
-        f"Categorii (alege una):\n{cats}\n"
-        "Răspunde DOAR cu JSON: categorie, stele (0-3), cadru (numărul celui mai bun cadru, de la 1), "
-        "scor (0-10, cât de bun e cel mai bun cadru) și motiv (cel mult 15 cuvinte, în română, ce se vede)."
+        "You assist a wedding and christening videographer. You get a few frames from ONE video clip and decide "
+        "whether it deserves a star for the short film (Highlights / Best Moment).\n"
+        "Stars:\n"
+        "- 2 = OPENING: spectacular intro shots (drone / aerial view, the venue, details from the preparations: "
+        "dress, shoes, rings, bouquet, perfume).\n"
+        "- 3 = ENDING: closing shots (fireworks, the couple's dance, party, kiss).\n"
+        "- 1 = WOW: a moment of real emotion (tears, genuine smiles, wedding rings).\n"
+        "- 0 = ordinary, blurry, shaky, dark, empty or repetitive shot.\n"
+        "Be very selective: most clips get 0. Do not guess: judge only what you see.\n"
+        f"Category (pick exactly one): {cats}.\n"
+        "Answer ONLY with JSON: category, stars (0-3), frame (number of the best frame, from 1), "
+        "score (0-10, how good the best frame is; use the whole range, 8+ only for truly beautiful shots) and "
+        "reason (at most 15 English words describing what is visible; say 'blurry' or 'shaky' if it is)."
     )
     extra = profile_prompt(profile) if profile else ""
     return text + ("\n\n" + extra if extra else "")
@@ -266,46 +303,44 @@ def frame_seconds(duration: float) -> List[float]:
 
 
 def _clip_text(f, moment: str, secs: List[float]) -> str:
-    when = f.start_time.strftime("%H:%M") if getattr(f, "start_time", None) else "necunoscută"
-    lines = [f"Clip: {f.filename}", f"Momentul din program: {moment or 'necunoscut'}", f"Ora filmării: {when}",
-             f"Durata: {float(f.duration or 0):.0f} s",
-             "Cadrele, în ordine: " + ", ".join(f"{i + 1} = secunda {s:.0f}" for i, s in enumerate(secs))]
+    when = f.start_time.strftime("%H:%M") if getattr(f, "start_time", None) else "unknown"
+    lines = [f"Clip: {f.filename}", f"Moment in the day's schedule: {moment or 'unknown'}", f"Recorded at: {when}",
+             f"Length: {float(f.duration or 0):.0f} s"]
+    if getattr(f, "is_drone", False):
+        lines.append("This clip was filmed with a drone.")
+    lines.append("Frames, in order: " + ", ".join(f"{i + 1} = second {s:.0f}" for i, s in enumerate(secs)))
     return "\n".join(lines)
 
 
 def candidate_clips(files, only_unstarred: bool = True):
-    """Clipurile de analizat și câte sunt sărite: video, nu din Drona (Drona nu intră în Highlights / Best Moment),
-    și — dacă se cere — doar cele fără stele puse deja."""
-    out, skipped_drone, skipped_starred = [], 0, 0
+    """Clipurile video de analizat (inclusiv cele din Drona) și câte sunt sărite: dacă se cere, cele cu stele puse
+    deja de om. Al doilea număr (Drona sărită) a rămas 0, pentru compatibilitate."""
+    out, skipped_starred = [], 0
     for f in files:
         if getattr(f, "file_type", "") != "Video":
-            continue
-        if getattr(f, "is_drone", False):
-            skipped_drone += 1
             continue
         if only_unstarred and int(getattr(f, "wow_stars", 0) or 0) > 0:
             skipped_starred += 1
             continue
         out.append(f)
-    return out, skipped_drone, skipped_starred
+    return out, 0, skipped_starred
+
+
+def _int(v, lo, hi, default):
+    try:
+        return max(lo, min(hi, int(v)))
+    except (TypeError, ValueError):
+        return default
 
 
 def _clean_answer(ans: dict, n_frames: int) -> dict:
-    cat = ans.get("categorie") if ans.get("categorie") in CATEGORIES else "altele"
-    try:
-        stars = max(0, min(3, int(ans.get("stele", 0))))
-    except (TypeError, ValueError):
-        stars = 0
-    try:
-        frame = max(1, min(n_frames, int(ans.get("cadru", 1))))
-    except (TypeError, ValueError):
-        frame = 1
-    try:
-        score = max(0, min(10, int(ans.get("scor", 0))))
-    except (TypeError, ValueError):
-        score = 0
-    reason = re.sub(r"\s+", " ", str(ans.get("motiv", ""))).strip()[:160]
-    return {"categorie": cat, "stele_model": stars, "cadru": frame, "scor": score, "motiv": reason}
+    """Răspunsul modelului (chei în engleză; acceptă și cheile vechi în română) → câmpurile salvate."""
+    g = lambda en, ro, d=None: ans.get(en, ans.get(ro, d))
+    return {"categorie": norm_category(g("category", "categorie")),
+            "stele_model": _int(g("stars", "stele", 0), 0, 3, 0),
+            "cadru": _int(g("frame", "cadru", 1), 1, n_frames, 1),
+            "scor": _int(g("score", "scor", 0), 0, 10, 0),
+            "motiv": re.sub(r"\s+", " ", str(g("reason", "motiv", ""))).strip()[:160]}
 
 
 def recommend_stars(files, ffmpeg: str, moment_of: Optional[Dict[str, str]] = None, model: str = DEFAULT_MODEL,
@@ -315,7 +350,8 @@ def recommend_stars(files, ffmpeg: str, moment_of: Optional[Dict[str, str]] = No
                     cancelled: Callable[[], bool] = lambda: False,
                     ask: Optional[Callable[[str, str, List[str]], dict]] = None,
                     frame_maker: Optional[Callable[[str, float], Optional[str]]] = None) -> dict:
-    """Analizează clipurile video și întoarce recomandările (nu schimbă nimic pe clipuri).
+    """Analizează clipurile video și întoarce recomandările (nu schimbă nimic pe clipuri). Stelele finale le alege
+    `select_stars` (cele 5 reguli), din răspunsurile modelului.
 
     `ask(system, user, imagini)` și `frame_maker(cale, secunda)` se pot înlocui în teste; implicit = Ollama și ffmpeg.
     Dacă se anulează, întoarce ce s-a analizat până atunci (`anulat` = True)."""
@@ -329,11 +365,11 @@ def recommend_stars(files, ffmpeg: str, moment_of: Optional[Dict[str, str]] = No
         def ask(system, user, images):
             return ollama_chat(model, system, user, images, STAR_SCHEMA, url=url)
 
-    clips, skipped_drone, skipped_starred = candidate_clips(files, only_unstarred)
+    clips, _skipped_drone, skipped_starred = candidate_clips(files, only_unstarred)
     system = system_prompt(profile)
-    result = {"versiune": 1, "model": model, "creat": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    result = {"versiune": 2, "model": model, "creat": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
               "folder": source, "scor_minim": int(min_score), "profil_folosit": bool(profile_prompt(profile)),
-              "sarite_drona": skipped_drone, "sarite_cu_stele": skipped_starred,
+              "sarite_drona": 0, "sarite_cu_stele": skipped_starred,
               "analizate": 0, "anulat": False, "oprit": "", "erori": [], "clipuri": {}}
     fails, t0 = 0, time.monotonic()
     for i, f in enumerate(clips):
@@ -368,14 +404,115 @@ def recommend_stars(files, ffmpeg: str, moment_of: Optional[Dict[str, str]] = No
         except Exception as e:                       # un clip ciudat nu oprește toată analiza
             result["erori"].append(f"{f.filename}: {type(e).__name__}: {e}")
             continue
-        stars = ans["stele_model"] if ans["scor"] >= min_score else 0
         sec, frame_path = frames[ans["cadru"] - 1]
         result["clipuri"][f.path] = {
-            "fisier": f.filename, "moment": moment_of.get(f.path, ""),
+            "fisier": f.filename, "moment": moment_of.get(f.path, "") or ("Drona" if f.is_drone else ""),
             "ora": f.start_time.strftime("%Y-%m-%d %H:%M:%S") if getattr(f, "start_time", None) else "",
-            "stele": stars, "secunda": sec, "cadru_fisier": frame_path, **ans}
+            "drona": bool(getattr(f, "is_drone", False)), "model": model,
+            "stele": 0, "secunda": sec, "cadru_fisier": frame_path, **ans}
         result["analizate"] += 1
     progress(len(clips), len(clips), "gata")
+    select_stars(result, min_score=int(min_score))
+    return result
+
+
+def _when(c) -> Optional[datetime]:
+    try:
+        return datetime.strptime(c.get("ora") or "", "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def select_stars(result: dict, **override) -> dict:
+    """Alege stelele finale din răspunsurile modelului, după cele 5 reguli (SELECTION). Se poate rula oricând din nou
+    pe o analiză salvată (fără model). Scrie în fiecare clip `stele`, `scor_ajustat` și `de_ce` (de ce nu are stele)."""
+    cfg = {**SELECTION, **override}
+    clips = result.get("clipuri") or {}
+    eligible = []
+    for c in clips.values():
+        c["categorie"] = norm_category(c.get("categorie"))
+        score = int(c.get("scor") or 0)
+        text = (c.get("motiv") or "").lower()
+        blurry = any(w in text for w in BLUR_WORDS)                                  # regula 3
+        c["scor_ajustat"] = max(0, score - cfg["blur_penalty"]) if blurry else score
+        c["stele"] = 0
+        c["de_ce"] = ("neclar / mișcat" if blurry else
+                      "categorie fără stele" if c["categorie"] in NO_STAR_CATS else
+                      "scor mic" if c["scor_ajustat"] < cfg["min_score"] else "")
+        if not c["de_ce"]:
+            eligible.append(c)
+
+    # regula 2: același subiect (categorie) în cel mult `group_seconds` de la primul clip al grupului = un grup
+    leaders, groups = [], {}
+    for c in sorted(eligible, key=lambda c: (c["categorie"], _when(c) or datetime.max)):
+        t = _when(c)
+        g = groups.get(c["categorie"])
+        if g and t and g["start"] and (t - g["start"]).total_seconds() <= cfg["group_seconds"]:
+            g["members"].append(c)
+        else:
+            g = groups[c["categorie"]] = {"start": t, "members": [c]}
+            leaders.append(g)
+    best = []
+    for g in leaders:
+        ranked = sorted(g["members"], key=lambda c: (-c["scor_ajustat"], -int(c.get("stele_model") or 0),
+                                                     c.get("ora", "")))
+        best.append(ranked[0])
+        for c in ranked[1:]:
+            c["de_ce"] = f"repetat (același subiect în {cfg['group_seconds']} s, a rămas {ranked[0]['fisier']})"
+
+    times = [t for c in clips.values() if not c.get("drona") for t in [_when(c)] if t]
+    middle = min(times) + (max(times) - min(times)) / 2 if times else None
+    per_moment: Counter = Counter()
+    chosen = {1: 0, 2: 0, 3: 0}
+
+    def moment(c):
+        return c.get("moment") or ("Drona" if c.get("drona") else "-")
+
+    def take(c, stars) -> bool:
+        if sum(chosen.values()) >= cfg["total_max"]:
+            c["de_ce"] = c["de_ce"] or "peste limita pe nuntă"
+            return False
+        if per_moment[moment(c)] >= cfg["per_moment_max"]:
+            c["de_ce"] = c["de_ce"] or "peste limita pe moment"
+            return False
+        c["stele"], c["de_ce"] = stars, ""
+        per_moment[moment(c)] += 1
+        chosen[stars] += 1
+        return True
+
+    def ranked(cands):
+        """Cel mai bun scor întâi; la scor egal, momentele pe rând (nu doar primul moment al zilei)."""
+        order = sorted(cands, key=lambda c: (-c["scor_ajustat"], -int(c.get("stele_model") or 0), c.get("ora", "")))
+        rank_in_moment: Counter = Counter()
+        keyed = []
+        for c in order:
+            keyed.append(((-c["scor_ajustat"], rank_in_moment[moment(c)], c.get("ora", "")), c))
+            rank_in_moment[moment(c)] += 1
+        return [c for _k, c in sorted(keyed, key=lambda kc: kc[0])]
+
+    # regula 4: ⭐⭐ și ⭐⭐⭐ deterministe
+    intro = [c for c in best if c["categorie"] in INTRO_CATS
+             and (c.get("drona") or INTRO_MOMENT_RE.search(c.get("moment") or ""))]
+    for c in ranked(intro):
+        if chosen[2] >= cfg["intro_max"]:
+            c["de_ce"] = c["de_ce"] or "peste limita ⭐⭐"
+            continue
+        take(c, 2)
+    final = [c for c in best if c["categorie"] in FINAL_CATS and not c.get("drona")
+             and middle is not None and (_when(c) or middle) >= middle]
+    for c in ranked(final):
+        if chosen[3] >= cfg["final_max"]:
+            c["de_ce"] = c["de_ce"] or "peste limita ⭐⭐⭐"
+            continue
+        take(c, 3)
+    # ⭐ WOW: restul, până la limită — întâi emoție / zâmbete / verighete, apoi celelalte (regula 1)
+    rest = [c for c in best if not c["stele"]]
+    for tier in (WOW_CATS, None):
+        for c in ranked([c for c in rest if (c["categorie"] in WOW_CATS) == (tier is not None) and not c["stele"]]):
+            c["de_ce"] = ""
+            take(c, 1)
+    result["selectie"] = {**cfg, "ales": {str(k): v for k, v in chosen.items()}, "pe_moment": dict(per_moment),
+                          "jumatatea_zilei": middle.strftime("%H:%M") if middle else ""}
     return result
 
 
@@ -394,36 +531,47 @@ def proposals(result: dict, files, overwrite: bool = False) -> Dict[str, Tuple[i
 
 
 def report_text(result: dict) -> str:
-    """Raportul ușor de citit (se scrie și în raport_stele.txt)."""
+    """Raportul ușor de citit (se scrie și în raport_stele.txt). Categoriile apar în română."""
     clips = result.get("clipuri") or {}
     starred = [c for c in clips.values() if c.get("stele")]
-    lines = [f"Recomandări de stele (AI local · {result.get('model', '?')}) — {len(starred)} propuse din "
-             f"{result.get('analizate', 0)} clipuri analizate",
+    sel = result.get("selectie") or {}
+    models = Counter(c.get("model") or result.get("model", "?") for c in clips.values())
+    lines = [f"Recomandări de stele (AI local · {', '.join(models) or result.get('model', '?')}) — {len(starred)} alese din "
+             f"{result.get('analizate', len(clips))} clipuri analizate",
              f"Făcut la: {result.get('creat', '?')}",
              f"Folder sursă: {result.get('folder', '') or '-'}",
-             f"Scor minim pentru o stea: {result.get('scor_minim', DEFAULT_MIN_SCORE)} din 10"
-             + (" · cu profilul tău de gusturi" if result.get("profil_folosit") else " · fără profil de gusturi (încă)"),
+             ("Cu profilul tău de gusturi." if result.get("profil_folosit") else "Fără profil de gusturi (încă)."),
              "Totul a rulat pe PC-ul tău (Ollama); nicio imagine nu a plecat pe internet."]
-    if result.get("sarite_drona"):
-        lines.append(f"Clipuri din folderul Drona sărite: {result['sarite_drona']} (Drona nu intră în Highlights / Best Moment).")
+    if sel:
+        lines += ["", "Regulile de alegere:",
+                  f"  1. cel mult {sel['total_max']} clipuri cu stele pe nuntă și {sel['per_moment_max']} pe moment, "
+                  f"cele cu scorul cel mai mare (scor minim {sel['min_score']} din 10);",
+                  f"  2. același subiect filmat în {sel['group_seconds']} s = un singur clip cu stea (cel mai bun);",
+                  f"  3. „neclar / blur / mișcat” în descriere: scor −{sel['blur_penalty']} și fără stele;",
+                  f"  4. ⭐⭐ cel mult {sel['intro_max']} (detalii, locație, dronă, din pregătiri / dronă), ⭐⭐⭐ cel mult "
+                  f"{sel['final_max']} (artificii, dans, petrecere, sărut, după {sel.get('jumatatea_zilei') or '?'}), "
+                  "⭐ restul (întâi emoție, zâmbete, verighete);",
+                  "  5. clipurile din Drona sunt analizate și ele."]
     if result.get("sarite_cu_stele"):
         lines.append(f"Clipuri sărite pentru că au deja stele puse de tine: {result['sarite_cu_stele']}.")
     if result.get("anulat"):
         lines.append("⛔ Analiza a fost anulată: raportul are doar clipurile analizate până atunci.")
     if result.get("oprit"):
         lines.append("⚠ " + result["oprit"])
-    for level, title in ((2, "⭐⭐ ÎNCEPUT (introducere)"), (3, "⭐⭐⭐ FINAL"), (1, "⭐ WOW (emoție)")):
+    for level, title in ((2, "⭐⭐ ÎNCEPUT (introducere)"), (3, "⭐⭐⭐ FINAL"), (1, "⭐ WOW")):
         group = sorted((c for c in starred if c["stele"] == level), key=lambda c: c.get("ora", ""))
         lines += ["", f"{title}: {len(group)}"]
         for c in group:
             lines.append(f"  {c.get('ora', '')[11:16] or '--:--'}  {c['fisier']}  ·  {c.get('moment') or '-'}  ·  "
-                         f"cadrul de la {c.get('secunda', 0):.0f} s  ·  scor {c['scor']}  ·  {c['motiv']}")
-    weak = [c for c in clips.values() if not c.get("stele") and c.get("stele_model")]
-    if weak:
-        lines += ["", f"Propuneri cu scor sub minim (rămân fără stele): {len(weak)}"]
-        for c in sorted(weak, key=lambda c: -c["scor"])[:15]:
-            lines.append(f"  {c['fisier']}  ·  {STAR_LABEL[c['stele_model']]}  ·  scor {c['scor']}  ·  {c['motiv']}")
-    cats = Counter(c["categorie"] for c in clips.values())
+                         f"{category_ro(c['categorie'])}  ·  cadrul de la {c.get('secunda', 0):.0f} s  ·  "
+                         f"scor {c.get('scor_ajustat', c.get('scor', 0))}  ·  {c['motiv']}")
+    per_moment = Counter(c.get("moment") or "-" for c in starred)
+    if per_moment:
+        lines += ["", "Stele pe moment:"] + [f"  {m}: {n}" for m, n in sorted(per_moment.items())]
+    why = Counter(re.sub(r" \(.*", "", c.get("de_ce") or "") for c in clips.values() if not c.get("stele"))
+    if why:
+        lines += ["", "De ce celelalte clipuri n-au stele:"] + [f"  {k or '-'}: {n}" for k, n in why.most_common()]
+    cats = Counter(norm_category(c.get("categorie")) for c in clips.values())
     if cats:
         lines += ["", "Ce a văzut modelul (toate clipurile analizate):"]
         lines += [f"  {CATEGORIES[k][0]}: {n}" for k, n in cats.most_common()]
@@ -454,10 +602,13 @@ def compare_event(rec: dict, final_wow: Dict[str, list]) -> dict:
     """Compară propunerile AI (clipurile analizate) cu stelele finale ale utilizatorului."""
     cats: Dict[str, dict] = {}
     kept, rejected, added = [], [], []
+    visible = set(rec["in_tabel"]) if rec.get("in_tabel") else None   # doar clipurile care erau în tabel când s-au pus
     for path, c in (rec.get("clipuri") or {}).items():
+        if visible is not None and path not in visible:
+            continue
         ai = int(c.get("stele") or 0)
         user = int((final_wow.get(path) or [0])[0] or 0)
-        st = cats.setdefault(c.get("categorie", "altele"), {"analizate": 0, "propuse": 0, "pastrate": 0, "respinse": 0,
+        st = cats.setdefault(norm_category(c.get("categorie")), {"analizate": 0, "propuse": 0, "pastrate": 0, "respinse": 0,
                                                             "adaugate": 0, "nivel": {}})
         st["analizate"] += 1
         if ai:
@@ -470,7 +621,7 @@ def compare_event(rec: dict, final_wow: Dict[str, list]) -> dict:
             st["adaugate"] += 1
         if user:
             st["nivel"][str(user)] = st["nivel"].get(str(user), 0) + 1
-        example = {"categorie": c.get("categorie", "altele"), "motiv": c.get("motiv", ""), "stele": user or ai}
+        example = {"categorie": norm_category(c.get("categorie")), "motiv": c.get("motiv", ""), "stele": user or ai}
         if user and c.get("motiv"):
             (kept if ai else added).append(example)
         elif ai and c.get("motiv"):
@@ -484,7 +635,7 @@ def _aggregate(profile: dict) -> Dict[str, dict]:
     agg: Dict[str, dict] = {}
     for ev in (profile.get("evenimente") or {}).values():
         for cat, st in (ev.get("categorii") or {}).items():
-            a = agg.setdefault(cat, {"analizate": 0, "propuse": 0, "pastrate": 0, "respinse": 0, "adaugate": 0, "nivel": {}})
+            a = agg.setdefault(norm_category(cat), {"analizate": 0, "propuse": 0, "pastrate": 0, "respinse": 0, "adaugate": 0, "nivel": {}})
             for k in ("analizate", "propuse", "pastrate", "respinse", "adaugate"):
                 a[k] += int(st.get(k, 0))
             for lvl, n in (st.get("nivel") or {}).items():

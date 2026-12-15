@@ -61,10 +61,10 @@ for p in (ai.recommendations_path(), ai.report_path(), ai.profile_path(), ai.set
 check("Varianta08" in open("propose_dialog.py", encoding="utf-8").read() or
       "roaming_dir(\"cheie_anthropic.bin\")" in open("propose_dialog.py", encoding="utf-8").read(),
       "cheia AI (Propune momente) → Varianta08")
-check(ai.load_settings()["model"] == "qwen3-vl:4b-instruct", "modelul implicit = qwen3-vl:4b-instruct")
-check("qwen2.5vl:7b" in ai.MODEL_CHOICES, "se poate alege și qwen2.5vl:7b")
-ai.save_settings({**ai.load_settings(), "model": "qwen2.5vl:7b"})
-check(ai.load_settings()["model"] == "qwen2.5vl:7b", "alegerea modelului se ține minte")
+check(ai.load_settings()["model"] == "qwen2.5vl:7b", "modelul implicit = qwen2.5vl:7b")
+check("qwen3-vl:4b-instruct" in ai.MODEL_CHOICES, "se poate alege și qwen3-vl:4b-instruct")
+ai.save_settings({**ai.load_settings(), "model": "qwen3-vl:4b-instruct"})
+check(ai.load_settings()["model"] == "qwen3-vl:4b-instruct", "alegerea modelului se ține minte")
 ai.save_settings({**ai.load_settings(), "model": ai.DEFAULT_MODEL})
 
 # 2. cadrele: secundele și un cadru real scos cu ffmpeg
@@ -96,13 +96,17 @@ except ai.OllamaError as e:
 
 # 4. Ollama simulat (server local) ----------------------------------------------------------------------------------
 seen = []
-ANSWERS = {   # după numele clipului din mesaj
-    "A0.mp4": {"categorie": "detalii", "stele": 2, "cadru": 2, "scor": 9, "motiv": "Pantofii miresei pe pervaz, lumină caldă"},
+ANSWERS = {   # după numele clipului din mesaj (chei în engleză; A1 cu cheile vechi în română, care se acceptă și ele)
+    "A0.mp4": {"category": "details", "stars": 2, "frame": 2, "score": 9, "reason": "Bride's shoes on the windowsill, warm light"},
     "A1.mp4": {"categorie": "emotie", "stele": 1, "cadru": 1, "scor": 8, "motiv": "Mama miresei plânge"},
-    "A2.mp4": {"categorie": "dans", "stele": 3, "cadru": 3, "scor": 7, "motiv": "Primul dans, fum și lumini"},
-    "A3.mp4": {"categorie": "invitati", "stele": 1, "cadru": 1, "scor": 3, "motiv": "Invitați la masă, neclar"},
-    "A4.mp4": {"categorie": "artificii", "stele": 3, "cadru": 9, "scor": 10, "motiv": "Artificii deasupra mirilor"},
+    "A2.mp4": {"category": "dance", "stars": 3, "frame": 3, "score": 7, "reason": "First dance, smoke and lights"},
+    "A3.mp4": {"category": "guests", "stars": 1, "frame": 1, "score": 3, "reason": "Guests at the table, blurry"},
+    "A4.mp4": {"category": "fireworks", "stars": 3, "frame": 9, "score": 10, "reason": "Fireworks above the couple"},
     "A5.mp4": "nu e json",
+    "A7.mp4": {"category": "dance", "stars": 3, "frame": 1, "score": 6, "reason": "Couple dancing, wide shot"},
+    "A8.mp4": {"category": "dance", "stars": 3, "frame": 1, "score": 8, "reason": "Couple dancing in smoke, close-up"},
+    "A9.mp4": {"category": "emotion", "stars": 1, "frame": 1, "score": 9, "reason": "Bride crying, slightly blurry"},
+    "D0.mp4": {"category": "drone", "stars": 2, "frame": 1, "score": 9, "reason": "Aerial view of the venue at sunset"},
 }
 
 
@@ -151,15 +155,23 @@ except ai.OllamaError as e:
     check("ollama pull llava:13b" in str(e), "model lipsă → „ollama pull …”")
 
 
-def vid(name, minute, dur=30.0, drone=False):
-    start = datetime(2026, 10, 3, 18, minute)
+TIMES = {"A0": (11, 0, 0), "A1": (14, 0, 0), "A2": (20, 0, 0), "A3": (15, 0, 0), "A4": (21, 0, 0), "A5": (16, 0, 0),
+         "A6": (17, 0, 0), "A7": (20, 0, 30), "A8": (20, 1, 0), "A9": (13, 0, 0), "D0": (10, 0, 0)}
+
+
+def vid(name, minute=0, dur=30.0, drone=False):
+    h, m, sec = TIMES.get(name.split(".")[0], (18, minute, 0))
+    start = datetime(2026, 10, 3, h, m, sec)
     return MediaFile(path=os.path.join(src_folder, name), filename=name, file_type="Video", audio_category="",
                      device_category="Camera_Video", device_name="Sony_FX3", role_label="", duration=dur,
                      start_time=start, end_time=start + timedelta(seconds=dur), timecode=None, time_reference=None,
                      sample_rate=48000, bit_depth=None, channels=2, resolution="1920x1080", fps=25.0, is_drone=drone)
 
 
-files = [vid(f"A{i}.mp4", i) for i in range(7)] + [vid("D0.mp4", 30, drone=True)]
+files = [vid(f"A{i}.mp4") for i in range(10)] + [vid("D0.mp4", drone=True)]
+MOMENTS = {"A0": "01_Pregatiri", "A9": "03_Cununie", "A1": "03_Cununie", "A3": "04_Masa", "A5": "04_Masa", "A6": "04_Masa",
+           "A2": "05_Petrecere", "A7": "05_Petrecere", "A8": "05_Petrecere", "A4": "05_Petrecere"}
+moment_of = {f.path: MOMENTS[f.filename[:2]] for f in files if f.filename[:2] in MOMENTS}
 files.append(MediaFile(path=os.path.join(src_folder, "lav.wav"), filename="lav.wav", file_type="Audio", audio_category="Lavaliere",
                        device_category="Audio_Recorder", device_name="Deity", role_label="Lav", duration=600.0,
                        start_time=datetime(2026, 10, 3, 18, 0), end_time=None, timecode=None, time_reference=None,
@@ -177,33 +189,64 @@ def fake_frame(path, sec):
 
 
 steps = []
-res = ai.recommend_stars(files, FFMPEG_BIN, {f.path: "05_Petrecere" for f in files}, model=ai.DEFAULT_MODEL, url=url,
+res = ai.recommend_stars(files, FFMPEG_BIN, moment_of, model=ai.DEFAULT_MODEL, url=url,
                          min_score=6, source=src_folder, progress=lambda i, n, t: steps.append((i, n)),
                          frame_maker=fake_frame)
 clips = res["clipuri"]
-check(res["analizate"] == 5 and len(clips) == 5, f"5 clipuri analizate (A0-A5 minus A5 cu răspuns stricat): {res['analizate']}")
-check(res["sarite_drona"] == 1 and res["sarite_cu_stele"] == 1, "Drona și clipul cu stele puse de om sunt sărite")
+check(res["analizate"] == 9 and len(clips) == 9, f"9 clipuri analizate (A0-A9 + D0, fără A5 stricat și A6 cu stea): {res['analizate']}")
+check(res["sarite_cu_stele"] == 1 and files[10].path in clips, "clipul cu stele puse de om e sărit; Drona e analizată")
+stars = {c["fisier"][:2]: c["stele"] for c in clips.values()}
+check(stars == {"A0": 2, "D0": 2, "A1": 1, "A2": 0, "A3": 0, "A4": 3, "A7": 0, "A8": 3, "A9": 0},
+      f"stelele alese după reguli: {stars}")
+check(clips[files[1].path]["categorie"] == "emotion", "cheile vechi în română se acceptă (emotie → emotion)")
+check(clips[files[2].path]["de_ce"].startswith("repetat") and clips[files[7].path]["de_ce"].startswith("repetat"),
+      "regula 2: din dansul 20:00-20:01 rămâne doar cel mai bun (A8)")
+check(clips[files[9].path]["de_ce"] == "neclar / mișcat" and clips[files[9].path]["scor_ajustat"] == 6,
+      "regula 3: „blurry” → scor 9-3 și fără stele")
+check(clips[files[10].path]["moment"] == "Drona", "Drona: momentul „Drona”, ⭐⭐ (cadru aerian)")
 check(any("JSON" in e for e in res["erori"]), "răspunsul stricat → eroare în raport, analiza continuă")
 check(clips[files[0].path]["stele"] == 2 and clips[files[0].path]["secunda"] == 15.0, "A0: ⭐⭐, cadrul 2 = secunda 15")
-check(clips[files[3].path]["stele"] == 0, "A3: scor 3 < 6 → fără stele")
+check(clips[files[3].path]["stele"] == 0, "A3: invitați, scor mic → fără stele")
 check(clips[files[4].path]["cadru"] == 3, "A4: cadrul 9 (inexistent) → ultimul cadru")
 first = seen[0]
-check(len(first["messages"][-1]["images"]) == 3 and first["format"]["properties"]["stele"]["maximum"] == 3,
-      "cererea către Ollama: 3 imagini + schema JSON")
-check("Momentul din program: 05_Petrecere" in first["messages"][-1]["content"], "momentul clipului e în mesaj")
+check(len(first["messages"][-1]["images"]) == 3 and first["format"]["properties"]["stars"]["maximum"] == 3,
+      "cererea către Ollama: 3 imagini + schema JSON (în engleză)")
+check("Moment in the day's schedule: 01_Pregatiri" in first["messages"][-1]["content"], "momentul clipului e în mesaj")
+check("OPENING" in first["messages"][0]["content"], "instrucțiunile modelului sunt în engleză")
 check("GUSTURILE" not in first["messages"][0]["content"], "fără profil încă → fără reguli în instrucțiuni")
-check(steps and steps[-1] == (6, 6), "progresul ajunge la capăt")
+check(steps and steps[-1] == (10, 10), "progresul ajunge la capăt")
 
 props = ai.proposals(res, files)
-check(set(props) == {files[0].path, files[1].path, files[2].path, files[4].path}, "propunerile: A0, A1, A2, A4")
+check(set(props) == {files[0].path, files[1].path, files[4].path, files[8].path, files[10].path},
+      "propunerile: A0, A1, A4, A8, D0")
 check(files[6].path not in props, "steaua omului nu se înlocuiește")
 
 text = ai.write_report(res)
-check(os.path.exists(ai.report_path()) and "⭐⭐ ÎNCEPUT (introducere): 1" in text and "⭐⭐⭐ FINAL: 2" in text,
+check(os.path.exists(ai.report_path()) and "⭐⭐ ÎNCEPUT (introducere): 2" in text and "⭐⭐⭐ FINAL: 2" in text
+      and "cadru aerian / dronă" in text and "repetat: 2" in text,
       "raport_stele.txt: secțiunile Început / Final / WOW")
 check("nicio imagine nu a plecat pe internet" in text, "raportul spune că totul a rulat local")
 ai.save_recommendations(key, res)
-check(ai.load_recommendations(key)["analizate"] == 5, "recomandari_stele.json se citește înapoi")
+check(ai.load_recommendations(key)["analizate"] == 9, "recomandari_stele.json se citește înapoi")
+
+# regula 1 și 4 pe o nuntă mare (simulată): limite pe nuntă, pe moment, ⭐⭐ și ⭐⭐⭐
+big = {"clipuri": {}}
+cats = ["details", "emotion", "dance", "fireworks", "venue", "smiles", "ceremony", "kiss"]
+for i in range(400):
+    hh, mm = 10 + i // 30, (i % 30) * 2
+    moment = ("01_Pregatiri" if hh < 13 else "02_Biserica" if hh < 16 else "03_Petrecere") + f"_{hh}"
+    big["clipuri"][f"c{i}"] = {"fisier": f"c{i}.mp4", "moment": moment, "ora": f"2026-10-03 {hh:02d}:{mm:02d}:00",
+                               "categorie": cats[i % len(cats)], "scor": 6 + i % 5, "stele_model": 1, "motiv": "ok"}
+ai.select_stars(big)
+st = [c["stele"] for c in big["clipuri"].values()]
+from collections import Counter as _C
+per_m = _C(c["moment"] for c in big["clipuri"].values() if c["stele"])
+check(sum(1 for x in st if x) == 60, f"regula 1: 60 de clipuri cu stele din 400 ({sum(1 for x in st if x)})")
+check(max(per_m.values()) <= 8, f"regula 1: cel mult 8 pe moment ({max(per_m.values())})")
+check(st.count(2) == 6 and st.count(3) == 6, f"regula 4: ⭐⭐ = 6, ⭐⭐⭐ = 6 ({st.count(2)}, {st.count(3)})")
+check(all(c["moment"].startswith("01_Pregatiri") for c in big["clipuri"].values() if c["stele"] == 2),
+      "regula 4: ⭐⭐ doar din pregătiri")
+check(all(c["ora"][11:13] >= "17" for c in big["clipuri"].values() if c["stele"] == 3), "regula 4: ⭐⭐⭐ doar din a doua parte a zilei")
 
 # anularea păstrează ce s-a analizat
 calls = []
@@ -221,7 +264,7 @@ final = {files[0].path: [2, 15.0], files[1].path: [0, None], files[2].path: [1, 
          files[3].path: [2, 15.0], files[5].path: [2, 3.0]}
 prof, cmp = ai.learn_from_corrections(key, res, final, {}, summarize=None)
 t = cmp["totaluri"]
-check((t["pastrate"], t["respinse"], t["adaugate"]) == (2, 2, 1), f"comparația: 2 păstrate, 2 respinse, 1 adăugată ({t})")
+check((t["pastrate"], t["respinse"], t["adaugate"]) == (1, 4, 2), f"comparația: 1 păstrată, 4 respinse, 2 adăugate ({t})")
 check(len(prof["evenimente"]) == 1 and prof["exemple_respinse"], "profilul are nunta și exemplele respinse")
 prof2, _ = ai.learn_from_corrections(key, res, final, prof, summarize=None)
 check(len(prof2["evenimente"]) == 1, "aceeași nuntă învățată de două ori nu se adună de două ori")
@@ -233,6 +276,9 @@ rules = prof3["reguli"]
 check(any(r.startswith("Respinge de obicei cadrele cu artificii") for r in rules), "regulă: respinge artificiile (0 din 2)")
 check(any("invitați" in r and "propune-le mai des" in r for r in rules), "regulă: îi plac invitații (adăugați de 2 ori)")
 check(any(r.startswith("Pentru dans") and "⭐ WOW" in r for r in rules), "regulă: dansul primește ⭐, nu ⭐⭐⭐")
+check(any("invitați" in r for r in ai.compute_rules({"evenimente": {"x": {"categorii": {"invitati": {
+    "analizate": 3, "propuse": 0, "pastrate": 0, "respinse": 0, "adaugate": 3, "nivel": {"1": 3}}}}}})),
+      "profilurile vechi (categorii în română) se citesc și ele")
 
 # modelul scrie regulile (simulat) și, când e oprit, rămân cele calculate
 prof4, cmp4 = ai.learn_from_corrections(key, res, final, prof3,
@@ -244,14 +290,14 @@ check(cmp5["reguli_ai_eroare"] and prof5["reguli"] and prof5["reguli_ai"] == pro
       "Ollama oprit la învățare: regulile calculate (și cele vechi ale modelului) rămân")
 check(ai.save_profile(prof5) and os.path.exists(ai.profile_path()), "profil_gusturi.json scris în Varianta08")
 summary = ai.learn_summary_text(prof5, cmp5)
-check("2 propuneri păstrate" in summary and "Reguli calculate" in summary, "rezumatul învățării")
+check("1 propuneri păstrate" in summary and "Reguli calculate" in summary, "rezumatul învățării")
 
 # profilul intră automat în instrucțiunile modelului
 seen.clear()
 ai.recommend_stars(files[:1], FFMPEG_BIN, model=ai.DEFAULT_MODEL, url=url, frame_maker=fake_frame, profile=ai.load_profile())
 sys_text = seen[0]["messages"][0]["content"]
 check("GUSTURILE VIDEOGRAFULUI" in sys_text and "Respinge de obicei cadrele cu artificii" in sys_text
-      and "lumină caldă" in sys_text, "profilul de gusturi e în instrucțiunile modelului")
+      and "warm light" in sys_text, "profilul de gusturi e în instrucțiunile modelului")
 
 
 # 6. fereastra (doar cu PyQt6) -------------------------------------------------------------------------------------
@@ -281,14 +327,14 @@ if have_qt:
           "Preia din 7.x: copiate în salvarea lui 08")
 
     # scanare simulată + propunerile în tabel + învățarea (cu Ollama oprit → regulile calculate)
-    gui_files = [vid(f"A{i}.mp4", i) for i in range(6)]
+    gui_files = [vid(f"A{i}.mp4") for i in range(6)]
     w.scanned_files = gui_files
     w._scanned_key = key
     w.clusters = [MomentCluster(1, "05_Petrecere", gui_files[0].start_time, gui_files[-1].start_time, "Orange", gui_files)]
     w.populate_files_table()
     w.ai_load_proposals()
     from media_organizer import stars_of
-    check([stars_of(f) for f in gui_files] == [2, 1, 3, 0, 3, 0], "propunerile AI puse pe clipuri (A0 ⭐⭐, A1 ⭐, A2 ⭐⭐⭐, A4 ⭐⭐⭐)")
+    check([stars_of(f) for f in gui_files] == [2, 1, 0, 0, 3, 0], "propunerile AI puse pe clipuri (A0 ⭐⭐, A1 ⭐, A4 ⭐⭐⭐)")
     check(ai.load_recommendations(key).get("incarcate"), "recomandările știu că au fost puse în tabel")
     w.toggle_file_wow(1, 0)                                 # omul respinge A1 în tab-ul 03
     w.toggle_file_wow(3, 2)                                 # și pune ⭐⭐ pe A3

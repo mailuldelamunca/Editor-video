@@ -150,14 +150,19 @@ Smart Bin-ul „00 MOMENTE WOW”, împreună cu sunetele lor. Marker-ele puse d
 <p>În tab-ul 03, rândul <b>🤖 AI local</b>. Un model de imagine care rulează pe <b>placa ta video</b>, prin programul gratuit
 <b>Ollama</b> (<code>http://localhost:11434</code>). <b>Nicio imagine nu pleacă pe internet și nu plătești nimic.</b></p>
 <ol>
-<li>Pornește Ollama (iconița din bara de jos). Modelul implicit e <code>qwen3-vl:4b-instruct</code> (rapid); în lista <b>Model</b>
-poți alege <code>qwen2.5vl:7b</code> (mai lent, înțelege mai fin profilul tău de gusturi). Un model lipsă se descarcă cu
+<li>Pornește Ollama (iconița din bara de jos). Modelul implicit e <code>qwen2.5vl:7b</code> (mai selectiv); în lista <b>Model</b>
+poți alege <code>qwen3-vl:4b-instruct</code> (mai generos cu stelele). Modelul primește instrucțiunile și categoriile în engleză;
+raportul le arată în română. Un model lipsă se descarcă cu
 <code>ollama pull nume-model</code>.</li>
 <li>Apeși <b>„🔍 1. Scanează și Aplică”</b>, apoi <b>„🤖 Recomandă stele”</b>. Din fiecare clip video se scot 1-3 cadre
 (clipurile scurte: unul, la mijloc). Modelul propune:
 <b>⭐⭐</b> început (cadre spectaculoase de introducere: dronă, locație, detalii de la pregătiri),
 <b>⭐⭐⭐</b> final (artificii, dans, sărut, petrecere), <b>⭐</b> WOW (emoție reală: lacrimi, zâmbete, verighete).
-Clipurile din folderul <i>Drona</i> sunt sărite (Drona nu intră în Highlights / Best Moment). Cu
+Clipurile din folderul <i>Drona</i> sunt analizate și ele. <b>Stelele finale le alege programul, după 5 reguli</b>:
+(1) cel mult 60 de clipuri cu stele pe nuntă și 8 pe moment, cele cu scorul cel mai mare; (2) același subiect filmat în 90 s =
+un singur clip cu stea, cel mai bun; (3) un cadru descris „neclar / blur / mișcat” pierde 3 puncte și nu primește stele;
+(4) ⭐⭐ cel mult 6, doar detalii / locație / dronă din pregătiri sau din Drona; ⭐⭐⭐ cel mult 6, doar artificii / dans / petrecere /
+sărut din a doua parte a zilei; ⭐ restul, întâi emoție / zâmbete / verighete. Raportul spune și de ce un clip n-a primit stele. Cu
 <b>„Doar clipurile fără stele”</b> bifat, clipurile pe care ai pus deja stele nu se analizează. „⛔ Anulează” oprește oricând
 și păstrează ce s-a analizat.</li>
 <li>La final vezi <b>raportul</b> (și în <code>raport_stele.txt</code>). Stelele <b>nu se pun singure</b>: apeși
@@ -366,13 +371,18 @@ only when you want to open / close with that clip. A <b>⭐</b> clip stays whole
 <p>In tab 03, the <b>🤖 AI local</b> row. An image model that runs on <b>your graphics card</b> through the free program
 <b>Ollama</b> (<code>http://localhost:11434</code>). <b>No image leaves your PC and nothing is paid.</b></p>
 <ol>
-<li>Start Ollama (the icon in the taskbar). The default model is <code>qwen3-vl:4b-instruct</code> (fast); in the <b>Model</b> list you
-can pick <code>qwen2.5vl:7b</code> (slower, follows your taste profile more closely). A missing model is downloaded with
+<li>Start Ollama (the icon in the taskbar). The default model is <code>qwen2.5vl:7b</code> (more selective); in the <b>Model</b> list you
+can pick <code>qwen3-vl:4b-instruct</code> (more generous with stars). The model gets its instructions and categories in English;
+the report shows them in Romanian. A missing model is downloaded with
 <code>ollama pull model-name</code>.</li>
 <li>Click <b>“🔍 1. Scanează și Aplică”</b>, then <b>“🤖 Recomandă stele”</b> (Suggest stars). 1-3 frames are taken from every video clip
 (short clips: one, in the middle). The model suggests: <b>⭐⭐</b> start (spectacular intro shots: drone, venue, preparation details),
 <b>⭐⭐⭐</b> end (fireworks, dance, kiss, party), <b>⭐</b> WOW (real emotion: tears, smiles, rings).
-Clips from the <i>Drona</i> folder are skipped (drone footage never goes into Highlights / Best Moment). With
+Clips from the <i>Drona</i> folder are analyzed too. <b>The final stars are picked by the program, with 5 rules</b>:
+(1) at most 60 starred clips per wedding and 8 per moment, the highest scores; (2) the same subject filmed within 90 s = one starred clip,
+the best one; (3) a frame described as “blurry / shaky” loses 3 points and gets no stars; (4) ⭐⭐ at most 6, only details / venue / drone
+from the preparations or the Drona folder; ⭐⭐⭐ at most 6, only fireworks / dance / party / kiss from the second half of the day; ⭐ the rest,
+emotion / smiles / rings first. The report also says why a clip got no stars. With
 <b>“Doar clipurile fără stele”</b> (only clips without stars) ticked, clips you already starred are not analyzed. “⛔ Anulează” stops
 at any time and keeps what was analyzed.</li>
 <li>At the end you see the <b>report</b> (also in <code>raport_stele.txt</code>). Stars are <b>not applied by themselves</b>: click
