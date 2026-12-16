@@ -20,7 +20,7 @@ import subprocess
 import sys
 import time
 
-VERSION = 1
+VERSION = 2            # v2 (v8.2.0): + fluxul optic (camera separată de subiect)
 W, H = 160, 90
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -63,6 +63,22 @@ def analyze(frames, sample_fps: float) -> dict:
     f32 = frames.astype(np.float32)
     win = cv2.createHanningWindow((W, H), cv2.CV_32F)
     motion, dx, dy = [0.0], [0.0], [0.0]
+    cam_dx, cam_dy, cam_zoom, subj = [0.0], [0.0], [0.0], [0.0]
+    ys, xs = np.mgrid[0:H, 0:W].astype(np.float32)
+    rx, ry = xs - (W - 1) / 2.0, ys - (H - 1) / 2.0
+    rr = float(np.sum(rx * rx + ry * ry))
+    for i in range(1, len(frames)):
+        # fluxul optic (Farneback): mișcarea camerei = translația + zoom-ul comun întregii imagini; mișcarea subiectului
+        # = ce rămâne după ce le scoatem (o mână, un pas, rochia care se mișcă)
+        flow = cv2.calcOpticalFlowFarneback(frames[i - 1], frames[i], None, 0.5, 3, 9, 3, 5, 1.1, 0)
+        fx, fy = flow[..., 0], flow[..., 1]
+        tx, ty = float(np.median(fx)), float(np.median(fy))
+        zoom = float(np.sum((fx - tx) * rx + (fy - ty) * ry) / rr)
+        res = np.hypot(fx - tx - zoom * rx, fy - ty - zoom * ry)
+        cam_dx.append(round(tx, 3))
+        cam_dy.append(round(ty, 3))
+        cam_zoom.append(round(zoom * 1000, 2))          # ‰ pe cadru de analiză: + = apropiere (push in)
+        subj.append(round(float(np.mean(res)), 3))
     for i in range(1, len(f32)):
         motion.append(float(np.mean(np.abs(f32[i] - f32[i - 1])) / 255.0))
         (sx, sy), resp = cv2.phaseCorrelate(f32[i - 1], f32[i], win)
@@ -78,7 +94,7 @@ def analyze(frames, sample_fps: float) -> dict:
         thumbs.append([int(v) for v in cv2.resize(fr, (16, 9), interpolation=cv2.INTER_AREA).flatten()])
     return {"v": VERSION, "sample_fps": sample_fps, "duration": len(frames) / sample_fps,
             "motion": [round(m, 4) for m in motion], "dx": [round(v, 2) for v in dx], "dy": [round(v, 2) for v in dy],
-            "thumbs": thumbs}
+            "thumbs": thumbs, "cam_dx": cam_dx, "cam_dy": cam_dy, "cam_zoom": cam_zoom, "subj": subj}
 
 
 def main(job_path: str, result_path: str) -> int:

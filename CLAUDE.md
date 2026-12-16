@@ -22,6 +22,7 @@ Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci
 - `test_v80_ai_stele.py` (v8.0.0, Varianta 08): stele AI local (Ollama simulat), învățarea, datele separate de 07.
 - `test_v80_film.py` (v8.0.0): Film Principal (Whisper simulat + `tiny` real pe GPU dacă Python 3.13 îl are).
 - `test_v81_regie.py` (v8.1.0): regia Filmului Principal (duble, Slow-Mo, 3,5 s, tăietura pe mișcare, direcția, crossfade-uri, Resolve simulat; OpenCV real pe un video generat dacă Python 3.13 îl are).
+- `test_v82_regie_vizuala.py` (v8.2.0, în lucru): regia vizuală pe o scenă (`regie_vizuala.py`: AI local pe 2 cadre / clip, corecturile omului `regie_corectii.json`, grupurile Pregătirilor, max 4 cadre / obiect, larg → detaliu, tăietura pe mișcare cu fluxul optic, capetele cu camera oprită tăiate, max 6 s, Slow-Mo doar pe emoție, alternativele pe V2 / V3 dezactivate).
 - `test_v80_scenariu.py` (v8.0.0): Drona cu stele în Highlights / Best Moment, scenariul Început / Cuprins / Final, citirea culorilor din Resolve (simulat).
 - `test_v77.py` (v7.7.0): momentele TOT și „Un singur track video” în Highlights / Best Moment, avertismentul de durată.
 - `test_v76.py` (v7.6.0): stelele în Highlights / Best Moment (prioritate, început, sfârșit, bucata în jurul cadrului).
