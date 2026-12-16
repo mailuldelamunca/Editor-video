@@ -532,6 +532,24 @@ class FilmThread(QThread):
                                    "opencv-python-headless")
             if self._cancel:
                 raise TimelineCancelled()
+            # v8.2.0: regia vizuală — ce e în cadru, cu AI-ul LOCAL (Ollama), în momentele fără vorbire
+            if motion.data:
+                import regie_vizuala as rv
+                import modul_ai_stele as ai
+                vis_files = {v.media.path: v.media for v in base.items if v.kind == "video"
+                             and film.VISUAL_RE.search(film._ascii(v.moment))}
+                if vis_files:
+                    model = ai.load_settings().get("model") or ai.DEFAULT_MODEL
+                    try:
+                        ai.check_ollama(model)
+                        visuals = rv.describe_clips(list(vis_files.values()), FFMPEG_BIN, model,
+                                                    log=self.progress.emit, cancelled=stop)
+                        self.film_options = replace(self.film_options, visuals=visuals)
+                    except Exception as e:
+                        self.progress.emit(f"⚠ Regia vizuală sărită (AI local / Ollama: {e}); Pregătirile / First "
+                                           "Look / ședința foto se fac cu montajul vechi.")
+            if self._cancel:
+                raise TimelineCancelled()
             plan = film.build_film_plan(base, self.clusters, transcripts, self.film_options, log=self.progress.emit,
                                         motion=motion)
             spans = film.spans_on_timeline(base, transcripts)

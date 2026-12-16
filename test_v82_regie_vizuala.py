@@ -1,7 +1,9 @@
 """
 Test v8.2.0 (în lucru) — regia vizuală pe o scenă: corecturile omului peste AI, ordinea grupurilor (locație → machiaj și
-coafură → detalii → îmbrăcat → look), cel mult 4 cadre pe obiect, larg → detaliu, tăietura pe mișcare, capetele cu camera
-oprită tăiate, cel mult 6 s pe cadru, Slow-Mo doar pe emoție (25p / 50p = 50%), alternativele pe V2 / V3 dezactivate.
+coafură → detalii → îmbrăcat → look), fără jump cut-uri (același subiect + aceeași mărime la rând), cel mult 4 detalii
+statice pe moment, larg → detaliu, tăietura pe mișcare, racordul pe acțiune, capetele cu camera oprită tăiate, cel mult
+6 s pe cadru, Slow-Mo pe tot filmul (max 15, doar First Look / ședință / dans, nu la rând, nu la început; 25p / 50p = 50%),
+alternativele pe V2 / V3 dezactivate.
 Fără Ollama și fără Resolve (descrierile AI sunt date de test).
 Rulare:  python test_v82_regie_vizuala.py
 """
@@ -91,18 +93,62 @@ def run():
                 [order.index(g) for g in groups] == sorted(order.index(g) for g in groups))
     ok &= check("corectura omului: literele la locație, după cadrul larg", names[:2] == ["V_room", "V_letters"])
     dress = [sh for sh in plan.shots if sh.visual.subject == "dress"]
-    ok &= check(f"rochia: cel mult 4 cadre ({len(dress)}), de la larg la detaliu",
-                len(dress) <= 4 and [rv.SHOT_ORDER[s.visual.shot] for s in dress] ==
-                sorted(rv.SHOT_ORDER[s.visual.shot] for s in dress))
+    ok &= check(f"rochia: un cadru pe mărime ({len(dress)}), de la larg la detaliu",
+                len(dress) <= 3 and len({s.visual.shot for s in dress}) == len(dress)
+                and [rv.SHOT_ORDER[s.visual.shot] for s in dress] == sorted(rv.SHOT_ORDER[s.visual.shot] for s in dress))
+    props = [sh for sh in plan.shots if sh.visual.subject in rv.PROP_SUBJECTS]
+    ok &= check(f"detaliile statice: cel mult 4 pe moment ({len(props)})", 0 < len(props) <= 4)
+    ok &= check("niciun jump cut (același subiect și aceeași mărime la rând)",
+                not any(a.visual.subject == b.visual.subject and a.visual.shot == b.visual.shot
+                        for a, b in zip(plan.shots, plan.shots[1:])))
+    mk_ = [sh.clip.media.filename[:-4] for sh in plan.shots if sh.visual.subject == "makeup"]
+    ok &= check(f"machiajul: ambele cadre medii pe V1, dar nu lipite ({', '.join(mk_)})",
+                {"V_make2", "V_cry"} <= set(mk_))
     ok &= check("calitate 2/10: lăsat deoparte", any(c.media.filename.startswith("V_blur") for c, _w in plan.dropped))
     ok &= check("cel mult 6 s pe cadru", max(sh.tl_len for sh in plan.shots) <= 6.0 + 1e-6)
-    slow = [sh for sh in plan.shots if sh.speed != 1.0]
-    ok &= check("Slow-Mo doar pe emoție, 50% la 50p", [s.clip.media.filename[:-4] for s in slow] == ["V_cry"]
-                and abs(slow[0].speed - 0.5) < 1e-9)
+    ok &= check("Pregătirile: fără Slow-Mo (nu la începutul filmului)",
+                rv.apply_slowmo([plan], curves, stars_of) == 0 and all(sh.speed == 1.0 for sh in plan.shots))
     ok &= check("alternativele = restul clipurilor bune", len(plan.alternatives) + len(plan.shots) + len(plan.dropped)
                 == len(clips))
 
-    print("4. timeline-ul scenei")
+    print("4. povestea (First Look): ordinea filmării, racordul pe acțiune, Slow-Mo")
+    fl = [("F_venue", "venue", "wide", False, None), ("F_groom1", "groom", "wide", False, (5.0, 5.6)),
+          ("F_groom2", "groom", "close", False, (1.4, 2.0)), ("F_bride", "bride", "wide", True, None),
+          ("F_couple1", "couple", "medium", True, None), ("F_couple2", "couple", "close", True, None),
+          ("F_hug", "people", "medium", True, None)]
+    T1 = T0 + timedelta(hours=3)
+    f2 = [mk(touch(d, f"{n}.mp4"), "Video", 10.0, T1 + timedelta(seconds=15 * k), dev="CamA", fps=50.0)
+          for k, (n, *_r) in enumerate(fl)]
+    for f in f2:
+        f.channels = 2
+    cl2 = [MomentCluster(1, "04_First_Look", f2[0].start_time, f2[-1].start_time, "Orange", f2)]
+    base2 = build_plan(cl2, TimelineOptions(sync_mode=SYNC_METADATA))
+    clips2 = sorted((it for it in base2.items if it.kind == "video"), key=lambda c: c.record_sec)
+    vis2, md2 = {}, {}
+    for k, (f, (n, subj, shot, emo, act)) in enumerate(zip(f2, fl)):
+        vis2[f.path] = rv.Visual(subject=subj, shot=shot, quality=8, note=n, emotional=emo, people=True,
+                                 subject_moves=act is not None)
+        md2[f.path] = curve(10, act=act or (2, 8))
+        for t in md2[f.path]["thumbs"]:
+            t[:] = [((i * (43 + 17 * k)) % 255) for i in range(144)]
+    curves2 = {p: rv.Curve.from_motion(x) for p, x in md2.items()}
+    plan2 = rv.scene_plan("04_First_Look", clips2, vis2, curves2, 60.0, film.Motion(md2).thumbs, film._corr, stars_of)
+    n2 = [sh.clip.media.filename[:-4] for sh in plan2.shots]
+    ok &= check(f"povestea în ordinea filmării ({' → '.join(n2)})", n2 == sorted(n2, key=lambda x: [r[0] for r in fl].index(x)))
+    g1 = next(sh for sh in plan2.shots if sh.clip.media.filename.startswith("F_groom1"))
+    g2 = next(sh for sh in plan2.shots if sh.clip.media.filename.startswith("F_groom2"))
+    ok &= check(f"racord pe acțiune: mirele larg iese pe gest ({g1.window.end:.1f} s), detaliul intră pe același gest "
+                f"({g2.window.start:.1f} s)", "racord pe acțiune" in g2.why and 4.9 <= g1.window.end <= 5.7
+                and 1.0 <= g2.window.start <= 1.9)
+    n_slow = rv.apply_slowmo([plan2], curves2, stars_of, max_total=15)
+    slow = [k for k, sh in enumerate(plan2.shots) if sh.speed != 1.0]
+    ok &= check(f"Slow-Mo: {n_slow} cadre, niciunul în primele 2, niciodată două la rând, 50% la 50p",
+                n_slow >= 1 and min(slow) >= 2 and all(b - a > 1 for a, b in zip(slow, slow[1:]))
+                and all(abs(plan2.shots[k].speed - 0.5) < 1e-9 for k in slow))
+    p3 = rv.scene_plan("04_First_Look", clips2, vis2, curves2, 60.0, film.Motion(md2).thumbs, film._corr, stars_of)
+    ok &= check("Slow-Mo: plafonul pe tot filmul", rv.apply_slowmo([p3], curves2, stars_of, max_total=1) == 1)
+
+    print("5. timeline-ul scenei")
     tl = rv.scene_timeline(plan, base)
     v1 = sorted((it for it in tl.items if it.kind == "video" and it.track_index == 1), key=lambda i: i.record_sec)
     ok &= check("V1 fără goluri", all(abs(a.record_sec + a.length_sec - b.record_sec) < 1e-6 for a, b in zip(v1, v1[1:])))
@@ -110,12 +156,26 @@ def run():
     ok &= check("alternativele dezactivate, pe V2+, în zona scenei",
                 alts and all(not a.enabled for a in alts) and all(a.record_sec + a.length_sec <= tl.total_seconds + 0.01
                                                                   for a in alts))
+    tl2 = rv.scene_timeline(plan2, base2)
     ok &= check("sunetul Slow-Mo pe pista lui, dezactivat", any(it.kind == "audio" and not it.enabled and
-                                                               it.track_key == rv.SCENE_SLOW for it in tl.items))
+                                                               it.track_key == rv.SCENE_SLOW for it in tl2.items))
     ok &= check("fără sunet extern: crossfade-uri pe sunetul camerei",
                 any(it.xfade_frames == 8 and it.track_key == rv.SCENE_CAMERA for it in tl.items))
     ok &= check("fără piste de sunet goale", all(any(it.kind == "audio" and it.track_index == i + 1 for it in tl.items)
                                                  for i in range(len(tl.audio_tracks))))
+
+    print("6. în Film Principal: scena vizuală, fără Cross Dissolve, alternativele pe V2+")
+    fo = film.FilmOptions(target_seconds=60.0, min_seconds=10.0, visuals=vis2)
+    fp = film.build_film_plan(base2, cl2, {}, fo, motion=film.Motion(md2))
+    v1f = [it for it in fp.items if it.kind == "video" and it.track_index == 1]
+    ok &= check(f"V1 = cadrele scenei ({len(v1f)})", 4 <= len(v1f) <= len(fl))
+    ok &= check("fără Cross Dissolve", not any(it.transition_frames for it in fp.items))
+    ok &= check("alternativele dezactivate pe V2+", all(not it.enabled for it in fp.items
+                                                       if it.kind == "video" and it.track_index >= 2))
+    ok &= check("Slow-Mo cel mult 15, sunetul lui dezactivat",
+                sum(1 for it in v1f if it.speed != 1.0) <= 15 and all(
+                    not it.enabled for it in fp.items if it.kind == "audio" and it.speed != 1.0))
+    ok &= check("raportul spune regia vizuală", any("analiza vizuală" in n for n in fp.notes))
     print("\nREZULTAT:", "TOATE TESTELE AU TRECUT" if ok else "AU FOST ERORI")
     return ok
 

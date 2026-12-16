@@ -30,13 +30,16 @@ SUBJECTS: Dict[str, str] = {
     "dress": "rochia", "shoes": "pantofii", "rings": "verighetele", "perfume": "parfumul",
     "invitation": "invitația", "bouquet": "buchetul", "jewelry": "bijuterii", "accessories": "accesorii (voal…)",
     "dressing": "îmbrăcatul rochiei", "bride": "mireasa (look-ul)", "mirror": "mireasa în oglindă",
-    "groom": "mirele", "people": "familie / prieteni", "other": "altceva",
+    "groom": "mirele", "people": "familie / prieteni / invitați", "other": "altceva",
+    "suit": "costumul mirelui (nepurtat: pe umeraș, cămașa, cravata, butonii)", "couple": "mirii împreună",
 }
 SHOTS: Dict[str, str] = {"wide": "larg", "medium": "mediu", "close": "detaliu"}
 SHOT_ORDER = {"wide": 0, "medium": 1, "close": 2}
 PERSON_RE = re.compile(r"\b(bride|groom|woman|women|girl|man|men|person|people|hands?|she|her|he|his|mother|"
                        r"father|bridesmaids?|friends?|family|face|eyes?|lips|makeup|hair|smil\w*|makeup artist|hairdresser)\b", re.I)
-PEOPLE_SUBJECTS = ("makeup", "hair", "dressing", "bride", "mirror", "people")
+PEOPLE_SUBJECTS = ("makeup", "hair", "dressing", "bride", "mirror", "people", "groom", "couple")
+# detaliile statice (props): cel mult `max_props` cadre pe tot momentul (cererea utilizatorului: 3–4, nu 15)
+PROP_SUBJECTS = ("dress", "shoes", "rings", "jewelry", "perfume", "invitation", "bouquet", "accessories", "suit")
 
 # ordinea grupurilor la Pregătiri (aleasă de utilizator, 2026-12-16)
 PREP_GROUPS: List[Tuple[str, str, Tuple[str, ...]]] = [
@@ -46,6 +49,20 @@ PREP_GROUPS: List[Tuple[str, str, Tuple[str, ...]]] = [
                                "accessories")),
     ("imbracat", "4. Îmbrăcatul rochiei", ("dressing",)),
     ("look", "5. Look-ul final", ("bride", "mirror")),
+]
+# Pregătirile mirelui
+GROOM_GROUPS: List[Tuple[str, str, Tuple[str, ...]]] = [
+    ("locatie", "1. Locația / atmosfera", ("venue", "room")),
+    ("detalii", "2. Detalii", ("suit", "shoes", "jewelry", "perfume", "accessories", "rings", "invitation",
+                               "bouquet", "dress")),
+    ("imbracat", "3. Îmbrăcatul", ("dressing",)),
+    ("look", "4. Look-ul final", ("groom", "mirror", "people", "couple")),
+]
+# momentele care se desfășoară ca o poveste (First Look, ședința foto): ordinea filmării, fără grupuri
+STORY_GROUPS: List[Tuple[str, str, Tuple[str, ...]]] = [
+    ("poveste", "În ordinea filmării", ("venue", "room", "groom", "bride", "mirror", "couple", "people", "dressing",
+                                       "makeup", "hair", "dress", "suit", "shoes", "rings", "jewelry", "perfume",
+                                       "invitation", "bouquet", "accessories")),
 ]
 OTHER_GROUP = ("altele", "Altele (doar alternative)", ("people", "groom", "other"))
 
@@ -74,10 +91,12 @@ VISION_SYSTEM = (
     "the bride's face / portrait while still in a robe or getting ready; hair = hairstyling or the hairdo seen from "
     "behind; dress = the wedding dress NOT worn "
     "(hanging, laid out, fabric details); shoes; rings; perfume; invitation; bouquet; jewelry (earrings, necklace); "
-    "accessories (veil, garter, hair pins); dressing = the bride being helped into the dress, buttoning, lacing, "
-    "putting on shoes or veil; bride = the bride READY in her wedding dress (final look); mirror = the bride seen in "
+    "accessories (veil, garter, hair pins); suit = the groom's suit, shirt, tie, bow tie or cufflinks NOT worn "
+    "(hanging, laid out); dressing = the bride or the groom getting dressed: helped into the dress, buttoning a shirt, "
+    "lacing, tying a tie, putting on cufflinks, shoes, a jacket or the veil; bride = the bride READY in her wedding dress (final look); mirror = the bride seen in "
     "a mirror; a box or tray with rings = rings; "
-    "groom; people = family / friends; other.\n"
+    "groom = the groom alone (portrait, ready); couple = the bride and the groom together; people = family / "
+    "friends / guests; other.\n"
     "- shot: wide (whole room or whole person with space), medium (waist up, or an object with context), "
     "close (detail: a hand, an earring, shoes, fabric).\n"
     "- camera: how the camera moves between the 2 frames (static, pan, tilt, push = moving closer, pull = moving "
@@ -124,7 +143,7 @@ class Visual:
         bare = re.sub(r"['\"‘’“”][^'\"‘’“”]*['\"‘’“”]", " ", v.note)
         v.people = bool(d.get("people")) or bool(PERSON_RE.search(bare))
         # mireasa: în rochie = look-ul final; încă în halat = pregătiri (machiaj / coafură)
-        if v.subject in ("bride", "mirror", "makeup", "hair") and not v.people:
+        if v.subject in ("bride", "mirror", "makeup", "hair", "groom", "couple") and not v.people:
             v.subject = "room" if v.shot == "wide" else "accessories"   # ex. literele „BRIDE”, o cutie: decor / detaliu
         elif v.subject in ("bride", "mirror") and not v.bride_in_dress:
             v.subject = "makeup"
@@ -422,16 +441,106 @@ def _similar(a, b, thumbs: Callable[[object], List[List[int]]], corr) -> float:
     return max((corr(x, y) for x in thumbs(a) for y in thumbs(b)), default=0.0)
 
 
+def groups_for(moment: str):
+    """Grupurile unei scene după numele momentului: pregătirile miresei / ale mirelui (grupuri în ordinea cerută),
+    altfel povestea în ordinea filmării (First Look, ședința foto)."""
+    n = _plain(moment)
+    if re.search(r"pregatir|getting.?ready|detali", n):
+        if re.search(r"mire(?!as)|groom", n) and not re.search(r"mireas|bride", n):
+            return GROOM_GROUPS
+        return PREP_GROUPS
+    return STORY_GROUPS
+
+
+def _plain(text: str) -> str:
+    import unicodedata
+    return "".join(ch for ch in unicodedata.normalize("NFD", (text or "").lower()) if not unicodedata.combining(ch))
+
+
+def is_jump(a: "Shot", b: "Shot", thumbs, corr, threshold: float = 0.85) -> bool:
+    """Jump cut: două cadre la rând cu același subiect ȘI aceeași mărime, sau din practic același unghi."""
+    if a.visual.subject == b.visual.subject and a.visual.shot == b.visual.shot:
+        return True
+    return _similar(a.clip, b.clip, thumbs, corr) >= threshold
+
+
+def order_shots(desired: List["Shot"], prev: Optional["Shot"], thumbs, corr, threshold: float = 0.85
+                ) -> Tuple[List["Shot"], List["Shot"]]:
+    """Ordinea fără jump cut-uri: se ia pe rând primul cadru din ordinea dorită care NU face jump cut cu cel de dinainte
+    (așa se întrepătrund subiectele: machiaj mediu → coafură mediu → machiaj detaliu…). Ce nu se mai poate lega deloc
+    iese de pe V1 (rămâne alternativă): cel mai bun dintre cadrele asemănătoare e deja pus. Întoarce (ordinea, scoasele)."""
+    left, out, out_of_v1 = list(desired), [], []
+    last = prev
+    while left:
+        k = next((i for i, sh in enumerate(left) if last is None or not is_jump(last, sh, thumbs, corr, threshold)),
+                 None)
+        if k is None:
+            out_of_v1.append(left.pop(0))
+            continue
+        sh = left.pop(k)
+        out.append(sh)
+        last = sh
+    return out, out_of_v1
+
+
+def _peak(curve: Optional[Curve], a: float, b: float) -> Optional[Tuple[float, float]]:
+    """(secunda, valoarea) celui mai puternic gest al subiectului în [a, b] (camera scoasă)."""
+    if curve is None or b - a < 0.2:
+        return None
+    i, j = curve.seg(a, b)
+    vals = curve.subj[i:j + 1]
+    if not vals:
+        return None
+    k = max(range(len(vals)), key=lambda n: vals[n])
+    return (i + k) / curve.fps, vals[k]
+
+
+def match_action(a: "Shot", b: "Shot", curves: Dict[str, Optional[Curve]], min_shot: float = 3.5,
+                 reach: float = 1.0, gap: float = 120.0) -> bool:
+    """Racordul în mișcare: două cadre la rând cu aceeași acțiune din încadraturi diferite (același subiect, filmate la
+    cel mult `gap` s una de alta, subiectul se mișcă în amândouă). Tăietura se pune în mijlocul gestului: primul cadru se
+    termină pe vârful de mișcare, al doilea începe chiar înainte de vârful lui, ca gestul să continue. True = s-a legat."""
+    if a.speed != 1.0 or b.speed != 1.0 or a.visual.subject != b.visual.subject or a.visual.shot == b.visual.shot:
+        return False
+    if not (a.visual.subject_moves and b.visual.subject_moves):
+        return False
+    if abs(b.clip.record_sec - a.clip.record_sec) > gap + a.clip.length_sec:
+        return False
+    ca, cb = curves.get(a.clip.media.path), curves.get(b.clip.media.path)
+    if ca is None or cb is None:
+        return False
+    wa, wb = a.window, b.window
+    pa = _peak(ca, max(0.7 + min_shot, wa.start + min_shot - reach), min(wa.end + reach, a.clip.length_sec - 0.3))
+    pb = _peak(cb, max(0.3, wb.start - 1.5 * reach), min(wb.start + 1.5 * reach, b.clip.length_sec - min_shot - 0.3))
+    if not pa or not pb or pa[1] < 1.5 * ca.act or pb[1] < 1.5 * cb.act:
+        return False                                   # nu e un gest clar în ambele: tăietura rămâne pe mișcare
+    lb = wb.end - wb.start
+    nb = max(0.3, pb[0] - 0.12)                        # al doilea cadru intră cu ~3 cadre înainte de vârf
+    if nb + lb > b.clip.length_sec - 0.3:
+        lb = b.clip.length_sec - 0.3 - nb
+    sa = max(0.5, min(wa.start, pa[0] - min_shot))     # primul cadru poate începe mai devreme, ca să țină destul
+    if pa[0] - sa < min_shot - 1e-6 or lb < min_shot:
+        return False
+    a.window = Window(sa, pa[0], wa.score, wa.kind, wa.direction, wa.dir_in)
+    b.window = Window(nb, nb + lb, wb.score, wb.kind, wb.direction, wb.dir_in)
+    return True
+
+
 def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dict[str, Optional[Curve]],
                budget: float, thumbs: Callable[[object], List[List[int]]], corr, stars_of,
-               min_shot: float = 3.5, shot_len: float = 4.5, max_per_subject: int = 4, slow_share: float = 0.3,
+               min_shot: float = 3.5, shot_len: float = 4.5, max_per_subject: int = 4,
                timeline_fps: float = 25.0, min_quality: int = 4, dup_threshold: float = 0.92,
-               groups=PREP_GROUPS, max_shot: float = 6.0, drop_below: int = 3,
-               corrections: Optional[Dict[str, dict]] = None) -> ScenePlan:
-    """Planul unei scene fără vorbire: cadrele pe grupuri, în fiecare subiect de la larg la detaliu (cel mult
-    `max_per_subject`, unghiuri diferite), tăiate pe mișcare, cât încape în `budget` secunde pe timeline. Slow-Mo doar
-    pe cadrele emoționante filmate la 50p+ (viteza = fps timeline / fps clip), cel mult `slow_share`. Restul clipurilor
-    bune devin alternative."""
+               groups=None, max_shot: float = 6.0, drop_below: int = 3,
+               corrections: Optional[Dict[str, dict]] = None, max_props: int = 4,
+               jump_threshold: float = 0.85, people_per_size: int = 6, people_cap: int = 12) -> ScenePlan:
+    """Planul unei scene fără vorbire: cadrele pe grupuri (sau povestea în ordinea filmării), în fiecare subiect
+    mini-secvențe larg → mediu → detaliu, tăiate pe mișcare, cât încape în `budget` secunde pe timeline.
+    Reguli (cererea utilizatorului): niciodată două cadre la rând cu același subiect și aceeași mărime (sau din același
+    unghi); detaliile statice (props) cel mult `max_props` pe moment; racord pe acțiune între cadrele aceleiași acțiuni;
+    capetele unde camera pornește / se oprește tăiate. Slow-Mo NU se pune aici (vezi `apply_slowmo`, pe tot filmul).
+    Restul clipurilor bune devin alternative."""
+    groups = groups or groups_for(moment)
+    story = groups is STORY_GROUPS
     plan = ScenePlan(moment, budget)
     visuals = apply_corrections(visuals, corrections or {})
     usable, info = [], {}
@@ -446,7 +555,7 @@ def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dic
         usable.append(c)
         info[id(c)] = (v,) + group_of(v, groups)
     # fără cadre de locație: cel mai bun cadru larg fără oameni (rochia în cameră, decorul) deschide scena
-    if groups and not any(info[id(c)][1] == groups[0][0] for c in usable):
+    if not story and groups and not any(info[id(c)][1] == groups[0][0] for c in usable):
         wide = [c for c in usable if info[id(c)][0].shot == "wide" and not info[id(c)][0].people
                 and info[id(c)][0].quality >= min_quality]
         for c in sorted(wide, key=lambda c: -info[id(c)][0].quality)[:2]:
@@ -456,11 +565,7 @@ def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dic
 
     def window_for(c, length):
         return action_window(curves.get(c.media.path), c.length_sec, length,
-                             (getattr(c.media, "wow_at", None) if stars_of(c.media) else None))
-
-    def speed_for(c, v):
-        fps = getattr(c.media, "fps", None) or 0.0
-        return round(timeline_fps / fps, 4) if v.emotional and fps >= 47 else 1.0
+                             (getattr(c.media, "wow_at", None) if stars_of(c.media) else None), edge=0.7)
 
     # candidații pe subiect: cei mai buni întâi (stele, calitate, mișcare bună), unghiuri diferite
     by_subject: Dict[str, List] = {}
@@ -476,10 +581,12 @@ def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dic
             w = window_for(c, min(shot_len, c.length_sec))
             ranked.append((stars_of(c.media) * 3 + v.quality + w.score + (2 if v.emotional else 0), c, v, w))
         ranked.sort(key=lambda r: -r[0])
-        # obiectele (rochie, pantofi…): cel mult `max_per_subject`; oamenii în acțiune (machiaj, îmbrăcat…) sunt momente
-        # diferite, nu același obiect: până la dublu, tot din unghiuri diferite
-        cap = max_per_subject * 2 if subj in PEOPLE_SUBJECTS else max_per_subject
-        size_cap = 3 if subj in PEOPLE_SUBJECTS else 2
+        # obiectele (rochie, pantofi…): un singur cadru pe mărime (cel mai bun) — două close-up-uri cu pantofii ar fi
+        # jump cut; oamenii în acțiune (machiaj, îmbrăcat…) sunt momente diferite: până la 6 pe mărime (ordinea le
+        # întrepătrunde cu alte subiecte, deci tot fără jump cut)
+        people = subj in PEOPLE_SUBJECTS
+        cap = people_cap if people else min(max_per_subject, 3)
+        size_cap = people_per_size if people else 1
         chosen: List[Shot] = []
         for _s, c, v, w in ranked:
             if c.length_sec < min_shot:
@@ -487,22 +594,26 @@ def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dic
             if any(_similar(c, o.clip, thumbs, corr) >= dup_threshold for o in chosen):
                 continue                                 # același unghi ca unul deja ales → alternativă
             if sum(1 for o in chosen if o.visual.shot == v.shot) >= size_cap:
-                continue                                 # cel mult 2 (3 la oameni) de aceeași mărime pe subiect
+                continue
             chosen.append(Shot(c, v, w, info[id(c)][1]))
             if len(chosen) >= cap:
                 break
         picked_by_subject[subj] = chosen
 
-    # bugetul: pe rând, câte un cadru din fiecare subiect (cel mai bun), apoi al doilea…, până se umple durata
+    # bugetul: pe rând, câte un cadru din fiecare subiect (cel mai bun), apoi al doilea…; detaliile statice (props)
+    # cel mult `max_props` pe tot momentul
     order = [(gk, gl, s) for gk, gl, subs in groups for s in subs]
     taken: Dict[str, List[Shot]] = {s: [] for _gk, _gl, s in order}
-    used = 0.0
-    rnd = 0
+    used, props, rnd = 0.0, 0, 0
     while used < budget - min_shot / 2:
         added = False
         for _gk, _gl, s in order:
             pool = picked_by_subject.get(s, [])
             if rnd < len(pool) and used < budget - min_shot / 2:
+                if s in PROP_SUBJECTS:
+                    if props >= max_props:
+                        continue
+                    props += 1
                 sh = pool[rnd]
                 taken[s].append(sh)
                 used += sh.window.end - sh.window.start
@@ -511,8 +622,7 @@ def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dic
         if not added:
             break
 
-    # durata rămasă: cadrele cu o mișcare curată de cameră / acțiune țin mai mult (până la `max_shot`), în loc de
-    # mai multe tăieturi
+    # durata rămasă: cadrele cu o mișcare curată de cameră / acțiune țin mai mult (până la `max_shot`)
     if used < budget - 0.5:
         ext = []
         for s in taken:
@@ -530,41 +640,43 @@ def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dic
                 continue
             sh.window, used = w, used + extra
 
-    # Slow-Mo: doar cadrele emoționante 50p+, cel mult `slow_share` din scenă
     all_taken = [sh for s in taken for sh in taken[s]]
-    emo = sorted((sh for sh in all_taken if speed_for(sh.clip, sh.visual) < 1.0),
-                 key=lambda sh: -(stars_of(sh.clip.media) * 3 + sh.visual.quality))
-    for sh in emo[:max(0, int(round(slow_share * len(all_taken))))]:
-        sh.speed = speed_for(sh.clip, sh.visual)
-        # pe timeline bucata ține de 2× mai mult: iau jumătate din material ca durata să rămână aceeași
-        src = min(max_shot * sh.speed, max(min_shot * sh.speed, (sh.window.end - sh.window.start) * sh.speed))
-        sh.window = window_for(sh.clip, min(src, sh.clip.length_sec))
     trims = {}
-    for sh in all_taken:                             # doar cadrele unde o tăietură cade în pornirea / oprirea camerei
-        if sh.window.kind != "camera pornește / se oprește":
+    for sh in all_taken:                             # capetele unde camera pornește / se oprește: tăiate
+        if sh.window.kind not in ("camera pornește / se oprește", "mișcare de cameră (cu o pauză)"):
             continue
         sh.window, t = trim_stops(curves.get(sh.clip.media.path), sh.window, sh.speed, min_shot)
         if t:
             trims[id(sh)] = t
 
-    # ordinea pe V1: grupurile în ordinea cerută; în grup, subiectele în ordinea listei, fiecare larg → mediu → detaliu;
-    # la egalitate, cadrul care continuă direcția camerei celui dinainte
+    # ordinea pe V1: grupurile în ordinea cerută; în grup, subiectele în ordinea listei, fiecare larg → mediu → detaliu
+    # (povestea: în ordinea filmării); apoi fără jump cut-uri
+    out_of_v1: List[Shot] = []
     for gk, gl, subs in groups:
-        for s in subs:
-            shots = sorted(taken.get(s, []), key=lambda sh: (SHOT_ORDER.get(sh.visual.shot, 1), sh.clip.record_sec))
-            for sh in shots:
-                prev = plan.shots[-1] if plan.shots else None
-                why = [f"{SHOTS.get(sh.visual.shot)}", sh.window.kind]
-                if prev and prev.window.direction and prev.window.direction == sh.window.dir_in:
-                    why.append(f"continuă mișcarea spre {prev.window.direction}")
-                if id(sh) in trims:
-                    why.append(f"capătul cu camera oprită tăiat ({trims[id(sh)]})")
-                if sh.speed < 1:
-                    why.append(f"Slow-Mo {sh.speed:.0%} (emoție)")
-                if stars_of(sh.clip.media):
-                    why.append("⭐" * stars_of(sh.clip.media))
-                sh.why = ", ".join(why)
-                plan.shots.append(sh)
+        if story:
+            desired = sorted((sh for s in subs for sh in taken.get(s, [])), key=lambda sh: sh.clip.record_sec)
+        else:
+            desired = [sh for s in subs for sh in sorted(taken.get(s, []), key=lambda sh: (
+                SHOT_ORDER.get(sh.visual.shot, 1), sh.clip.record_sec))]
+        good, bad = order_shots(desired, plan.shots[-1] if plan.shots else None, thumbs, corr, jump_threshold)
+        plan.shots += good
+        out_of_v1 += bad
+    matched = set()
+    for a, b in zip(plan.shots, plan.shots[1:]):
+        if match_action(a, b, curves, min_shot):
+            matched.add(id(b))
+    for k, sh in enumerate(plan.shots):
+        prev = plan.shots[k - 1] if k else None
+        why = [f"{SHOTS.get(sh.visual.shot)}", sh.window.kind]
+        if id(sh) in matched:
+            why.append("racord pe acțiune: gestul continuă din cadrul dinainte")
+        elif prev and prev.window.direction and prev.window.direction == sh.window.dir_in:
+            why.append(f"continuă mișcarea spre {prev.window.direction}")
+        if id(sh) in trims:
+            why.append(f"capătul cu camera oprită tăiat ({trims[id(sh)]})")
+        if stars_of(sh.clip.media):
+            why.append("⭐" * stars_of(sh.clip.media))
+        sh.why = ", ".join(why)
 
     in_v1 = {id(sh.clip) for sh in plan.shots}
     for c in sorted(usable, key=lambda c: c.record_sec):
@@ -572,11 +684,54 @@ def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dic
             continue
         v, gk, gl = info[id(c)]
         w = window_for(c, min(shot_len, c.length_sec))
-        plan.alternatives.append(Shot(c, v, w, gk, why=f"{SUBJECTS.get(v.subject)}, {SHOTS.get(v.shot)}"))
+        extra = " (scos de pe V1: ar fi fost jump cut)" if any(sh.clip is c for sh in out_of_v1) else ""
+        plan.alternatives.append(Shot(c, v, w, gk, why=f"{SUBJECTS.get(v.subject)}, {SHOTS.get(v.shot)}{extra}"))
     total = sum(sh.tl_len for sh in plan.shots)
+    n_props = sum(1 for sh in plan.shots if sh.visual.subject in PROP_SUBJECTS)
     plan.notes.append(f"{moment}: {len(plan.shots)} cadre pe V1 = {total:.0f} s (buget {budget:.0f} s), "
+                      f"{n_props} detalii statice, {len(matched)} racorduri pe acțiune, "
                       f"{len(plan.alternatives)} alternative pe V2, {len(plan.dropped)} lăsate deoparte.")
     return plan
+
+
+SLOW_MOMENT_RE = re.compile(r"first.?look|sedint|foto|photo|dans|dance|vals|waltz", re.I)
+
+
+def apply_slowmo(plans: List[ScenePlan], curves: Dict[str, Optional[Curve]], stars_of, max_total: int = 15,
+                 timeline_fps: float = 25.0, min_shot: float = 3.5, max_shot: float = 6.0,
+                 moment_re=SLOW_MOMENT_RE) -> int:
+    """Slow-Mo pe TOT filmul (cererea utilizatorului): cel mult `max_total` cadre, doar clipuri filmate nativ la 50p+
+    (viteza = fps timeline / fps clip: 50p → 50%, 100p → 25%), doar în momentele emoționante (First Look, ședința foto,
+    dans), niciodată două la rând și nu în primele 2 cadre ale unei scene. Întâi cadrele emoționante, apoi cele cu stele,
+    apoi mirii foarte frumoși. Întoarce câte s-au pus."""
+    cands = []
+    for p in plans:
+        if not moment_re.search(_plain(p.moment)):
+            continue
+        for k, sh in enumerate(p.shots):
+            fps = getattr(sh.clip.media, "fps", None) or 0.0
+            if fps < 47 or k < 2:
+                continue
+            v = sh.visual
+            stars = stars_of(sh.clip.media)
+            if not (v.emotional or stars or (v.quality >= 7 and v.subject in ("couple", "bride", "groom"))):
+                continue
+            cands.append(((v.emotional, stars, v.quality), p, k, sh))
+    n = 0
+    for _key, p, k, sh in sorted(cands, key=lambda c: c[0], reverse=True):
+        if n >= max_total:
+            break
+        near = [p.shots[i] for i in (k - 1, k + 1) if 0 <= i < len(p.shots)]
+        if any(o.speed != 1.0 for o in near):
+            continue                                     # niciodată în cascadă
+        speed = round(timeline_fps / sh.clip.media.fps, 4)
+        src = min(max_shot * speed, max(min_shot * speed, (sh.window.end - sh.window.start) * speed))
+        sh.speed = speed
+        sh.window = action_window(curves.get(sh.clip.media.path), sh.clip.length_sec, min(src, sh.clip.length_sec),
+                                  edge=0.7)
+        sh.why = (sh.why + f", Slow-Mo {speed:.0%} (emoție)").strip(", ")
+        n += 1
+    return n
 
 
 # ---------------------------------------------------------------------------------------------------------------

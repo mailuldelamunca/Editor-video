@@ -10,6 +10,10 @@ Varianta 08 — „🎬 Generează Film Principal (30 min)”: timeline-ul `02_F
    se împarte pe celelalte momente, după cât s-a filmat în ele: întâi vorbirea lor, apoi montaj din cadrele cu stele și
    din tot momentul (cel mult o treime; jumătate dacă altfel filmul iese sub 27 min). Niciun moment nu dispare.
 4. Camerele alternează (Cam A / Cam B…) la capăt de frază, planuri de ~4–10 s; sunetul extern merge continuu dedesubt.
+5. v8.2.0: momentele fără vorbire (Pregătiri, First Look, ședința foto) se montează din analiza vizuală locală
+   (`regie_vizuala.py`): mini-secvențe larg → mediu → detaliu, fără jump cut-uri, cel mult 4 detalii statice pe moment,
+   racord pe acțiune; alternativele pe V2 / V3 dezactivate. Slow-Mo: cel mult 15 cadre în tot filmul. Fără Cross
+   Dissolve și fără duble scoase.
 Fără PyQt și fără faster-whisper aici: modulul intră în EXE și doar pornește procesul de transcriere.
 """
 import difflib
@@ -66,19 +70,26 @@ class FilmOptions:
     fill_seconds: float = 27 * 60.0
     piece_seconds: float = 5.0            # o bucată de montaj
     # v8.1.0: regia (cererea utilizatorului)
-    slowmo: bool = True                   # 50p / 100p fără vorbire, în momentele calme → 25p (50% / 25%)
+    slowmo: bool = True                   # 50p / 100p fără vorbire → viteza = fps timeline / fps clip (50% / 25%)
     slowmo_share: float = 0.3             # cel mult ~30% din bucățile de montaj ale unui moment în Slow-Mo
-    dedupe: bool = True                   # dublele de la Pregătiri: rămâne una
+    slowmo_max: int = 15                  # v8.2.0: cel mult atâtea cadre Slow-Mo în TOT filmul
+    slow_moments: str = r"first.?look|sedint|foto|photo|dans|dance|vals|waltz"   # unde e voie (fără diacritice)
+    timeline_fps: float = 25.0            # timeline-ul e 25p, orice ar fi filmat (cererea utilizatorului)
+    dedupe: bool = False                  # v8.2.0: dublele NU se mai șterg (alege anti-jump-cut-ul)
     dup_threshold: float = 0.92           # cât de asemănătoare (miniaturi) ca să fie aceeași dublă
     dup_gap: float = 120.0                # dublele sunt la cel mult 2 min una de alta
     calm_min_shot: float = 3.5            # în momentele calme niciun cadru sub 3,5 s
     cut_on_action: bool = True            # la mai multe camere: tăietura pe vârful de mișcare
     action_window: float = 1.5            # ... căutat în ±1,5 s
-    transition_frames: int = 5            # Cross Dissolve unde se leagă mișcările de cameră
+    transition_frames: int = 0            # v8.2.0: fără Cross Dissolve (doar tăieturi curate)
     xfade_frames: int = 8                 # crossfade audio pe ambient / muzică
     motion_fps: float = 5.0               # analiza de mișcare: cadre pe secundă
     ai_scores: Optional[Dict[str, int]] = None        # scorul AI pe clip (cale normcase) — alege dubla păstrată
     ai_categories: Optional[Dict[str, str]] = None    # categoria AI pe clip („details”, „venue”… → Slow-Mo)
+    # v8.2.0: regia vizuală (AI local pe cadre) în momentele fără vorbire
+    visuals: Optional[Dict[str, object]] = None       # {cale: regie_vizuala.Visual}; None = fără regie vizuală
+    max_props: int = 4                    # detaliile statice (rochie, pantofi, verighete…) pe moment
+    scene_max_shot: float = 6.0           # un cadru din montajul vizual: cel mult 6 s
 
 
 @dataclass
@@ -737,6 +748,11 @@ def is_church(name: str) -> bool:
 # v8.1.0 — regia: mișcarea din cadru (OpenCV, proces separat), duble, Slow-Mo, tăietura pe mișcare, direcția camerei
 # ---------------------------------------------------------------------------
 
+def _ascii(text: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFD", (text or "").lower()) if not unicodedata.combining(ch))
+
+
+VISUAL_RE = re.compile(r"pregatir|getting.?ready|detali|first.?look|sedint|foto|photo", re.I)   # fără diacritice
 CALM_RE = re.compile(r"preg[aă]tir|detali|props|loca[tț]i|venue|detail|decor|getting.?ready", re.I)  # momente calme
 PREP_RE = re.compile(r"preg[aă]tir|getting.?ready", re.I)               # aici se caută dublele
 SLOW_CATS = ("details", "venue")                                        # categoriile AI bune de Slow-Mo
@@ -859,8 +875,10 @@ def slow_speed(clip: PlacedClip, moment: str, spans_cover: List[Tuple[float, flo
     if not options.slowmo:
         return 1.0
     fps = getattr(clip.media, "fps", None) or 0.0
-    speed = 0.25 if fps >= 95 else 0.5 if fps >= 47 else 1.0
-    if speed == 1.0:
+    if fps < 47:
+        return 1.0
+    speed = round(options.timeline_fps / fps, 4)          # 50p → 0,5; 60p → 0,4167; 100p → 0,25
+    if not re.search(options.slow_moments, _ascii(moment), re.I):   # v8.2.0: doar First Look / ședința foto / dans
         return 1.0
     cat = (options.ai_categories or {}).get(os.path.normcase(clip.media.path), "")
     if not (CALM_RE.search(moment or "") or cat in SLOW_CATS):
@@ -1060,9 +1078,30 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
     slow: List[Piece] = []
     links: List[float] = []
     lines = []
+    scenes = []                                         # v8.2.0: (poziția pe axa mare, ScenePlan)
+    curves: Dict[str, object] = {}
+    corrections: Dict[str, dict] = {}
+    if options.visuals:
+        import regie_vizuala as rv
+        corrections = rv.load_corrections()
+        for v in videos:
+            curves[v.media.path] = rv.Curve.from_motion(motion._d(v))
     for m in others:
         need = alloc.get(m, 0.0)
         if need < 1.0:
+            continue
+        if options.visuals and VISUAL_RE.search(_ascii(m)) and any(v.media.path in options.visuals
+                                                                    for v in by_moment[m]):
+            req = required
+            clips = [v for v in by_moment[m] if subtract([(v.record_sec, v.record_sec + v.length_sec)], req)]
+            sc = rv.scene_plan(m, clips, options.visuals, curves, need, motion.thumbs, _corr, stars_of,
+                               min_shot=options.calm_min_shot, max_shot=options.scene_max_shot,
+                               corrections=corrections, max_props=options.max_props,
+                               timeline_fps=options.timeline_fps)
+            scenes.append((min(v.record_sec for v in clips), sc))
+            on_tl = sum(sh.tl_len for sh in sc.shots)
+            lines.append(f"   {m}: {on_tl / 60:.1f} min, regie vizuală: {len(sc.shots)} cadre, "
+                         f"{len(sc.alternatives)} alternative pe V2+ din {filmed[m] / 60:.1f} min filmate")
             continue
         mine = union(kept_other + church_kept + required + [(p.x, p.y) for p in slow])
         own = subtract(avail[m], mine)
@@ -1081,6 +1120,8 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
             used += y - x
         calm = bool(CALM_RE.search(m))
         slow_ok = _slow_pick(by_moment[m], m, spans_cover, need - used, options)
+        if len(slow) + len(slow_ok) > options.slowmo_max:                   # plafonul pe tot filmul
+            slow_ok = set(list(slow_ok)[:max(0, options.slowmo_max - len(slow))])
         pieces = _montage(by_moment[m], subtract(own, union(speech)), need - used, options.piece_seconds,
                           options.calm_min_shot if calm else 2.0,
                           lambda v, m=m: slow_speed(v, m, spans_cover, options) if id(v) in slow_ok else 1.0,
@@ -1093,6 +1134,16 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
         n_slow = sum(1 for p in pieces if p.speed != 1.0)
         lines.append(f"   {m}: {on_tl / 60:.1f} min" + (f" (vorbire {used / 60:.1f} min)" if used >= 1 else "")
                      + (f", {n_slow} Slow-Mo" if n_slow else "") + f" din {filmed[m] / 60:.1f} min filmate")
+    if scenes:
+        n_old = len(slow)
+        n_sc = rv.apply_slowmo([sc for _x, sc in scenes], curves, stars_of,
+                               max(0, options.slowmo_max - n_old) if options.slowmo else 0, options.timeline_fps,
+                               options.calm_min_shot, options.scene_max_shot,
+                               re.compile(options.slow_moments, re.I))
+        for _x, sc in scenes:
+            notes.append("   " + sc.notes[0])
+        notes.append(f"Slow-Mo: {n_sc + n_old} cadre în tot filmul (cel mult {options.slowmo_max}; doar 50p+ în "
+                     "First Look / ședința foto / dans, niciodată două la rând).")
     if lines:
         notes.append(f"Celelalte momente (cel mult {share:.0%} din fiecare, după cât s-a filmat; vorbirea întâi, "
                      "apoi montaj din cadrele cu stele și din tot momentul):")
@@ -1107,7 +1158,8 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
     kept = subtract(union(required + church_kept + kept_other), slow_iv)
     for n in notes:
         log(n)
-    return {"kept": kept, "slow": sorted(slow, key=lambda p: p.x), "links": links, "yellow": yellow, "notes": notes}
+    return {"kept": kept, "slow": sorted(slow, key=lambda p: p.x), "links": links, "yellow": yellow, "notes": notes,
+            "scenes": sorted(scenes, key=lambda s: s[0])}
 
 
 def choose_intervals(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span], options: FilmOptions,
@@ -1148,6 +1200,7 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
     ch = choose(base, clusters, spans, options, log, motion)
     kept, yellow, notes, slow = ch["kept"], ch["yellow"], ch["notes"], ch["slow"]
     links = ch["links"]
+    scenes = ch.get("scenes", [])
     videos = sorted((it for it in base.items if it.kind == "video"), key=lambda it: (it.record_sec, it.track_index))
     cams = {(it.media.path, it.track_key): it for it in base.items
             if it.kind == "audio" and it.media.file_type == "Video" and it.track_key.startswith("Camera · ")}
@@ -1159,7 +1212,8 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
 
     plan = TimelinePlan(markers=False)
     plan.video_tracks = [VIDEO_TRACK]
-    plan.audio_tracks = [CAMERA_TRACK] + ext_keys + ([SLOW_TRACK] if slow else [])
+    scene_slow = any(sh.speed != 1.0 for _x, sc in scenes for sh in sc.shots)
+    plan.audio_tracks = [CAMERA_TRACK] + ext_keys + ([SLOW_TRACK] if slow or scene_slow else [])
     a_idx = {k: i + 1 for i, k in enumerate(plan.audio_tracks)}
 
     def cut(it: PlacedClip, x: float, y: float, rec: float) -> Optional[PlacedClip]:
@@ -1195,11 +1249,29 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
         return new
 
     use_action = multicam and options.cut_on_action and bool(motion.data)
-    segments = [("n", a, b, None) for a, b in kept] + [("s", p.x, p.y, p) for p in slow]
+    segments = [("n", a, b, None) for a, b in kept] + [("s", p.x, p.y, p) for p in slow] \
+        + [("v", x, x, sc) for x, sc in scenes]
     segments.sort(key=lambda s: s[1])
     cursor, prev_cam, switches, n_links = 0.0, None, 0, 0
     pieces: List[Tuple[str, float, float]] = []
+    n_alt = 0
     for kind, a, b, piece in segments:
+        if kind == "v":                                            # v8.2.0: scena montată din analiza vizuală
+            import regie_vizuala as rv
+            tl = rv.scene_timeline(piece, base, options.xfade_frames, colors.get(piece.moment, "Orange"))
+            for it in tl.items:
+                if it.kind == "video":
+                    if it.track_index >= 2:
+                        n_alt += 1
+                        while len(plan.video_tracks) < it.track_index:
+                            plan.video_tracks.append(rv.ALT_TRACK.format(n=len(plan.video_tracks) + 1))
+                    plan.items.append(replace(it, record_sec=it.record_sec + cursor))
+                else:
+                    plan.items.append(replace(it, record_sec=it.record_sec + cursor, track_index=a_idx[it.track_key]))
+            pieces.append((piece.moment, cursor, tl.total_seconds))
+            prev_cam = None
+            cursor += tl.total_seconds
+            continue
         if kind == "s":                                            # Slow-Mo: viteza în Resolve, sunetul dezactivat
             v, sp = piece.clip, piece.speed
             length = (b - a) / sp
@@ -1278,7 +1350,11 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
     if slow:
         regie.append(f"{len(slow)} bucăți Slow-Mo (50p/100p → 25p, fără vorbire; sunetul lor pe „{SLOW_TRACK}”, "
                      "dezactivat)")
-    if n_links:
+    if scenes:
+        n_slow_sc = sum(1 for _x, sc in scenes for sh in sc.shots if sh.speed != 1.0)
+        regie.append(f"{len(scenes)} momente montate din analiza vizuală ({sum(len(sc.shots) for _x, sc in scenes)} "
+                     f"cadre, {n_slow_sc} Slow-Mo, {n_alt} alternative dezactivate pe V2+)")
+    if n_links and options.transition_frames:
         regie.append(f"{n_links} legături de mișcare a camerei în aceeași direcție (Cross Dissolve "
                      f"{options.transition_frames} cadre)")
     if n_xfade:

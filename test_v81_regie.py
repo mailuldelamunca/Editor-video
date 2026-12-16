@@ -13,6 +13,10 @@ import film_principal as film
 from test_timeline_plan import mk
 from test_drona_durata import check, touch
 
+# comportamentul v8.1.0 (din v8.2.0 implicitele sunt altele: fără duble scoase, fără Cross Dissolve, Slow-Mo doar
+# în First Look / ședință / dans, max 15)
+V81 = dict(dedupe=True, transition_frames=5, slow_moments=".", slowmo_max=999)
+
 T0 = datetime(2026, 6, 25, 11, 0, 0)
 FPS = 5
 
@@ -111,7 +115,7 @@ def run():
     tr = {lav.path: {"duration": 4000, "segments": [seg(off + 2, off + 8, "uite ce frumos e aici")] +
                      [seg(3600 + 5 * k, 3604 + 5 * k, "mulțumim tuturor că ați venit") for k in range(50)]}}
     scores = {os.path.normcase(prep[1].path): 9, os.path.normcase(prep[0].path): 4}
-    opts = film.FilmOptions(target_seconds=8 * 60.0, min_seconds=2 * 60.0, ai_scores=scores,
+    opts = film.FilmOptions(**V81, target_seconds=8 * 60.0, min_seconds=2 * 60.0, ai_scores=scores,
                             ai_categories={os.path.normcase(slow100.path): "details"},   # întâi la Slow-Mo
                             rituals_path=os.path.join(d, "r.json"))
 
@@ -126,7 +130,7 @@ def run():
     keep2, _n = film.drop_duplicates(vids, motion, opts)
     ok &= check("dubla cu stele câștigă", "P_dubla2.mp4" in {v.media.filename for v in keep2})
     prep[2].wow_stars = 0
-    keep3, _n = film.drop_duplicates(vids, motion, film.FilmOptions())
+    keep3, _n = film.drop_duplicates(vids, motion, film.FilmOptions(**V81))
     ok &= check("fără scoruri: rămâne ultima dublă", "P_dubla2.mp4" in {v.media.filename for v in keep3})
 
     print("3. Slow-Mo")
@@ -142,7 +146,7 @@ def run():
     ok &= check("25p → viteză normală", film.slow_speed(bv["R_A0.mp4"], "01_Pregatiri_Mireasa", [], opts) == 1.0)
     ok &= check("50p în alt moment, fără categorie AI → normal",
                 film.slow_speed(bv["P_alt0.mp4"], "07_Restaurant", [], opts) == 1.0)
-    cat = film.FilmOptions(ai_categories={os.path.normcase(prep[3].path): "details"})
+    cat = film.FilmOptions(**V81, ai_categories={os.path.normcase(prep[3].path): "details"})
     ok &= check("categoria AI „details” → Slow-Mo și în alt moment",
                 film.slow_speed(bv["P_alt0.mp4"], "07_Restaurant", [], cat) == 0.5)
 
