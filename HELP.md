@@ -146,10 +146,11 @@ Dacă ai ales clipuri de Început, clipurile ⭐⭐ ale AI-ului nu mai sunt obli
 Panoul **05**. Butonul **„🎬 Generează Film Principal (30 min)”** creează un timeline NOU (implicit `02_Film_Principal_30min`; cele existente nu se ating):
 
 1. Transcrie în română **lavalierele și DJ-ul** (ambientalul nu) cu **Whisper** (faster-whisper, model `large-v3`) pe **placa video**. Rulează separat, prin **Python 3.13** instalat pe PC (nu e în EXE). Nimic nu pleacă de pe PC; transcrierea se ține minte, deci a doua oară merge repede.
-2. Păstrează **blocurile vorbite** (jurăminte, discursuri, toasturi), scoate pauzele și timpii morți dintre ele.
-3. Păstrează **obligatoriu** momentele cheie fără vorbire, recunoscute după nume (dans, vals, tort, artificii, buchet, jartieră) și clipurile **🟡 Cuprins, întregi**, netăiate.
-4. Dacă e prea mult, rămân blocurile vorbite cele mai importante (multe cuvinte, „da”, „promit”, „sănătate”, clipuri cu stele) până la durata aleasă (25–30 min).
-5. Pune totul pe V1, cu **camerele alternând** (Cam A / Cam B…) la capăt de frază, planuri de 4–10 s; sunetul extern merge continuu dedesubt. Folosește sincronizarea din panoul 02.
+2. Păstrează **obligatoriu** momentele cheie fără vorbire, recunoscute după nume (dans, vals, tort, artificii, buchet, jartieră) și clipurile **🟡 Cuprins, întregi**, netăiate.
+3. **Biserica** (momentul cu „biserică / cununie / slujbă / ceremonie” în nume) primește **7 minute** (căsuța „Biserica”), din **momentele principale ale slujbei**, găsite în transcriere după cuvintele preotului. Alegerea **„Cununie”**: *Automat* (ghicește din transcriere), *Ortodoxă / Greco-Catolică* (verighetele, consimțământul, încununarea, Apostolul, Evanghelia, paharul, Dansul lui Isaia, ridicarea cununiilor, „Casă de piatră”, ieșirea) sau *Catolică* (intenția, jurămintele, „Ce Dumnezeu a unit”, verighetele, binecuvântarea, finalul, ieșirea). Cele obligatorii intră sigur; raportul arată fiecare moment cu ✔ găsit / ✘ negăsit. Un moment negăsit îl poți pune de mână cu 🟡 Cuprins.
+4. Butonul **„✏ Cuvintele slujbei”** deschide `ritualuri_cununie.json` (în `%APPDATA%\OrganizareMedia\Varianta08`): frazele după care se recunoaște fiecare moment. Adaugi fraze noi (fără diacritice) și programul le învață; căutarea iartă greșelile mici ale lui Whisper.
+5. **Fiecare celălalt moment primește o parte** din restul duratei, după cât s-a filmat în el: întâi vorbirea lui (toasturi, discursuri), apoi un **montaj** de bucăți de ~5 s, întâi din clipurile cu stele, apoi răspândite pe tot momentul. Cel mult o treime din ce s-a filmat; dacă filmul ar ieși sub 27 de minute, până la jumătate. Niciun moment nu dispare.
+6. Pune totul pe V1, cu **camerele alternând** (Cam A / Cam B…) la capăt de frază, planuri de 4–10 s; sunetul extern merge continuu dedesubt. Cu **o singură cameră** nu are ce alterna: raportul spune asta. Folosește sincronizarea din panoul 02.
 
 La final: raportul și transcrierea în `%LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri\Film_Principal_transcriere.txt` (doar local). Ai nevoie de Python 3.13 cu `faster-whisper`, `nvidia-cublas-cu12` și `nvidia-cudnn-cu12`.
 
@@ -351,10 +352,11 @@ If you picked Start clips, the AI's ⭐⭐ clips are no longer guaranteed: they 
 Panel **05**. The **“🎬 Generează Film Principal (30 min)”** button creates a NEW timeline (by default `02_Film_Principal_30min`; existing ones are never touched):
 
 1. Transcribes the **lavaliers and the DJ** (not the ambient recorder) in Romanian with **Whisper** (faster-whisper, `large-v3`) on the **graphics card**. It runs separately, through **Python 3.13** installed on the PC (not in the EXE). Nothing leaves the PC; the transcript is cached, so the second run is fast.
-2. Keeps the **spoken blocks** (vows, speeches, toasts) and removes the pauses and dead time between them.
-3. Always keeps the key moments without speech, recognized by name (dance, waltz, cake, fireworks, bouquet, garter) and the **🟡 Body clips, whole**, uncut.
-4. If it is too long, the most important spoken blocks stay (many words, “da”, “promit”, “sănătate”, starred clips) up to the chosen length (25–30 min).
-5. Everything goes on V1 with the **cameras alternating** (Cam A / Cam B…) at the end of sentences, 4–10 s shots; the external sound runs continuously underneath. It uses the sync from panel 02.
+2. Always keeps the key moments without speech, recognized by name (dance, waltz, cake, fireworks, bouquet, garter) and the **🟡 Body clips, whole**, uncut.
+3. The **church** (the moment with “biserică / cununie / slujbă / ceremonie” in its name) gets **7 minutes** (the “Biserica” box), made of the **main moments of the service**, found in the transcript by the priest's words. The **“Cununie”** choice: *Automat* (guessed from the transcript), *Orthodox / Greek-Catholic* (rings, consent, crowning, Epistle, Gospel, common cup, Dance of Isaiah, removing the crowns, “Casă de piatră”, exit) or *Catholic* (intentions, vows, “What God has joined”, rings, blessing, ending, exit). The required ones always go in; the report shows each moment as ✔ found / ✘ not found. A moment not found can be added by hand with 🟡 Body.
+4. The **“✏ Cuvintele slujbei”** button opens `ritualuri_cununie.json` (in `%APPDATA%\OrganizareMedia\Varianta08`): the phrases each moment is recognized by. Add new phrases (without diacritics) and the program learns them; the search forgives Whisper's small mistakes.
+5. **Every other moment gets a share** of the remaining length, by how much was filmed in it: first its speech (toasts, speeches), then a **montage** of ~5 s pieces, starred clips first, then spread over the whole moment. At most a third of what was filmed; up to half if the film would end up under 27 minutes. No moment is left out.
+6. Everything goes on V1 with the **cameras alternating** (Cam A / Cam B…) at the end of sentences, 4–10 s shots; the external sound runs continuously underneath. With **a single camera** there is nothing to alternate: the report says so. It uses the sync from panel 02.
 
 At the end: the report and the transcript in `%LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri\Film_Principal_transcriere.txt` (local only). You need Python 3.13 with `faster-whisper`, `nvidia-cublas-cu12` and `nvidia-cudnn-cu12`.
 

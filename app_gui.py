@@ -1241,8 +1241,28 @@ class MainWindow(QMainWindow):
         self.film_model_combo = QComboBox()
         self.film_model_combo.addItems(list(film.MODELS))
         film_layout.addWidget(self.film_model_combo)
-        film_info = QLabel("Transcrie lavalierele și DJ-ul în română, scoate pauzele, păstrează dansul / tortul și 🟡 Cuprins, "
-                           "alternează camerele")
+        film_layout.addSpacing(10)
+        film_layout.addWidget(QLabel("Cununie:"))
+        self.film_ceremony_combo = QComboBox()
+        for key, label in film.CEREMONIES:
+            self.film_ceremony_combo.addItem(label, key)
+        self.film_ceremony_combo.setToolTip("După ce caută momentele slujbei în transcriere (verighetele, încununarea, "
+                                            "Isaia / jurămintele…).\nAutomat = ghicește din cuvintele preotului.")
+        film_layout.addWidget(self.film_ceremony_combo)
+        film_layout.addWidget(QLabel("Biserica:"))
+        self.film_church_spin = QSpinBox()
+        self.film_church_spin.setRange(1, 60)
+        self.film_church_spin.setValue(7)
+        self.film_church_spin.setSuffix(" min")
+        self.film_church_spin.setToolTip("Cât din biserică intră în film: întâi momentele principale ale slujbei.")
+        film_layout.addWidget(self.film_church_spin)
+        self.film_rituals_btn = QPushButton("✏ Cuvintele slujbei")
+        self.film_rituals_btn.setToolTip("Deschide ritualuri_cununie.json: frazele după care se recunoaște fiecare moment "
+                                         "al slujbei.\nPoți adăuga fraze noi (fără diacritice); programul le învață.")
+        self.film_rituals_btn.clicked.connect(self.open_rituals_file)
+        film_layout.addWidget(self.film_rituals_btn)
+        film_info = QLabel("Fiecare moment primește o parte; biserica din momentele slujbei; dansul / tortul și 🟡 Cuprins "
+                           "întregi")
         film_info.setWordWrap(True)
         film_layout.addWidget(film_info, 1)
         self.film_btn = QPushButton("🎬 Generează Film Principal (30 min)")
@@ -2726,6 +2746,16 @@ class MainWindow(QMainWindow):
         self.timeline_thread.start()
 
     # ---------- v8.0.0: Film Principal ----------
+    def open_rituals_file(self):
+        """Creează (dacă lipsește) și deschide lista cu frazele slujbei, în folderul de date al Variantei 08."""
+        film.load_rituals(log=self.log)
+        path = roaming_dir(film.RITUAL_FILE)
+        self.log(f"Cuvintele slujbei: {path}")
+        try:
+            os.startfile(path)
+        except (OSError, AttributeError) as e:
+            QMessageBox.information(self, "Cuvintele slujbei", f"Fișierul este aici:\n{path}\n\n({e})")
+
     def start_film_principal(self):
         if not self.clusters:
             QMessageBox.warning(self, "Atenție", "Scanează mai întâi fișierele (butonul 1).")
@@ -2737,7 +2767,9 @@ class MainWindow(QMainWindow):
         lo, hi = sorted((self.film_min_spin.value(), self.film_max_spin.value()))
         film_options = film.FilmOptions(name=self.film_name_edit.text().strip() or film.FilmOptions.name,
                                         target_seconds=hi * 60.0, min_seconds=lo * 60.0,
-                                        model=self.film_model_combo.currentText())
+                                        model=self.film_model_combo.currentText(),
+                                        church_seconds=self.film_church_spin.value() * 60.0,
+                                        ceremony=self.film_ceremony_combo.currentData() or "auto")
         options = self._timeline_options()
         n_lav = sum(c.lavaliere_count for c in self.clusters)
         n_dj = sum(c.dj_count for c in self.clusters)
@@ -2747,7 +2779,10 @@ class MainWindow(QMainWindow):
                  f"• Transcriu în română {n_lav} fișiere de lavalieră și {n_dj} de DJ (ambientalul nu), cu Whisper "
                  f"„{film_options.model}” pe placa video, prin Python 3.13. Prima dată poate dura mult; apoi e în cache.",
                  "• Nimic nu pleacă de pe PC; transcrierea rămâne doar local.",
-                 "• Păstrez blocurile vorbite, scot pauzele și timpii morți; camerele alternează la capăt de frază.",
+                 f"• Biserica: {self.film_church_spin.value()} min din momentele principale ale slujbei "
+                 f"({self.film_ceremony_combo.currentText()}).",
+                 "• Fiecare moment primește o parte, după cât s-a filmat: vorbirea lui, apoi montaj din cadrele cu stele "
+                 "și din tot momentul. Pauzele și timpii morți se scot; camerele (dacă sunt mai multe) alternează.",
                  "• Momente cheie păstrate obligatoriu: " + (", ".join(key) if key else "niciunul recunoscut după nume") + ".",
                  f"• 🟡 Cuprins: {n_yellow} clipuri, întregi.",
                  f"• Sincronizarea din panoul 02 ({self.tl_sync_combo.currentText()}). Timeline-urile existente nu se ating.",

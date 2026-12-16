@@ -236,15 +236,26 @@ ating). Pas cu pas:
    prin Python 3.13 instalat pe PC, ca EXE-ul să rămână mic. Nimic
    nu pleacă de pe PC. Transcrierea se ține minte: a doua oară
    merge repede.
-2. Păstrează blocurile vorbite (jurăminte, discursuri, toasturi) și
-   scoate pauzele și timpii morți dintre ele.
-3. Păstrează OBLIGATORIU momentele cheie fără vorbire, după nume
+2. Păstrează OBLIGATORIU momentele cheie fără vorbire, după nume
    (dans, vals, tort, artificii, buchet, jartieră) și clipurile
    🟡 Cuprins, ÎNTREGI, netăiate.
-4. Dacă iese prea lung, rămân blocurile vorbite cele mai importante
-   până la durata aleasă (implicit 25–30 min).
+3. Biserica (momentul cu „biserică / cununie / slujbă / ceremonie”
+   în nume) primește 7 minute, din momentele principale ale
+   slujbei, găsite în transcriere după cuvintele preotului.
+   Alegi „Cununie”: Automat, Ortodoxă / Greco-Catolică (verighetele,
+   consimțământul, încununarea, Isaia, „Casă de piatră”, ieșirea…)
+   sau Catolică (intenția, jurămintele, „Ce Dumnezeu a unit”,
+   verighetele, ieșirea…). Raportul arată fiecare moment cu
+   ✔ găsit sau ✘ negăsit. Butonul „✏ Cuvintele slujbei” deschide
+   lista de fraze (ritualuri_cununie.json); poți adăuga fraze noi.
+4. Fiecare celălalt moment primește o parte din film, după cât s-a
+   filmat în el: întâi vorbirea lui, apoi un montaj de bucăți de
+   ~5 s (întâi clipurile cu stele, apoi din tot momentul). Cel mult
+   o treime din ce s-a filmat; jumătate dacă filmul ar ieși sub
+   27 de minute. Niciun moment nu dispare.
 5. Totul pe V1, cu camerele alternând (Cam A / Cam B) la capăt de
    frază, planuri de 4–10 s. Sunetul extern merge continuu dedesubt.
+   Cu o singură cameră nu are ce alterna (raportul spune asta).
 La final vezi raportul; transcrierea e în
 %LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri (doar local).
 Ai nevoie de Python 3.13 cu faster-whisper, nvidia-cublas-cu12 și
@@ -506,16 +517,27 @@ touched). Step by step:
    It runs separately, through Python 3.13 installed on the PC, so
    the EXE stays small. Nothing leaves the PC. The transcript is
    remembered: the second run is fast.
-2. Keeps the spoken blocks (vows, speeches, toasts) and removes the
-   pauses and dead time between them.
-3. ALWAYS keeps the key moments without speech, by name (dance,
+2. ALWAYS keeps the key moments without speech, by name (dance,
    waltz, cake, fireworks, bouquet, garter) and the 🟡 Body clips,
    WHOLE, uncut.
-4. If it is too long, the most important spoken blocks stay, up to
-   the chosen length (25–30 min by default).
+3. The church (the moment with "biserică / cununie / slujbă /
+   ceremonie" in its name) gets 7 minutes, made of the main moments
+   of the service, found in the transcript by the priest's words.
+   You choose "Cununie": Automatic, Orthodox / Greek-Catholic
+   (rings, consent, crowning, Isaiah, "Casă de piatră", exit…) or
+   Catholic (intentions, vows, "What God has joined", rings,
+   exit…). The report shows each moment as ✔ found or ✘ not found.
+   The "✏ Cuvintele slujbei" button opens the phrase list
+   (ritualuri_cununie.json); you can add new phrases.
+4. Every other moment gets a share of the film, by how much was
+   filmed in it: first its speech, then a montage of ~5 s pieces
+   (starred clips first, then from the whole moment). At most a
+   third of what was filmed; half if the film would end up under
+   27 minutes. No moment is left out.
 5. Everything on V1, with the cameras alternating (Cam A / Cam B) at
    the end of sentences, 4–10 s shots. The external sound runs
-   continuously underneath.
+   continuously underneath. With a single camera there is nothing
+   to alternate (the report says so).
 At the end you see the report; the transcript is in
 %LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri (local only).
 You need Python 3.13 with faster-whisper, nvidia-cublas-cu12 and

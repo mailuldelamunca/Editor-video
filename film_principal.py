@@ -4,12 +4,15 @@ Varianta 08 — „🎬 Generează Film Principal (30 min)”: timeline-ul `02_F
 1. Transcrierea (lavaliere + DJ; ambientalul nu) se face SEPARAT, prin Python 3.13 cu faster-whisper pe placa video
    (`transcriere_whisper.py`, proces copil; EXE-ul nu conține Whisper). Rezultatul stă în cache, doar local.
 2. Fiecare frază primește ora ei pe axa timeline-ului mare (`build_plan`, sincronizarea existentă).
-3. Se păstrează: blocurile vorbite (frazele lipite când pauza e sub 1,5 s, cu 0,3 s margine), OBLIGATORIU momentele cheie
-   fără vorbire (după nume: dans, tort, artificii…) și clipurile 🟡 Cuprins (ÎNTREGI, netăiate). Pauzele și timpii morți
-   dintre blocuri se scot. Dacă e prea mult, rămân blocurile vorbite cu scorul cel mai mare, până la durata cerută.
+3. Se păstrează OBLIGATORIU momentele cheie (după nume: dans, tort, artificii…) și clipurile 🟡 Cuprins (ÎNTREGI).
+   Biserica primește `church_seconds` (7 min) din momentele principale ale slujbei, găsite în transcriere după tipul
+   cununiei (ortodoxă / greco-catolică sau catolică; listele în `ritualuri_cununie.json`, completabile). Restul duratei
+   se împarte pe celelalte momente, după cât s-a filmat în ele: întâi vorbirea lor, apoi montaj din cadrele cu stele și
+   din tot momentul (cel mult o treime; jumătate dacă altfel filmul iese sub 27 min). Niciun moment nu dispare.
 4. Camerele alternează (Cam A / Cam B…) la capăt de frază, planuri de ~4–10 s; sunetul extern merge continuu dedesubt.
 Fără PyQt și fără faster-whisper aici: modulul intră în EXE și doar pornește procesul de transcriere.
 """
+import difflib
 import json
 import os
 import queue
@@ -19,12 +22,13 @@ import subprocess
 import sys
 import tempfile
 import threading
+import unicodedata
 from dataclasses import dataclass, replace
 from typing import Callable, Dict, List, Optional, Tuple
 
 from media_organizer import MomentCluster, stars_of, ROLE_BODY, FFPROBE_BIN
 from resolve_timeline import TimelinePlan, PlacedClip, MomentSpan, TimelineError, TimelineCancelled, FFMPEG_BIN
-from app_paths import local_dir
+from app_paths import local_dir, roaming_dir
 
 SPEECH_CATEGORIES = ("Lavaliere", "Recorder_DJ")          # ambientalul nu se transcrie (cererea utilizatorului)
 # momentele cheie fără vorbire, recunoscute după nume: intră obligatoriu, chiar dacă nimeni nu vorbește
@@ -54,6 +58,13 @@ class FilmOptions:
     shot_min: float = 4.0                 # un plan de cameră: între 4 și 10 s, tăiat la capăt de frază
     shot_max: float = 10.0
     shot_shortest: float = 2.0            # nicio tăietură care lasă un plan mai scurt de 2 s
+    church_seconds: float = 7 * 60.0      # biserica: atât, din momentele principale ale slujbei
+    ceremony: str = "auto"                # "auto" / "ortodoxa" (și greco-catolică) / "catolica"
+    rituals_path: Optional[str] = None    # None = ritualuri_cununie.json din %APPDATA%\...\Varianta08
+    montage_share: float = 1 / 3          # din fiecare moment fără destulă vorbire: cel mult o treime din ce s-a filmat
+    montage_share_max: float = 0.5        # ... sau jumătate, dacă altfel filmul iese sub `fill_seconds`
+    fill_seconds: float = 27 * 60.0
+    piece_seconds: float = 5.0            # o bucată de montaj
 
 
 @dataclass
@@ -294,38 +305,489 @@ def _score(a: float, b: float, texts: List[Span], videos: List[PlacedClip]) -> f
     return words / max(1.0, b - a) + 1.5 * hits + (3.0 if starred else 0.0) + min(2.0, (b - a) / 30.0)
 
 
+# ---------------------------------------------------------------------------
+# biserica: momentele slujbei (ortodoxă / greco-catolică sau catolică), căutate în transcriere
+# ---------------------------------------------------------------------------
+
+CHURCH_RE = re.compile(r"biseric|cununi|slujb|ceremon|church|religi", re.I)
+NOT_CHURCH_RE = re.compile(r"civil|primari|starea", re.I)
+CEREMONIES = (("auto", "Automat (după transcriere)"), ("ortodoxa", "Ortodoxă / Greco-Catolică"), ("catolica", "Catolică"))
+RITUAL_FILE = "ritualuri_cununie.json"
+
+
+def _step(key, name, seconds, required, phrases, final=False):
+    d = {"cheie": key, "nume": name, "secunde": seconds, "obligatoriu": required, "fraze": phrases}
+    if final:
+        d["final"] = True
+    return d
+
+
+# Fiecare pas: cuvintele rostite atunci (fără diacritice; căutarea iartă greșelile mici ale lui Whisper), câte secunde
+# intră în film în jurul lor și dacă e obligatoriu. Ordinea din listă = ordinea slujbei = prioritatea celor opționale.
+DEFAULT_RITUALS = {
+    "versiune": 1,
+    "ortodoxa": {
+        "nume": "Cununie religioasă ortodoxă / greco-catolică",
+        "semne": ["isaia dantuieste", "se cununa robul", "se cununa roaba", "se logodeste robul",
+                  "gand bun si nesilit", "marit sa fii mire"],
+        "pasi": [
+            _step("inceput", "Începutul slujbei", 20, False,
+                  ["binecuvantata este imparatia", "binecuvantat este dumnezeul nostru"]),
+            _step("verighete", "Punerea verighetelor (Logodna)", 45, True,
+                  ["se logodeste robul lui dumnezeu", "se logodeste roaba lui dumnezeu", "se logodeste robul",
+                   "se logodeste roaba"]),
+            _step("schimbarea_verighetelor", "Schimbarea verighetelor de nași", 30, False,
+                  ["schimbati verighetele", "schimba verighetele", "schimbati inelele"]),
+            _step("consimtamant", "Întrebarea de consimțământ", 30, True,
+                  ["gand bun si nesilit", "gand bun si nesilita", "nesilit de nimeni", "nesilita de nimeni"]),
+            _step("incununare", "Încununarea", 60, True,
+                  ["se cununa robul lui dumnezeu", "se cununa roaba lui dumnezeu", "se cununa robul", "se cununa roaba",
+                   "cu marire si cu cinste incununeaza", "cu slava si cu cinste incununeaza"]),
+            _step("apostol", "Apostolul (Efeseni)", 20, False,
+                  ["efeseni", "iubiti pe femeile voastre", "barbatilor iubiti"]),
+            _step("evanghelie", "Evanghelia (Nunta din Cana)", 20, False,
+                  ["nunta in cana galileii", "cana galileii"]),
+            _step("pahar", "Paharul comun", 30, False,
+                  ["paharul mantuirii", "paharul mintuirii", "pahar al mantuirii", "pahar de obste", "paharul de obste",
+                   "acest pahar"]),
+            _step("isaia", "Dansul lui Isaia", 60, True,
+                  ["isaia dantuieste", "isaie dantuieste", "sfintilor mucenici"]),
+            _step("ridicare", "Ridicarea cununiilor", 30, False,
+                  ["marit sa fii mire", "marita sa fii mireasa", "ca avraam"]),
+            _step("casa_de_piatra", "Sărutul Evangheliei, „Casă de piatră”", 20, False,
+                  ["casa de piatra", "sarutati sfanta evanghelie", "sarutati crucea"]),
+            _step("iesire", "Ieșirea din biserică (ultimele cadre)", 30, True, [], final=True),
+        ],
+    },
+    "catolica": {
+        "nume": "Cununie religioasă catolică",
+        "semne": ["te iau pe tine", "ce dumnezeu a unit", "primeste acest inel", "la bine si la rau",
+                  "de bunavoie si nesiliti", "fara nicio constrangere"],
+        "pasi": [
+            _step("inceput", "Intrarea și salutul", 20, False,
+                  ["in numele tatalui", "harul domnului nostru"]),
+            _step("lecturi", "Lecturile", 20, False, ["cuvantul domnului", "citire din", "lectura din"]),
+            _step("evanghelie", "Evanghelia", 20, False, ["din sfanta evanghelie", "evanghelia dupa"]),
+            _step("intentie", "Întrebările de intenție", 30, True,
+                  ["ati venit aici fara nicio constrangere", "fara nicio constrangere", "de bunavoie si nesiliti",
+                   "de buna voie si nesiliti"]),
+            _step("juraminte", "Jurămintele", 60, True,
+                  ["te iau pe tine", "iti promit ca iti voi fi credincios", "iti promit ca iti voi fi credincioasa",
+                   "la bine si la rau", "in sanatate si in boala"]),
+            _step("confirmare", "„Ce Dumnezeu a unit…”", 20, True,
+                  ["ce dumnezeu a unit", "ceea ce dumnezeu a unit", "omul sa nu desparta"]),
+            _step("verighete", "Binecuvântarea și punerea verighetelor", 45, True,
+                  ["binecuvanteaza doamne aceste inele", "primeste acest inel", "semn al iubirii si fidelitatii"]),
+            _step("binecuvantare", "Binecuvântarea nupțială", 30, False,
+                  ["binecuvantarea nuptiala", "binecuvanteaza pe acesti miri"]),
+            _step("final", "Rugăciunea și binecuvântarea finală", 20, False, ["tatal nostru", "mergeti in pace"]),
+            _step("iesire", "Ieșirea din biserică (ultimele cadre)", 30, True, [], final=True),
+        ],
+    },
+}
+
+
+def norm_text(text: str) -> str:
+    """Litere mici, fără diacritice și fără semne: „Se cunună” → „se cununa”."""
+    t = unicodedata.normalize("NFKD", (text or "").lower())
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return re.sub(r"[^a-z0-9]+", " ", t).strip()
+
+
+def _merge_rituals(user: dict) -> dict:
+    """Fișierul utilizatorului peste cel implicit: pașii lui rămân, frazele noi din program se adaugă."""
+    out = json.loads(json.dumps(DEFAULT_RITUALS))
+    for kind, data in (user or {}).items():
+        if not isinstance(data, dict) or kind not in out and "pasi" not in data:
+            continue
+        base = out.setdefault(kind, {"nume": kind, "semne": [], "pasi": []})
+        base["nume"] = data.get("nume", base.get("nume", kind))
+        base["semne"] = list(dict.fromkeys(list(data.get("semne", [])) + list(base.get("semne", []))))
+        known = {s["cheie"]: s for s in base["pasi"]}
+        steps = []
+        for s in data.get("pasi", []):
+            if not isinstance(s, dict) or not s.get("cheie"):
+                continue
+            d = known.pop(s["cheie"], {})
+            merged = {**d, **s}
+            merged["fraze"] = list(dict.fromkeys(list(s.get("fraze", [])) + list(d.get("fraze", []))))
+            steps.append(merged)
+        base["pasi"] = steps + list(known.values())
+    return out
+
+
+def load_rituals(path: Optional[str] = None, log: Callable[[str], None] = lambda m: None) -> dict:
+    """`ritualuri_cununie.json` din folderul de date al Variantei 08 (se creează la prima folosire; îl poți completa)."""
+    path = path or roaming_dir(RITUAL_FILE)
+    if not os.path.exists(path):
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(DEFAULT_RITUALS, fh, ensure_ascii=False, indent=1)
+        except OSError:
+            pass
+        return json.loads(json.dumps(DEFAULT_RITUALS))
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            return _merge_rituals(json.load(fh))
+    except (OSError, ValueError) as e:
+        log(f"⚠ {RITUAL_FILE} nu se poate citi ({e}); folosesc lista din program.")
+        return json.loads(json.dumps(DEFAULT_RITUALS))
+
+
+def _windows(spans: List[Span]) -> List[Tuple[float, List[str], int, float]]:
+    """Fiecare frază lipită de următoarea (o formulă poate cădea între două fraze), ca liste de cuvinte normalizate:
+    (ora frazei, cuvintele, câte cuvinte are fraza ei, ora frazei următoare)."""
+    words = [norm_text(s.text).split() for s in spans]
+    out = []
+    for i, s in enumerate(spans):
+        nxt = i + 1 < len(spans)
+        out.append((s.start, words[i] + (words[i + 1] if nxt else []), len(words[i]),
+                    spans[i + 1].start if nxt else s.start))
+    return out
+
+
+# cuvinte care apar peste tot în slujbă: nu deosebesc un moment de altul
+COMMON_WORDS = {"dumnezeu", "dumnezeul", "robul", "roaba", "lui", "nostru", "domnului", "doamne", "este", "sfanta",
+                "sfantul", "pe", "si", "sa", "cu", "in", "de", "al", "a", "ca", "se", "fii", "acest", "aceste"}
+
+
+def _word_ok(a: str, b: str) -> bool:
+    if a == b:
+        return True
+    return len(b) >= 4 and len(a) >= 3 and difflib.SequenceMatcher(None, a, b).ratio() >= 0.75
+
+
+def _find(words: List[str], phrase: str) -> int:
+    """Unde începe fraza în cuvinte (-1 = nicăieri). Cuvânt cu cuvânt: primul și cel mai lung (cel care deosebește
+    momentele) trebuie să se potrivească; fiecare poate avea o greșeală mică de Whisper („cununa” / „cunona”), iar la
+    frazele de 4+ cuvinte unul poate lipsi, fi greșit sau în plus („robul dumnezeu”, „robul lui dumnezeu”)."""
+    p = norm_text(phrase).split()
+    if not p:
+        return -1
+    allow = 1 if len(p) >= 4 else 0
+    key = max(range(len(p)), key=lambda j: (p[j] not in COMMON_WORDS, len(p[j])))  # cel care deosebește („cununa”)
+
+    def rest(k: int, j: int, miss: int) -> bool:
+        if j == len(p):
+            return True
+        if k < len(words) and _word_ok(words[k], p[j]) and rest(k + 1, j + 1, miss):
+            return True
+        if miss >= allow or j == key:
+            return False
+        return (rest(k, j + 1, miss + 1)                                   # un cuvânt lipsă
+                or (k < len(words) and rest(k + 1, j + 1, miss + 1))       # un cuvânt greșit
+                or (k < len(words) and rest(k + 1, j, miss + 1)))          # un cuvânt în plus
+
+    for i in range(len(words)):
+        if _word_ok(words[i], p[0]) and rest(i + 1, 1, 0):
+            return i
+    return -1
+
+
+def _hit(words: List[str], phrase: str) -> bool:
+    return _find(words, phrase) >= 0
+
+
+def find_ritual(spans: List[Span], steps: List[dict]) -> Dict[str, List[float]]:
+    """Pentru fiecare pas al slujbei: orele (pe axa timeline-ului mare) la care s-a rostit una din frazele lui. Din toate
+    potrivirile rămân cele care respectă ORDINEA slujbei (verighetele înaintea încununării, Apostolul înaintea
+    Evangheliei…): o formulă citată mai târziu într-o rugăciune („Cana Galileii”) nu mută momentul."""
+    wins = _windows(spans)
+    cands: List[Tuple[float, int]] = []
+    hits: Dict[int, List[float]] = {}
+    for k, st in enumerate(steps):
+        if st.get("final"):
+            continue
+        times = set()
+        for t, w, n_own, t_next in wins:
+            for ph in st.get("fraze", []):
+                pos = _find(w, ph)
+                if pos >= 0:
+                    times.add(t if pos < n_own else t_next)
+                    break
+        if times:
+            hits[k] = sorted(times)
+            cands += [(t, k) for t in times]
+    cands.sort()
+    # cel mai bun lanț crescător în timp și în ordinea pașilor (obligatoriile cântăresc dublu; la egalitate, mai devreme)
+    best: List[Tuple[float, int]] = []
+    for j, (t, k) in enumerate(cands):
+        w = 2.0 if steps[k].get("obligatoriu") else 1.0
+        score, prev = w, -1
+        for i in range(j):
+            ti, ki = cands[i]
+            if ki < k and ti < t and best[i][0] + w > score + 1e-9:
+                score, prev = best[i][0] + w, i
+        best.append((score - t * 1e-7, prev))
+    found: Dict[str, List[float]] = {}
+    if best:
+        j = max(range(len(best)), key=lambda i: best[i][0])
+        chain = []
+        while j >= 0:
+            chain.append(cands[j])
+            j = best[j][1]
+        chain.reverse()
+        for idx, (t, k) in enumerate(chain):
+            end = chain[idx + 1][0] if idx + 1 < len(chain) else float("inf")
+            found[steps[k]["cheie"]] = [x for x in hits[k] if t <= x < end]
+    return found
+
+
+def guess_ceremony(spans: List[Span], rituals: dict) -> Tuple[str, bool]:
+    """Ortodoxă sau catolică, după formulele rostite. Întoarce (tipul, ghicit sigur)."""
+    wins = _windows(spans)
+    score = {}
+    for kind in ("ortodoxa", "catolica"):
+        signs = rituals.get(kind, {}).get("semne", [])
+        score[kind] = sum(1 for _t, w, _n, _tn in wins if any(_hit(w, s) for s in signs))
+    if score["catolica"] > score["ortodoxa"]:
+        return "catolica", True
+    return "ortodoxa", score["ortodoxa"] > 0
+
+
+def _clock(sec: float) -> str:
+    h, rem = divmod(int(sec), 3600)
+    return f"{h:02d}:{rem // 60:02d}:{rem % 60:02d}"
+
+
+def church_intervals(spans: List[Span], cover: List[Tuple[float, float]], budget: float, ceremony: str,
+                     rituals: dict, blocks: List[Tuple[float, float, List[Span]]], videos: List[PlacedClip]):
+    """Cele `budget` secunde ale bisericii: întâi momentele obligatorii ale slujbei, apoi celelalte în ordine, apoi
+    cele mai importante blocuri vorbite. Întoarce (intervale, notițe)."""
+    lo, hi = cover[0][0], cover[-1][1]
+    here = [s for s in spans if lo - 60 <= s.start <= hi + 60]
+    guessed = ceremony not in ("ortodoxa", "catolica")
+    if guessed:
+        ceremony, sure = guess_ceremony(here, rituals)
+    info = rituals.get(ceremony) or DEFAULT_RITUALS[ceremony]
+    steps = info.get("pasi", [])
+    found = find_ritual(here, steps)
+    title = info.get("nume", ceremony)
+    notes = [f"Biserica: {budget / 60:.1f} min, {title}"
+             + ((" (ghicită din transcriere)" if sure else " (nu am putut-o ghici: aleg ortodoxa)") if guessed
+                else " (aleasă de tine)") + "."]
+    wins: List[Tuple[int, bool, Tuple[float, float]]] = []
+    for order, st in enumerate(steps):
+        secs = float(st.get("secunde", 30))
+        if st.get("final"):
+            w = (max(lo, hi - secs), hi)
+            notes.append(f"   ✔ {st['nume']} — ultimele {secs:.0f} s filmate în biserică")
+        elif st["cheie"] in found:
+            times = found[st["cheie"]]
+            t0 = times[0]
+            last = max(t for t in times if t <= t0 + 1.5 * secs)
+            w = (t0 - 0.25 * secs, max(t0 + 0.75 * secs, min(last + 5.0, t0 + 1.5 * secs)))
+            notes.append(f"   ✔ {st['nume']} — găsit la [{_clock(t0)}] (ora din transcriere)")
+        else:
+            notes.append(f"   ✘ {st['nume']} — negăsit" + (" (îl poți pune de mână cu 🟡 Cuprins)"
+                                                            if st.get("obligatoriu") else ""))
+            continue
+        w2 = intersect([w], cover)
+        if w2:
+            wins.append((order, bool(st.get("obligatoriu")), w2))
+    if not found:
+        notes.append("   Niciun moment al slujbei găsit în transcriere: iau ultimele cadre și cele mai importante "
+                     "bucăți vorbite.")
+    chosen: List[Tuple[float, float]] = []
+    for must in (True, False):
+        for _o, req, w in wins:
+            if req != must:
+                continue
+            extra = total(union(chosen + w)) - total(union(chosen))
+            room = budget - total(union(chosen))
+            if req or extra <= room + 1e-6:
+                chosen += w
+            elif room >= 8.0:                               # bucata opțională scurtată cât mai e loc
+                a, b = w[0]
+                chosen.append((a, min(b, a + room)))
+    if total(union(chosen)) > budget + 1:
+        notes.append(f"   ⚠ Momentele obligatorii ale slujbei au {total(union(chosen)) / 60:.1f} min, peste "
+                     f"{budget / 60:.1f} min: intră toate.")
+    cands = []
+    for a, b, texts in blocks:
+        for x, y in subtract(intersect([(a, b)], cover), union(chosen)):
+            if y - x >= 1.0:
+                cands.append((_score(x, y, texts, videos), x, y))
+    for _s, x, y in sorted(cands, key=lambda c: -c[0]):
+        room = budget - total(union(chosen))
+        if room < 3.0:
+            break
+        if y - x <= room + 1e-6:
+            chosen.append((x, y))
+        elif room >= 8.0:                                   # un bloc lung: doar începutul lui, cât mai e loc
+            chosen.append((x, x + room))
+    return union(chosen), notes
+
+
+# ---------------------------------------------------------------------------
+# ce intră în film: o parte pentru fiecare moment
+# ---------------------------------------------------------------------------
+
+def _water_fill(need: float, caps: Dict[str, float], weights: Dict[str, float]) -> Dict[str, float]:
+    """Împarte `need` proporțional cu `weights`, fără să treacă de `caps`; ce nu încape merge la ceilalți."""
+    out = {k: 0.0 for k in caps}
+    left, active = need, {k for k in caps if caps[k] > 1e-6 and weights.get(k, 0) > 0}
+    while left > 1e-3 and active:
+        w = sum(weights[k] for k in active)
+        give = {k: left * weights[k] / w for k in active}
+        left = 0.0
+        for k in list(active):
+            room = caps[k] - out[k]
+            if give[k] >= room:
+                out[k] = caps[k]
+                left += give[k] - room
+                active.discard(k)
+            else:
+                out[k] += give[k]
+    return out
+
+
+def _montage(clips: List[PlacedClip], avail: List[Tuple[float, float]], need: float, piece: float):
+    """Montajul unui moment fără destulă vorbire: bucăți de ~`piece` s, întâi din clipurile cu stele (în jurul cadrului
+    marcat), apoi răspândite pe tot momentul, ca să se vadă toată povestea."""
+    parts, taken = [], []
+    for v in sorted(clips, key=lambda v: v.record_sec):
+        p = subtract(intersect([(v.record_sec, v.record_sec + v.length_sec)], avail), union(taken))
+        p = [x for x in p if x[1] - x[0] >= 1.0]
+        if p:
+            parts.append((v, p))
+            taken += p
+    if not parts or need < 1.0:
+        return []
+    lens = [total(p) for _v, p in parts]
+    base = [min(L, piece) for L in lens]
+    order = sorted(range(len(parts)), key=lambda i: -stars_of(parts[i][0].media))
+    starred = [i for i in order if stars_of(parts[i][0].media)]
+    rest = [i for i in range(len(parts)) if i not in starred]
+    if sum(base) >= need:
+        pick, got = [], 0.0
+        for i in starred:
+            if got >= need:
+                break
+            pick.append(i)
+            got += base[i]
+        k = 0
+        while got < need and k < len(rest):
+            k += 1
+            sel = sorted({rest[round(j * (len(rest) - 1) / max(1, k - 1))] for j in range(k)}) if k > 1 else \
+                [rest[len(rest) // 2]]
+            got = sum(base[i] for i in pick) + sum(base[i] for i in sel)
+        alloc = {i: base[i] for i in pick}
+        if k:
+            alloc.update({i: base[i] for i in sel})
+        over = sum(alloc.values()) - need
+        if over > 0 and alloc:                             # ultima bucată scurtată, dar nu sub 2 s
+            last = max(alloc, key=lambda i: (i not in starred, alloc[i]))
+            alloc[last] = max(2.0, alloc[last] - over)
+    else:
+        caps = {i: lens[i] for i in range(len(parts))}
+        alloc = {i: base[i] for i in range(len(parts))}
+        extra = _water_fill(need - sum(base), {i: lens[i] - base[i] for i in caps}, {i: lens[i] - base[i] for i in caps})
+        for i, e in extra.items():
+            alloc[i] += e
+    out = []
+    for i, length in alloc.items():
+        v, p = parts[i]
+        a, b = max(p, key=lambda x: x[1] - x[0])
+        at = getattr(v.media, "wow_at", None)
+        center = v.record_sec + (at - v.src_in_sec) if stars_of(v.media) and at is not None else (a + b) / 2
+        length = min(length, b - a)
+        x = min(max(a, center - length / 2), b - length)
+        out.append((x, x + length))
+    return out
+
+
+def is_church(name: str) -> bool:
+    return bool(CHURCH_RE.search(name or "")) and not NOT_CHURCH_RE.search(name or "")
+
+
 def choose_intervals(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span], options: FilmOptions,
                      log: Callable[[str], None] = lambda m: None):
-    """Ce intră în film, pe axa timeline-ului mare. Întoarce (intervale păstrate, clipurile 🟡, notițe)."""
+    """Ce intră în film, pe axa timeline-ului mare: obligatoriu dansul / tortul… și 🟡 Cuprins (întregi), biserica din
+    momentele slujbei (`church_seconds`), iar restul duratei împărțit pe celelalte momente după cât s-a filmat în ele
+    (vorbirea lor întâi, apoi montajul din cele mai bune cadre). Întoarce (intervale păstrate, clipurile 🟡, notițe)."""
     videos = [it for it in base.items if it.kind == "video"]
-    cover = union([(v.record_sec, v.record_sec + v.length_sec) for v in videos])
     key_names = [c.name for c in clusters if not c.is_drone and KEY_MOMENT_RE.search(c.name)]
     key_spans = union([(v.record_sec, v.record_sec + v.length_sec) for v in videos if v.moment in key_names])
     yellow = [v for v in videos if getattr(v.media, "scene_role", "") == ROLE_BODY]
     required = union(key_spans + [(v.record_sec, v.record_sec + v.length_sec) for v in yellow])
-
     blocks = speech_blocks(spans, options)
-    cands = []
-    for a, b, texts in blocks:
-        for x, y in subtract(intersect([(a, b)], cover), required):
-            if y - x >= options.min_block:
-                cands.append((_score(x, y, texts, videos), x, y))
-    budget = options.target_seconds - total(required)
-    chosen, used = [], 0.0
-    for score, x, y in sorted(cands, key=lambda c: -c[0]):
-        if used + (y - x) <= budget + 1e-6:
-            chosen.append((x, y))
+
+    order: List[str] = []
+    by_moment: Dict[str, List[PlacedClip]] = {}
+    for v in sorted(videos, key=lambda v: v.record_sec):
+        if v.moment not in by_moment:
+            order.append(v.moment)
+        by_moment.setdefault(v.moment, []).append(v)
+    cover = {m: union([(v.record_sec, v.record_sec + v.length_sec) for v in by_moment[m]]) for m in order}
+    avail = {m: subtract(cover[m], required) for m in order}
+
+    notes = [f"Vorbire transcrisă (lavaliere + DJ): {len(spans)} fraze în {len(blocks)} blocuri.",
+             f"Obligatorii: {len(key_names)} momente cheie" + (f" ({', '.join(key_names)})" if key_names else "")
+             + f", {len(yellow)} clipuri 🟡 Cuprins întregi — {total(required) / 60:.1f} min."]
+
+    church = [m for m in order if is_church(m) and m not in key_names]
+    church_kept: List[Tuple[float, float]] = []
+    if church:
+        c_cover = union([x for m in church for x in avail[m]])
+        budget = min(options.church_seconds, total(c_cover), options.target_seconds - total(required))
+        if budget < 10.0:
+            notes.append("Biserica nu mai încape: părțile obligatorii umplu deja durata cerută.")
+        else:
+            rituals = load_rituals(options.rituals_path, log)
+            church_kept, c_notes = church_intervals(spans, c_cover, budget, options.ceremony, rituals, blocks, videos)
+            notes += c_notes
+    else:
+        notes.append("Nu am găsit momentul bisericii după nume (biserică / cununie / slujbă / ceremonie): "
+                     "toate momentele se împart la fel.")
+
+    others = [m for m in order if m not in church and m not in key_names and total(avail[m]) >= 1.0]
+    left = options.target_seconds - total(union(required + church_kept))
+    filmed = {m: total(avail[m]) for m in others}
+    share = options.montage_share
+    alloc = _water_fill(max(0.0, left), {m: share * filmed[m] for m in others}, filmed)
+    projected = total(union(required + church_kept)) + sum(alloc.values())
+    if projected < options.fill_seconds - 1 and options.montage_share_max > share:
+        notes.append(f"Cu {share:.0%} din fiecare moment filmul ieșea {projected / 60:.1f} min (sub "
+                     f"{options.fill_seconds / 60:g}): iau până la {options.montage_share_max:.0%} din cadrele bune.")
+        share = options.montage_share_max
+        alloc = _water_fill(max(0.0, left), {m: share * filmed[m] for m in others}, filmed)
+
+    kept_other: List[Tuple[float, float]] = []
+    lines = []
+    for m in others:
+        need = alloc.get(m, 0.0)
+        if need < 1.0:
+            continue
+        mine = union(kept_other + church_kept + required)
+        own = subtract(avail[m], mine)
+        speech, used = [], 0.0
+        cands = []
+        for a, b, texts in blocks:
+            for x, y in intersect([(a, b)], own):
+                if y - x >= options.min_block:
+                    cands.append((_score(x, y, texts, videos), x, y))
+        for _s, x, y in sorted(cands, key=lambda c: -c[0]):
+            room = 0.5 * need - used
+            if room < 3.0:
+                break
+            y = min(y, x + room)
+            speech.append((x, y))
             used += y - x
-    kept = union(required + chosen)
-    speech_total = total(union([(x, y) for _s, x, y in cands]))
-    notes = [f"Vorbire găsită: {len(spans)} fraze în {len(blocks)} blocuri, {speech_total / 60:.1f} min cu imagine; "
-             f"intră {used / 60:.1f} min ({len(chosen)} din {len(cands)} blocuri, cele mai importante).",
-             f"Obligatorii: {len(key_names)} momente cheie fără vorbire"
-             + (f" ({', '.join(key_names)})" if key_names else "") + f", {len(yellow)} clipuri 🟡 Cuprins întregi — "
-             f"{total(required) / 60:.1f} min."]
-    if budget < 0:
+        pieces = _montage(by_moment[m], subtract(own, union(speech)), need - used, options.piece_seconds)
+        got = union(speech + pieces)
+        kept_other += got
+        lines.append(f"   {m}: {total(got) / 60:.1f} min" + (f" (vorbire {used / 60:.1f} min)" if used >= 1 else "")
+                     + f" din {filmed[m] / 60:.1f} min filmate")
+    if lines:
+        notes.append(f"Celelalte momente (cel mult {share:.0%} din fiecare, după cât s-a filmat; vorbirea întâi, "
+                     "apoi montaj din cadrele cu stele și din tot momentul):")
+        notes += lines
+    if total(required) > options.target_seconds:
         notes.append(f"⚠ Doar părțile obligatorii au {total(required) / 60:.1f} min, peste durata cerută "
-                     f"({options.target_seconds / 60:g} min); intră oricum toate, fără blocuri vorbite.")
+                     f"({options.target_seconds / 60:g} min); intră oricum toate.")
+    kept = union(required + church_kept + kept_other)
     for n in notes:
         log(n)
     return kept, yellow, notes
@@ -433,11 +895,17 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
     plan.items = _merge_contiguous(plan.items)
     plan.total_seconds = cursor
     n_v = sum(1 for it in plan.items if it.kind == "video")
+    cams_used = sorted({v.track_key for v in videos})
+    if len(cams_used) == 1:
+        cam_text = (f"o singură cameră ({cams_used[0]}): nu are ce alterna, tăieturile cad între clipuri și la capăt "
+                    "de frază")
+    else:
+        cam_text = f"{switches} schimbări de cameră"
     notes.append(f"Film principal: {cursor / 60:.1f} min din {len(kept)} bucăți, {n_v} planuri video, "
-                 f"{switches} schimbări de cameră; pauzele și timpii morți dintre ele scoși.")
+                 f"{cam_text}; pauzele și timpii morți dintre ele scoși.")
     if cursor < options.min_seconds - 1:
         notes.append(f"⚠ Filmul are doar {cursor / 60:.1f} min (ai cerut {options.min_seconds / 60:g}–"
-                     f"{options.target_seconds / 60:g} min): nu e destulă vorbire cu imagine.")
+                     f"{options.target_seconds / 60:g} min): nu s-a filmat destul în afara părților obligatorii.")
         plan.warnings.append(notes[-1])
     if not spans:
         plan.warnings.append("Nicio frază transcrisă: filmul are doar momentele obligatorii.")

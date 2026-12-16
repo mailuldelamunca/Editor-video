@@ -47,8 +47,72 @@ def vids(plan):
     return [it for it in plan.items if it.kind == "video"]
 
 
+def ritual_checks(d, base, clusters, lav, dj):
+    """Slujba ortodoxă (cu greșeli de Whisper) și catolică pe lavalieră; listele din fișierul utilizatorului."""
+    ok = True
+    ok &= check("fără diacritice", film.norm_text("Se cunună robul lui Dumnezeu!") == "se cununa robul lui dumnezeu")
+    hit = lambda text, ph: film._hit(film.norm_text(text).split(), ph)
+    ok &= check("„se logodește robul” nu e încununarea", not hit("Se logodește robul lui Dumnezeu", "se cununa robul lui dumnezeu"))
+    ok &= check("„vase de piatră” nu e „casă de piatră”", not hit("erau acolo șase vase din piatră", "casa de piatra"))
+    ok &= check("greșeli mici de Whisper iertate", hit("se cunona robu lui Dumnezeu", "se cununa robul lui dumnezeu")
+                and hit("din epistola către Feseni", "efeseni") and hit("Isaie dănțuiește", "isaia dantuieste"))
+    fill = [[60 + 5 * k, 64 + 5 * k, "rugăciune lungă pentru miri " + "cuvânt " * 6] for k in range(96)]
+    ortho = {100: "Binecuvântată este împărțăția Tatălui", 160: "Se logodește robul lui Dumnezeu Andrei",
+             220: "ai gând bun și nesilit de nimeni", 300: "Se cunună roaba lui Dumnezeu", 330: "Se cunona robu lui Dumnezeu",
+             420: "Isaia dănțuiește, Fecioara a avut în pântece", 425: "Isaia dănțuiește",
+             480: "Mărit să fii mire ca Avraam", 520: "casă de piatră"}
+    segs = [x for x in fill if not any(x[0] <= t < x[1] + 1 for t in ortho)] + [[t, t + 4, txt] for t, txt in ortho.items()]
+    tr = {lav.path: {"duration": 1800, "segments": sorted(segs)}, dj.path: {"duration": 1800, "segments": []}}
+    rpath = os.path.join(d, "ritualuri.json")
+    log = []
+    plan = film.build_film_plan(base, clusters, tr, film.FilmOptions(rituals_path=rpath), log=log.append)
+    text = "\n".join(log)
+    ok &= check("fișierul cu cuvintele slujbei se creează", os.path.exists(rpath))
+    ok &= check("ortodoxă ghicită din transcriere", "ortodoxă / greco-catolică (ghicită" in text)
+    for name in ("Punerea verighetelor", "Întrebarea de consimțământ", "Încununarea", "Dansul lui Isaia",
+                 "Ridicarea cununiilor", "Începutul slujbei"):
+        ok &= check(f"găsit: {name}", f"✔ {name}" in text)
+    ok &= check("negăsit: Paharul comun (scris în raport)", "✘ Paharul comun" in text)
+    lav_off = [it for it in base.items if it.media is lav][0]
+    off = lav_off.record_sec - lav_off.src_in_sec
+    cer = [(it.record_sec, it.length_sec) for it in vids(plan) if it.moment == "05_Ceremonie"]
+    dur = sum(l for _r, l in cer)
+    ok &= check(f"biserica are 7 min ({dur / 60:.1f})", 6.9 * 60 < dur < 7.1 * 60)
+    kept, _y, _n = film.choose_intervals(base, clusters, film.spans_on_timeline(base, tr),
+                                         film.FilmOptions(rituals_path=rpath))
+    inside = lambda t: any(a <= t + off <= b for a, b in kept)
+    ok &= check("încununarea, Isaia, verighetele și consimțământul sunt în film",
+                all(inside(t + 2) for t in (160, 220, 300, 420)))
+    # catolică, aleasă de mână, cu frazele adăugate de utilizator
+    import json as _json
+    data = _json.load(open(rpath, encoding="utf-8"))
+    for st in data["catolica"]["pasi"]:
+        if st["cheie"] == "juraminte":
+            st["fraze"].append("ma leg in fata altarului")
+    _json.dump(data, open(rpath, "w", encoding="utf-8"), ensure_ascii=False)
+    cat = {120: "Ați venit aici fără nicio constrângere?", 200: "Eu mă leg în fața altarului",
+           260: "Ce Dumnezeu a unit, omul să nu despartă", 300: "Primește acest inel", 500: "Mergeți în pace"}
+    segs = [x for x in fill if not any(x[0] <= t < x[1] + 1 for t in cat)] + [[t, t + 4, txt] for t, txt in cat.items()]
+    tr = {lav.path: {"duration": 1800, "segments": sorted(segs)}, dj.path: {"duration": 1800, "segments": []}}
+    log = []
+    film.choose_intervals(base, clusters, film.spans_on_timeline(base, tr),
+                          film.FilmOptions(rituals_path=rpath, ceremony="catolica"), log=log.append)
+    text = "\n".join(log)
+    ok &= check("catolică aleasă de tine", "catolică (aleasă de tine)" in text)
+    ok &= check("fraza adăugată de utilizator găsește jurămintele", "✔ Jurămintele" in text)
+    ok &= check("intenția, „ce Dumnezeu a unit”, verighetele, finalul găsite",
+                all(f"✔ {n}" in text for n in ("Întrebările de intenție", "„Ce Dumnezeu a unit…”",
+                                                 "Binecuvântarea și punerea verighetelor", "Rugăciunea și binecuvântarea")))
+    log = []
+    film.choose_intervals(base, clusters, film.spans_on_timeline(base, tr), film.FilmOptions(rituals_path=rpath),
+                          log=log.append)
+    ok &= check("catolică ghicită din transcriere", "catolică (ghicită" in "\n".join(log))
+    return ok
+
+
 def run():
     ok = True
+    os.environ["APPDATA"] = tempfile.mkdtemp()          # fișierul cu cuvintele slujbei nu atinge datele reale
     print("1. intervale")
     ok &= check("union", film.union([(0, 2), (1, 3), (5, 6)]) == [(0, 3), (5, 6)])
     ok &= check("subtract", film.subtract([(0, 10)], [(2, 3), (5, 7)]) == [(0, 2), (3, 5), (7, 10)])
@@ -75,32 +139,40 @@ def run():
     y = [it for it in v if it.media is pause[1]]
     ok &= check("🟡 Cuprins: clipul întreg, netăiat", len(y) == 1 and abs(y[0].length_sec - 120.0) < 1e-6
                 and abs(y[0].src_in_sec) < 1e-6)
-    ok &= check("pauza fără vorbire (în afară de 🟡 și de toast) e scoasă", not any(it.media is pause[2] for it in v))
-    toast = sum(it.length_sec for it in v if it.media is pause[0])
-    ok &= check(f"toastul DJ-ului intră, doar el ({toast:.1f} s)", 6.0 < toast < 7.0)
+    p_len = sum(it.length_sec for it in v if it.moment == "06_Pauza" and it.media is not pause[1])
+    ok &= check(f"momentul fără vorbire primește montaj, cel mult 50% ({p_len:.0f} s din 240)",
+                60 <= p_len <= 120.5 and any(it.media is pause[2] for it in v))
+    toast = [it for it in v if it.media is pause[0] and it.src_in_sec <= 100.5 and it.src_in_sec + it.length_sec >= 105.5]
+    ok &= check("toastul DJ-ului intră (vorbirea momentului, întâi)", bool(toast))
+    ok &= check("niciun moment nu dispare", {it.moment for it in v} == {"05_Ceremonie", "06_Pauza", "08_Dansul_Mirilor"})
     cams = [it.sync_info for it in sorted(v, key=lambda it: it.record_sec) if it.moment == "05_Ceremonie"]
     switches = sum(1 for a, b in zip(cams, cams[1:]) if a != b)
     ok &= check(f"camerele alternează la ceremonie ({switches} schimbări)", switches >= 20)
     shots = [it.length_sec for it in sorted(v, key=lambda it: it.record_sec) if it.moment == "05_Ceremonie"]
     ok &= check("planurile au cel mult 10 s (în afară de capete)", max(shots[1:-1]) <= 10.0 + 1e-6)
     ok &= check("toate pe V1", all(it.track_index == 1 for it in v))
-    ok &= check("pauzele de vorbire scoase: ceremonia ~8 min, nu 10",
-                7.5 * 60 < sum(shots) < 8.5 * 60)
+    ok &= check(f"biserica (ceremonia): 7 min, nu 10 ({sum(shots) / 60:.1f})", 6.9 * 60 < sum(shots) < 7.1 * 60)
     lav_items = [it for it in plan.items if it.kind == "audio" and it.media is lav]
-    ok &= check("sunetul lavalierei continuu sub ceremonie", any(it.length_sec > 400 for it in lav_items))
+    ok &= check("sunetul lavalierei continuu sub ceremonie", any(it.length_sec > 350 for it in lav_items))
     ok &= check("ambientalul e pus pe pista lui (doar netranscris)", any(it.media is amb for it in plan.items))
     ok &= check("durata ≤ ținta", plan.total_seconds <= opts.target_seconds + 1)
     ok &= check("avertisment: sub 25 min", any("doar" in w for w in plan.warnings))
     ok &= check("nicio gaură: planurile video acoperă tot filmul",
                 abs(sum(it.length_sec for it in v) - plan.total_seconds) < 1.0)
 
-    print("4. durată mică: rămân blocurile importante")
+    print("4. durată mică: obligatoriile + cât mai încape")
     small = film.build_film_plan(base, clusters, tr, film.FilmOptions(target_seconds=6 * 60.0, min_seconds=5 * 60.0))
     sv = vids(small)
     ok &= check("obligatoriile rămân chiar peste țintă (dans + 🟡)",
                 abs(sum(it.length_sec for it in sv if it.moment == "08_Dansul_Mirilor") - 182) < 0.5
                 and any(it.media is pause[1] for it in sv))
-    ok &= check("ținta depășită de obligatorii → doar ele", small.total_seconds < 320)
+    ok &= check(f"ținta mică: nu trece de 6 min ({small.total_seconds / 60:.1f})", small.total_seconds <= 6 * 60 + 2)
+    tiny = film.build_film_plan(base, clusters, tr, film.FilmOptions(target_seconds=4 * 60.0, min_seconds=3 * 60.0))
+    ok &= check("ținta depășită de obligatorii → doar ele", tiny.total_seconds < 320
+                and not any(it.moment == "05_Ceremonie" for it in vids(tiny)))
+
+    print("4b. biserica: momentele slujbei")
+    ok &= ritual_checks(d, base, clusters, lav, dj)
 
     print("5. transcrierea (proces separat, Whisper simulat)")
     calls = []
