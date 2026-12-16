@@ -1,5 +1,5 @@
 """
-Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.0.0)
+Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.1.0)
 - Fișierele rămân pe loc pe disc: nu se copiază și nu se mută nimic; în DaVinci Resolve doar se importă.
 - Momentele (inclusiv „00 MOMENTE WOW”) devin Smart Bins în Resolve, din Keywords puse pe fiecare clip și sunet.
 - Culoarea momentului = Clip Color pe clipuri și sunete; clipurile WOW sunt VERZI (Green).
@@ -517,7 +517,23 @@ class FilmThread(QThread):
                     self.progress.emit(f"⚠ {os.path.basename(path)}: {msg}")
             if self._cancel:
                 raise TimelineCancelled()
-            plan = film.build_film_plan(base, self.clusters, transcripts, self.film_options, log=self.progress.emit)
+            motion = film.Motion()                                   # v8.1.0: regia pe mișcare (OpenCV, separat)
+            py = film.find_python()
+            cv = film.check_motion(py) if py else None
+            if cv:
+                paths = film.motion_candidates(base, self.clusters)
+                self.progress.emit(f"OpenCV {cv} în Python 3.13: analizez mișcarea în {len(paths)} clipuri "
+                                   "(prima dată durează câteva minute; apoi e în cache).")
+                mdata = film.run_motion(paths, self.film_options, log=self.progress.emit, cancelled=stop, python_cmd=py)
+                motion = film.Motion(mdata.get("files", {}))
+            else:
+                self.progress.emit("⚠ OpenCV lipsește în Python 3.13: filmul se face fără duble scoase, tăieturi pe "
+                                   "mișcare și legături de direcție. Instalează-l cu: py -3.13 -m pip install "
+                                   "opencv-python-headless")
+            if self._cancel:
+                raise TimelineCancelled()
+            plan = film.build_film_plan(base, self.clusters, transcripts, self.film_options, log=self.progress.emit,
+                                        motion=motion)
             spans = film.spans_on_timeline(base, transcripts)
             text_path = film.write_transcript(plan.notes, spans, os.path.join(plans_dir(), "Film_Principal_transcriere.txt"))
             try:
@@ -744,7 +760,7 @@ class MainWindow(QMainWindow):
         help_btn.clicked.connect(self.show_help)
         header_layout.addWidget(help_btn)
         header_layout.addSpacing(10)
-        version_badge = QLabel("MEDIA WORKFLOW  ·  8.0.0")
+        version_badge = QLabel("MEDIA WORKFLOW  ·  8.1.0")
         version_badge.setObjectName("versionBadge")
         header_layout.addWidget(version_badge)
         main_layout.addLayout(header_layout)
@@ -1379,7 +1395,7 @@ class MainWindow(QMainWindow):
     def show_help(self):
         """Ghidul complet, în română sau engleză."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.0.0")
+        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.1.0")
         dlg.resize(980, 760)
         lay = QVBoxLayout(dlg)
         top = QHBoxLayout()
@@ -2746,6 +2762,16 @@ class MainWindow(QMainWindow):
         self.timeline_thread.start()
 
     # ---------- v8.0.0: Film Principal ----------
+    def _ai_film_hints(self) -> dict:
+        """v8.1.0: scorul și categoria AI pe clip (din recomandările salvate), pentru dublele păstrate și Slow-Mo."""
+        rec = ai_stele.load_recommendations(folder_key(self.src_edit.text()))
+        scores, cats = {}, {}
+        for path, c in (rec.get("clipuri") or {}).items():
+            key = os.path.normcase(path)
+            scores[key] = int(c.get("scor") or 0)
+            cats[key] = ai_stele.norm_category(c.get("categorie"))
+        return {"ai_scores": scores, "ai_categories": cats}
+
     def open_rituals_file(self):
         """Creează (dacă lipsește) și deschide lista cu frazele slujbei, în folderul de date al Variantei 08."""
         film.load_rituals(log=self.log)
@@ -2769,7 +2795,8 @@ class MainWindow(QMainWindow):
                                         target_seconds=hi * 60.0, min_seconds=lo * 60.0,
                                         model=self.film_model_combo.currentText(),
                                         church_seconds=self.film_church_spin.value() * 60.0,
-                                        ceremony=self.film_ceremony_combo.currentData() or "auto")
+                                        ceremony=self.film_ceremony_combo.currentData() or "auto",
+                                        **self._ai_film_hints())
         options = self._timeline_options()
         n_lav = sum(c.lavaliere_count for c in self.clusters)
         n_dj = sum(c.dj_count for c in self.clusters)
@@ -2783,6 +2810,10 @@ class MainWindow(QMainWindow):
                  f"({self.film_ceremony_combo.currentText()}).",
                  "• Fiecare moment primește o parte, după cât s-a filmat: vorbirea lui, apoi montaj din cadrele cu stele "
                  "și din tot momentul. Pauzele și timpii morți se scot; camerele (dacă sunt mai multe) alternează.",
+                 "• Regie (OpenCV în Python 3.13): dublele de la Pregătiri scoase, Slow-Mo la 50p / 100p fără vorbire în "
+                 "momentele calme (sunetul lor dezactivat, pe pista lui), bucăți care încep și se termină în mișcare "
+                 "(minim 3,5 s în momentele calme), tranziții scurte unde se leagă mișcările camerei, crossfade-uri "
+                 "pe ambient.",
                  "• Momente cheie păstrate obligatoriu: " + (", ".join(key) if key else "niciunul recunoscut după nume") + ".",
                  f"• 🟡 Cuprins: {n_yellow} clipuri, întregi.",
                  f"• Sincronizarea din panoul 02 ({self.tl_sync_combo.currentText()}). Timeline-urile existente nu se ating.",
@@ -2903,7 +2934,7 @@ class MainWindow(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("Organizare Media Varianta 08")
-    app.setApplicationVersion("8.0.0")
+    app.setApplicationVersion("8.1.0")
     app.setOrganizationName("Organizare Media Varianta 08")
     apply_light_theme(app)
     window = MainWindow()

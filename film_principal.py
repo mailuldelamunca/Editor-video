@@ -65,6 +65,20 @@ class FilmOptions:
     montage_share_max: float = 0.5        # ... sau jumătate, dacă altfel filmul iese sub `fill_seconds`
     fill_seconds: float = 27 * 60.0
     piece_seconds: float = 5.0            # o bucată de montaj
+    # v8.1.0: regia (cererea utilizatorului)
+    slowmo: bool = True                   # 50p / 100p fără vorbire, în momentele calme → 25p (50% / 25%)
+    slowmo_share: float = 0.3             # cel mult ~30% din bucățile de montaj ale unui moment în Slow-Mo
+    dedupe: bool = True                   # dublele de la Pregătiri: rămâne una
+    dup_threshold: float = 0.92           # cât de asemănătoare (miniaturi) ca să fie aceeași dublă
+    dup_gap: float = 120.0                # dublele sunt la cel mult 2 min una de alta
+    calm_min_shot: float = 3.5            # în momentele calme niciun cadru sub 3,5 s
+    cut_on_action: bool = True            # la mai multe camere: tăietura pe vârful de mișcare
+    action_window: float = 1.5            # ... căutat în ±1,5 s
+    transition_frames: int = 5            # Cross Dissolve unde se leagă mișcările de cameră
+    xfade_frames: int = 8                 # crossfade audio pe ambient / muzică
+    motion_fps: float = 5.0               # analiza de mișcare: cadre pe secundă
+    ai_scores: Optional[Dict[str, int]] = None        # scorul AI pe clip (cale normcase) — alege dubla păstrată
+    ai_categories: Optional[Dict[str, str]] = None    # categoria AI pe clip („details”, „venue”… → Slow-Mo)
 
 
 @dataclass
@@ -207,25 +221,15 @@ def _event_text(ev: dict) -> Optional[str]:
     return None
 
 
-def run_whisper(paths: List[str], options: FilmOptions, log: Callable[[str], None] = lambda m: None,
-                cancelled: Callable[[], bool] = lambda: False, python_cmd: Optional[List[str]] = None,
-                script: Optional[str] = None, work_dir: Optional[str] = None) -> dict:
-    """Pornește transcrierea în Python 3.13 și așteaptă rezultatul. „Anulează” oprește procesul (ce s-a terminat
-    rămâne în cache). Întoarce {"files": {cale: {"duration", "segments"}}, "errors": {...}, "device": ...}."""
-    python_cmd = python_cmd or find_python()
-    if not python_cmd:
-        raise FilmError("Nu găsesc Python 3.13 (cu faster-whisper). Instalează Python 3.13 de pe python.org.")
-    script = script or worker_script()
-    if not os.path.isfile(script):
-        raise FilmError(f"Lipsește scriptul de transcriere: {script}")
-    work_dir = work_dir or local_dir("transcrieri")
+def _run_worker(python_cmd: List[str], script: str, job_data: dict, work_dir: str, event_text: Callable[[dict], Optional[str]],
+                log: Callable[[str], None], cancelled: Callable[[], bool], what: str, fail: str) -> dict:
+    """Pornește un proces Python 3.13 separat (`script job.json rezultat.json`), îi arată progresul (JSON pe stdout) și
+    întoarce rezultatul. „Anulează” oprește procesul; ce s-a terminat rămâne în cache."""
     os.makedirs(work_dir, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="job_", dir=work_dir)
     job, result, errlog = (os.path.join(tmp, n) for n in ("job.json", "rezultat.json", "erori.txt"))
     with open(job, "w", encoding="utf-8") as fh:
-        json.dump({"files": paths, "model": options.model, "language": options.language,
-                   "cache_dir": work_dir, "device": "cuda", "ffmpeg": FFMPEG_BIN, "ffprobe": FFPROBE_BIN},
-                  fh, ensure_ascii=False)
+        json.dump(job_data, fh, ensure_ascii=False)
     with open(errlog, "w", encoding="utf-8") as err:
         proc = subprocess.Popen(python_cmd + ["-I", "-X", "utf8", script, job, result], stdout=subprocess.PIPE,
                                 stderr=err, text=True, encoding="utf-8", errors="replace", env=_child_env(),
@@ -243,7 +247,7 @@ def run_whisper(paths: List[str], options: FilmOptions, log: Callable[[str], Non
             if cancelled():
                 proc.kill()
                 proc.wait()
-                raise TimelineCancelled("Anulat în timpul transcrierii (ce s-a terminat rămâne în cache).")
+                raise TimelineCancelled(f"Anulat în timpul {what} (ce s-a terminat rămâne în cache).")
             try:
                 line = lines.get(timeout=0.5)
             except queue.Empty:
@@ -252,7 +256,7 @@ def run_whisper(paths: List[str], options: FilmOptions, log: Callable[[str], Non
                 finished = True
                 continue
             try:
-                text = _event_text(json.loads(line))
+                text = event_text(json.loads(line))
             except ValueError:
                 text = line.rstrip()
             if text:
@@ -261,11 +265,93 @@ def run_whisper(paths: List[str], options: FilmOptions, log: Callable[[str], Non
     if code != 0 or not os.path.exists(result):
         with open(errlog, encoding="utf-8", errors="replace") as fh:
             tail = fh.read()[-1500:]
-        raise FilmError(f"Transcrierea a eșuat (cod {code}).\n{tail}")
+        raise FilmError(f"{fail} a eșuat (cod {code}).\n{tail}")
     with open(result, encoding="utf-8") as fh:
         data = json.load(fh)
     shutil.rmtree(tmp, ignore_errors=True)
     return data
+
+
+def run_whisper(paths: List[str], options: FilmOptions, log: Callable[[str], None] = lambda m: None,
+                cancelled: Callable[[], bool] = lambda: False, python_cmd: Optional[List[str]] = None,
+                script: Optional[str] = None, work_dir: Optional[str] = None) -> dict:
+    """Pornește transcrierea în Python 3.13 și așteaptă rezultatul. „Anulează” oprește procesul (ce s-a terminat
+    rămâne în cache). Întoarce {"files": {cale: {"duration", "segments"}}, "errors": {...}, "device": ...}."""
+    python_cmd = python_cmd or find_python()
+    if not python_cmd:
+        raise FilmError("Nu găsesc Python 3.13 (cu faster-whisper). Instalează Python 3.13 de pe python.org.")
+    script = script or worker_script()
+    if not os.path.isfile(script):
+        raise FilmError(f"Lipsește scriptul de transcriere: {script}")
+    work_dir = work_dir or local_dir("transcrieri")
+    job = {"files": paths, "model": options.model, "language": options.language, "cache_dir": work_dir,
+           "device": "cuda", "ffmpeg": FFMPEG_BIN, "ffprobe": FFPROBE_BIN}
+    return _run_worker(python_cmd, script, job, work_dir, _event_text, log, cancelled, "transcrierii", "Transcrierea")
+
+
+# --- v8.1.0: analiza de mișcare (OpenCV), tot separat, prin Python 3.13 ---
+
+def motion_script() -> str:
+    root = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(root, "analiza_miscare.py")
+
+
+def check_motion(python_cmd: List[str], timeout: float = 60.0) -> Optional[str]:
+    """Versiunea OpenCV din Python 3.13, sau None dacă lipsește (filmul se face și fără, doar fără regia pe mișcare)."""
+    try:
+        r = subprocess.run(python_cmd + ["-I", "-X", "utf8", "-c", "import cv2, numpy; print(cv2.__version__)"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                           env=_child_env(), creationflags=_no_window())
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def motion_candidates(base: TimelinePlan, clusters: List[MomentCluster]) -> List[str]:
+    """Clipurile de analizat: cele din montaj (nu dansul / tortul și nu 🟡, care intră întregi). Biserica doar la mai
+    multe camere (acolo contează tăietura pe mișcare)."""
+    videos = [it for it in base.items if it.kind == "video"]
+    key = {c.name for c in clusters if not c.is_drone and KEY_MOMENT_RE.search(c.name)}
+    multicam = len({v.track_key for v in videos}) > 1
+    out = []
+    for v in videos:
+        if v.moment in key or getattr(v.media, "scene_role", "") == ROLE_BODY:
+            continue
+        if is_church(v.moment) and not multicam:
+            continue
+        out.append(v.media.path)
+    return sorted(set(out))
+
+
+def _motion_event_text(ev: dict) -> Optional[str]:
+    kind = ev.get("event")
+    if kind == "start":
+        return (f"Analiza de mișcare (OpenCV, pe placa video): {ev.get('files')} clipuri noi"
+                + (f", {ev.get('cached')} din cache" if ev.get("cached") else "") + " ...")
+    if kind == "progress":
+        return f"  mișcare: {ev.get('file')}/{ev.get('files')} clipuri ({ev.get('seconds')} s)"
+    if kind == "error":
+        return f"  ⚠ {ev.get('name', '')} {ev.get('text', '')}".rstrip()
+    if kind == "done":
+        return f"Analiza de mișcare gata: {ev.get('files')} clipuri" + (
+            f", {ev.get('errors')} cu erori." if ev.get("errors") else ".")
+    return None
+
+
+def run_motion(paths: List[str], options: FilmOptions, log: Callable[[str], None] = lambda m: None,
+               cancelled: Callable[[], bool] = lambda: False, python_cmd: Optional[List[str]] = None,
+               script: Optional[str] = None, work_dir: Optional[str] = None) -> dict:
+    """Analiza de mișcare în Python 3.13 (OpenCV). Întoarce {"files": {cale: {...}}, "errors": {...}}."""
+    python_cmd = python_cmd or find_python()
+    if not python_cmd:
+        raise FilmError("Nu găsesc Python 3.13 (cu OpenCV).")
+    script = script or motion_script()
+    if not os.path.isfile(script):
+        raise FilmError(f"Lipsește scriptul de analiză a mișcării: {script}")
+    work_dir = work_dir or local_dir("miscare")
+    job = {"files": paths, "cache_dir": work_dir, "ffmpeg": FFMPEG_BIN, "sample_fps": options.motion_fps}
+    return _run_worker(python_cmd, script, job, work_dir, _motion_event_text, log, cancelled, "analizei de mișcare",
+                       "Analiza de mișcare")
 
 
 # ---------------------------------------------------------------------------
@@ -643,22 +729,206 @@ def _water_fill(need: float, caps: Dict[str, float], weights: Dict[str, float]) 
     return out
 
 
-def _montage(clips: List[PlacedClip], avail: List[Tuple[float, float]], need: float, piece: float):
-    """Montajul unui moment fără destulă vorbire: bucăți de ~`piece` s, întâi din clipurile cu stele (în jurul cadrului
-    marcat), apoi răspândite pe tot momentul, ca să se vadă toată povestea."""
+def is_church(name: str) -> bool:
+    return bool(CHURCH_RE.search(name or "")) and not NOT_CHURCH_RE.search(name or "")
+
+
+# ---------------------------------------------------------------------------
+# v8.1.0 — regia: mișcarea din cadru (OpenCV, proces separat), duble, Slow-Mo, tăietura pe mișcare, direcția camerei
+# ---------------------------------------------------------------------------
+
+CALM_RE = re.compile(r"preg[aă]tir|detali|props|loca[tț]i|venue|detail|decor|getting.?ready", re.I)  # momente calme
+PREP_RE = re.compile(r"preg[aă]tir|getting.?ready", re.I)               # aici se caută dublele
+SLOW_CATS = ("details", "venue")                                        # categoriile AI bune de Slow-Mo
+SLOW_TRACK = "Slow-Mo · sunet (dezactivat)"
+AMBIENT_CATEGORIES = ("Recorder_Ambiental", "Recorder_DJ")              # crossfade-uri doar pe ambient / muzică
+
+
+@dataclass
+class Piece:
+    """O bucată de montaj, pe axa timeline-ului mare (secunde de material); `speed` < 1 = Slow-Mo."""
+    x: float
+    y: float
+    clip: PlacedClip
+    speed: float = 1.0
+    transition: bool = False      # se leagă de bucata dinainte printr-o mișcare de cameră în aceeași direcție
+
+
+class Motion:
+    """Mișcarea măsurată de `analiza_miscare.py` (pe fișier, la `sample_fps`), citită pe axa timeline-ului mare."""
+
+    def __init__(self, data: Optional[Dict[str, dict]] = None):
+        self.data = {os.path.normcase(k): v for k, v in (data or {}).items()}
+        self._median: Dict[str, float] = {}
+
+    def has(self, clip: PlacedClip) -> bool:
+        return os.path.normcase(clip.media.path) in self.data
+
+    def _d(self, clip: PlacedClip) -> Optional[dict]:
+        return self.data.get(os.path.normcase(clip.media.path))
+
+    def _idx(self, d: dict, clip: PlacedClip, t: float) -> int:
+        f = clip.src_in_sec + (t - clip.record_sec)
+        return max(0, min(len(d["motion"]) - 1, int(round(f * d.get("sample_fps", 5)))))
+
+    def level(self, clip: PlacedClip, t0: float, t1: float) -> Optional[float]:
+        """Mișcarea medie în [t0, t1], față de mișcarea obișnuită a clipului (1 = obișnuit, 3 = mult mai mult)."""
+        d = self._d(clip)
+        if not d or not d.get("motion"):
+            return None
+        key = os.path.normcase(clip.media.path)
+        if key not in self._median:
+            m = sorted(d["motion"])
+            self._median[key] = max(1e-4, m[len(m) // 2])
+        i, j = self._idx(d, clip, t0), self._idx(d, clip, t1)
+        seg = d["motion"][i:max(i + 1, j + 1)]
+        return (sum(seg) / len(seg)) / self._median[key]
+
+    def pan(self, clip: PlacedClip, t0: float, t1: float) -> Tuple[float, float]:
+        """Cât s-a deplasat imaginea în [t0, t1] (pixeli din 160; mediană pe 3 ca să nu prindă un salt izolat)."""
+        d = self._d(clip)
+        if not d or not d.get("dx"):
+            return 0.0, 0.0
+        i, j = self._idx(d, clip, t0), self._idx(d, clip, t1)
+
+        def med(xs, k):
+            w = sorted(xs[max(0, k - 1):k + 2])
+            return w[len(w) // 2] if w else 0.0
+        return (sum(med(d["dx"], k) for k in range(i + 1, j + 1)),
+                sum(med(d["dy"], k) for k in range(i + 1, j + 1)))
+
+    def thumbs(self, clip: PlacedClip) -> List[List[int]]:
+        d = self._d(clip)
+        return d.get("thumbs", []) if d else []
+
+
+def pan_direction(dx: float, dy: float, minimum: float = 8.0) -> Optional[str]:
+    """Direcția unei mișcări de cameră rapide („stanga” / „dreapta” / „sus” / „jos”) sau None dacă e mică."""
+    if max(abs(dx), abs(dy)) < minimum:
+        return None
+    if abs(dx) >= abs(dy):
+        return "dreapta" if dx < 0 else "stanga"       # imaginea fuge spre stânga = camera merge spre dreapta
+    return "jos" if dy < 0 else "sus"
+
+
+def _corr(a: List[int], b: List[int]) -> float:
+    n = min(len(a), len(b))
+    if n < 4:
+        return 0.0
+    ma, mb = sum(a[:n]) / n, sum(b[:n]) / n
+    va = sum((x - ma) ** 2 for x in a[:n]) ** 0.5
+    vb = sum((y - mb) ** 2 for y in b[:n]) ** 0.5
+    if va < 1e-6 or vb < 1e-6:
+        return 1.0 if abs(ma - mb) < 8 else 0.0
+    return sum((x - ma) * (y - mb) for x, y in zip(a[:n], b[:n])) / (va * vb)
+
+
+def similarity(motion: Motion, a: PlacedClip, b: PlacedClip) -> float:
+    """Cât de asemănătoare sunt două clipuri (fundal / compoziție): cea mai bună potrivire între miniaturile lor."""
+    ta, tb = motion.thumbs(a), motion.thumbs(b)
+    return max((_corr(x, y) for x in ta for y in tb), default=0.0)
+
+
+def drop_duplicates(clips: List[PlacedClip], motion: Motion, options: FilmOptions) -> Tuple[List[PlacedClip], List[str]]:
+    """Dublele: clipuri la rând (aceeași cameră, la cel mult `dup_gap` s unul de altul) cu aceeași compoziție. Rămâne
+    unul pe grup: cel cu stele, apoi cel cu scorul AI cel mai mare, apoi ultimul. Întoarce (clipurile rămase, notițe)."""
+    scores = options.ai_scores or {}
+    score = lambda v: scores.get(os.path.normcase(v.media.path), 0)
+    groups: List[List[PlacedClip]] = []
+    for v in sorted(clips, key=lambda v: v.record_sec):
+        g = groups[-1] if groups else None
+        if (g and motion.has(v) and motion.has(g[-1]) and v.track_key == g[-1].track_key
+                and v.record_sec - (g[-1].record_sec + g[-1].length_sec) <= options.dup_gap
+                and similarity(motion, g[-1], v) >= options.dup_threshold):
+            g.append(v)
+        else:
+            groups.append([v])
+    keep, notes = [], []
+    for g in groups:
+        best = max(g, key=lambda v: (stars_of(v.media), score(v), v.record_sec))
+        keep.append(best)
+        if len(g) > 1:
+            notes.append(f"{best.media.filename} (din {len(g)} duble: "
+                         + ", ".join(v.media.filename for v in g) + ")")
+    return keep, notes
+
+
+def slow_speed(clip: PlacedClip, moment: str, spans_cover: List[Tuple[float, float]], options: FilmOptions) -> float:
+    """Slow-Mo pentru un clip 50p / 100p fără vorbire, din momentele calme sau din categoriile AI „details / venue”:
+    0,5 (50p → 25p) sau 0,25 (100p → 25p). 1 = viteză normală."""
+    if not options.slowmo:
+        return 1.0
+    fps = getattr(clip.media, "fps", None) or 0.0
+    speed = 0.25 if fps >= 95 else 0.5 if fps >= 47 else 1.0
+    if speed == 1.0:
+        return 1.0
+    cat = (options.ai_categories or {}).get(os.path.normcase(clip.media.path), "")
+    if not (CALM_RE.search(moment or "") or cat in SLOW_CATS):
+        return 1.0
+    if intersect([(clip.record_sec, clip.record_sec + clip.length_sec)], spans_cover):
+        return 1.0                                       # are vorbire: rămâne la viteza reală
+    return speed
+
+
+def _slow_pick(clips: List[PlacedClip], moment: str, spans_cover: List[Tuple[float, float]], need: float,
+               options: FilmOptions) -> set:
+    """Care clipuri ale momentului pot fi Slow-Mo: cel mult `slowmo_share` din bucățile de montaj, întâi cele cu
+    categoria AI „details / venue”, apoi cele cu stele și cu scorul AI cel mai mare (ca filmul să nu fie tot încetinit)."""
+    cand = [v for v in clips if slow_speed(v, moment, spans_cover, options) < 1.0]
+    if not cand:
+        return set()
+    cats, scores = options.ai_categories or {}, options.ai_scores or {}
+    key = lambda v: (cats.get(os.path.normcase(v.media.path), "") in SLOW_CATS, stars_of(v.media),
+                     scores.get(os.path.normcase(v.media.path), 0))
+    n = max(1, int(round(options.slowmo_share * need / max(1.0, options.piece_seconds))))
+    return {id(v) for v in sorted(cand, key=key, reverse=True)[:n]}
+
+
+def _window(clip: PlacedClip, a: float, b: float, length: float, motion: Motion, prev_dir: Optional[str],
+            target: float) -> Tuple[float, bool]:
+    """Unde începe bucata de `length` s de material în [a, b]: începutul și sfârșitul în mișcare (nu pe cadre statice),
+    aproape de `target` (cadrul marcat / mijlocul), iar dacă bucata dinainte se termină cu o panoramare, de preferință
+    începând cu o panoramare în aceeași direcție. Întoarce (început, s-a legat direcția)."""
+    lo, hi = a, max(a, b - length)
+    if not motion.has(clip) or hi - lo < 0.2:
+        return min(max(lo, target - length / 2), hi), False
+    best, best_x, matched = None, lo, False
+    edge = min(0.6, length / 3)
+    steps = max(1, int((hi - lo) / 0.2))
+    for k in range(steps + 1):
+        x = lo + (hi - lo) * k / steps
+        s0 = motion.level(clip, x, x + edge) or 0.0
+        s1 = motion.level(clip, x + length - edge, x + length) or 0.0
+        score = min(s0, s1) + 0.25 * (s0 + s1) - 0.6 * abs((x + length / 2) - target) / max(1.0, b - a)
+        match = bool(prev_dir) and pan_direction(*motion.pan(clip, x, x + edge)) == prev_dir
+        if match:
+            score += 1.5
+        if best is None or score > best:
+            best, best_x, matched = score, x, match
+    return best_x, matched
+
+
+def _montage(clips: List[PlacedClip], avail: List[Tuple[float, float]], need: float, piece: float,
+             min_piece: float = 2.0, speed_of: Callable[[PlacedClip], float] = lambda v: 1.0,
+             motion: Optional[Motion] = None) -> List[Piece]:
+    """Montajul unui moment fără destulă vorbire: bucăți de ~`piece` s PE TIMELINE, întâi din clipurile cu stele (în
+    jurul cadrului marcat), apoi răspândite pe tot momentul. Un clip Slow-Mo dă de 2× (4×) mai mult timp pe timeline
+    din același material. Cu mișcarea măsurată: bucățile încep și se termină în mișcare și se leagă panoramările."""
+    motion = motion or Motion()
     parts, taken = [], []
     for v in sorted(clips, key=lambda v: v.record_sec):
         p = subtract(intersect([(v.record_sec, v.record_sec + v.length_sec)], avail), union(taken))
-        p = [x for x in p if x[1] - x[0] >= 1.0]
-        if p:
-            parts.append((v, p))
+        p = [x for x in p if x[1] - x[0] >= 0.5]
+        sp = speed_of(v)
+        if p and total(p) / sp >= min(min_piece, 1.0) and max(y - x for x, y in p) / sp >= min_piece - 1e-6:
+            parts.append((v, p, sp))
             taken += p
     if not parts or need < 1.0:
         return []
-    lens = [total(p) for _v, p in parts]
+    lens = [max(y - x for x, y in p) / sp for _v, p, sp in parts]          # pe timeline, în bucata cea mai lungă
     base = [min(L, piece) for L in lens]
-    order = sorted(range(len(parts)), key=lambda i: -stars_of(parts[i][0].media))
-    starred = [i for i in order if stars_of(parts[i][0].media)]
+    starred = sorted((i for i in range(len(parts)) if stars_of(parts[i][0].media)),
+                     key=lambda i: -stars_of(parts[i][0].media))
     rest = [i for i in range(len(parts)) if i not in starred]
     if sum(base) >= need:
         pick, got = [], 0.0
@@ -667,52 +937,74 @@ def _montage(clips: List[PlacedClip], avail: List[Tuple[float, float]], need: fl
                 break
             pick.append(i)
             got += base[i]
+        sel: List[int] = []
         k = 0
         while got < need and k < len(rest):
             k += 1
             sel = sorted({rest[round(j * (len(rest) - 1) / max(1, k - 1))] for j in range(k)}) if k > 1 else \
                 [rest[len(rest) // 2]]
             got = sum(base[i] for i in pick) + sum(base[i] for i in sel)
-        alloc = {i: base[i] for i in pick}
-        if k:
-            alloc.update({i: base[i] for i in sel})
+        alloc = {i: base[i] for i in pick + sel}
         over = sum(alloc.values()) - need
-        if over > 0 and alloc:                             # ultima bucată scurtată, dar nu sub 2 s
+        if over > 0 and alloc:                             # ultima bucată scurtată, dar nu sub minimul cadrului
             last = max(alloc, key=lambda i: (i not in starred, alloc[i]))
-            alloc[last] = max(2.0, alloc[last] - over)
+            alloc[last] = max(min_piece, alloc[last] - over)
     else:
-        caps = {i: lens[i] for i in range(len(parts))}
         alloc = {i: base[i] for i in range(len(parts))}
-        extra = _water_fill(need - sum(base), {i: lens[i] - base[i] for i in caps}, {i: lens[i] - base[i] for i in caps})
-        for i, e in extra.items():
+        room = {i: lens[i] - base[i] for i in range(len(parts))}
+        for i, e in _water_fill(need - sum(base), room, room).items():
             alloc[i] += e
-    out = []
-    for i, length in alloc.items():
-        v, p = parts[i]
+    out: List[Piece] = []
+    prev_dir: Optional[str] = None
+    for i in sorted(alloc, key=lambda i: parts[i][0].record_sec):
+        v, p, sp = parts[i]
         a, b = max(p, key=lambda x: x[1] - x[0])
         at = getattr(v.media, "wow_at", None)
-        center = v.record_sec + (at - v.src_in_sec) if stars_of(v.media) and at is not None else (a + b) / 2
-        length = min(length, b - a)
-        x = min(max(a, center - length / 2), b - length)
-        out.append((x, x + length))
+        target = v.record_sec + (at - v.src_in_sec) if stars_of(v.media) and at is not None else (a + b) / 2
+        src_len = min(alloc[i] * sp, b - a)
+        x, matched = _window(v, a, b, src_len, motion, prev_dir, target)
+        out.append(Piece(x, x + src_len, v, sp, matched))
+        edge = min(0.6, src_len / 3)
+        prev_dir = pan_direction(*motion.pan(v, x + src_len - edge, x + src_len))
     return out
 
 
-def is_church(name: str) -> bool:
-    return bool(CHURCH_RE.search(name or "")) and not NOT_CHURCH_RE.search(name or "")
+def action_cut(cut: float, lo: float, hi: float, level: Callable[[float], Optional[float]],
+               window: float = 1.5) -> float:
+    """Tăietura pe mișcare (la mai multe camere): în ±`window` s în jurul tăieturii, vârful de mișcare (o mână
+    ridicată, o întoarcere, un pas). Rămâne pe loc dacă nu se mișcă nimic sau dacă nu e un vârf clar."""
+    best_t, best_v, vals = cut, None, []
+    t = max(lo, cut - window)
+    while t <= min(hi, cut + window) + 1e-6:
+        v = level(t)
+        if v is not None:
+            vals.append(v)
+            if best_v is None or v > best_v:
+                best_t, best_v = t, v
+        t += 0.2
+    if best_v is None or len(vals) < 3:
+        return cut
+    vals.sort()
+    if best_v < 1.2 or best_v < 1.4 * vals[len(vals) // 2]:     # nemișcat sau fără vârf: tăietura rămâne
+        return cut
+    return best_t
 
 
-def choose_intervals(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span], options: FilmOptions,
-                     log: Callable[[str], None] = lambda m: None):
+def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span], options: FilmOptions,
+           log: Callable[[str], None] = lambda m: None, motion: Optional[Motion] = None) -> dict:
     """Ce intră în film, pe axa timeline-ului mare: obligatoriu dansul / tortul… și 🟡 Cuprins (întregi), biserica din
     momentele slujbei (`church_seconds`), iar restul duratei împărțit pe celelalte momente după cât s-a filmat în ele
-    (vorbirea lor întâi, apoi montajul din cele mai bune cadre). Întoarce (intervale păstrate, clipurile 🟡, notițe)."""
+    (vorbirea lor întâi, apoi montajul din cele mai bune cadre: fără duble, Slow-Mo, tăiat pe mișcare).
+    Întoarce {"kept": intervale la viteză normală, "slow": bucățile Slow-Mo, "links": începuturile legate prin
+    direcția camerei, "yellow", "notes"}."""
+    motion = motion or Motion()
     videos = [it for it in base.items if it.kind == "video"]
     key_names = [c.name for c in clusters if not c.is_drone and KEY_MOMENT_RE.search(c.name)]
     key_spans = union([(v.record_sec, v.record_sec + v.length_sec) for v in videos if v.moment in key_names])
     yellow = [v for v in videos if getattr(v.media, "scene_role", "") == ROLE_BODY]
     required = union(key_spans + [(v.record_sec, v.record_sec + v.length_sec) for v in yellow])
     blocks = speech_blocks(spans, options)
+    spans_cover = union([(s.start, s.end) for s in spans])
 
     order: List[str] = []
     by_moment: Dict[str, List[PlacedClip]] = {}
@@ -743,6 +1035,16 @@ def choose_intervals(base: TimelinePlan, clusters: List[MomentCluster], spans: L
                      "toate momentele se împart la fel.")
 
     others = [m for m in order if m not in church and m not in key_names and total(avail[m]) >= 1.0]
+    dup_notes: List[str] = []
+    if options.dedupe and motion.data:
+        for m in others:
+            if PREP_RE.search(m):
+                kept_clips, dn = drop_duplicates(by_moment[m], motion, options)
+                if dn:
+                    by_moment[m] = kept_clips
+                    avail[m] = subtract(union([(v.record_sec, v.record_sec + v.length_sec) for v in kept_clips]),
+                                        required)
+                    dup_notes += [f"   {m}: {n}" for n in dn]
     left = options.target_seconds - total(union(required + church_kept))
     filmed = {m: total(avail[m]) for m in others}
     share = options.montage_share
@@ -755,12 +1057,14 @@ def choose_intervals(base: TimelinePlan, clusters: List[MomentCluster], spans: L
         alloc = _water_fill(max(0.0, left), {m: share * filmed[m] for m in others}, filmed)
 
     kept_other: List[Tuple[float, float]] = []
+    slow: List[Piece] = []
+    links: List[float] = []
     lines = []
     for m in others:
         need = alloc.get(m, 0.0)
         if need < 1.0:
             continue
-        mine = union(kept_other + church_kept + required)
+        mine = union(kept_other + church_kept + required + [(p.x, p.y) for p in slow])
         own = subtract(avail[m], mine)
         speech, used = [], 0.0
         cands = []
@@ -775,26 +1079,48 @@ def choose_intervals(base: TimelinePlan, clusters: List[MomentCluster], spans: L
             y = min(y, x + room)
             speech.append((x, y))
             used += y - x
-        pieces = _montage(by_moment[m], subtract(own, union(speech)), need - used, options.piece_seconds)
-        got = union(speech + pieces)
-        kept_other += got
-        lines.append(f"   {m}: {total(got) / 60:.1f} min" + (f" (vorbire {used / 60:.1f} min)" if used >= 1 else "")
-                     + f" din {filmed[m] / 60:.1f} min filmate")
+        calm = bool(CALM_RE.search(m))
+        slow_ok = _slow_pick(by_moment[m], m, spans_cover, need - used, options)
+        pieces = _montage(by_moment[m], subtract(own, union(speech)), need - used, options.piece_seconds,
+                          options.calm_min_shot if calm else 2.0,
+                          lambda v, m=m: slow_speed(v, m, spans_cover, options) if id(v) in slow_ok else 1.0,
+                          motion)
+        normal = [(p.x, p.y) for p in pieces if p.speed == 1.0]
+        slow += [p for p in pieces if p.speed != 1.0]
+        links += [p.x for p in pieces if p.transition and p.speed == 1.0]
+        kept_other += union(speech + normal)
+        on_tl = used + sum((p.y - p.x) / p.speed for p in pieces)
+        n_slow = sum(1 for p in pieces if p.speed != 1.0)
+        lines.append(f"   {m}: {on_tl / 60:.1f} min" + (f" (vorbire {used / 60:.1f} min)" if used >= 1 else "")
+                     + (f", {n_slow} Slow-Mo" if n_slow else "") + f" din {filmed[m] / 60:.1f} min filmate")
     if lines:
         notes.append(f"Celelalte momente (cel mult {share:.0%} din fiecare, după cât s-a filmat; vorbirea întâi, "
                      "apoi montaj din cadrele cu stele și din tot momentul):")
         notes += lines
+    if dup_notes:
+        notes.append(f"Duble scoase (aceeași compoziție, la rând): rămâne cea cu stele / scorul AI cel mai bun / ultima:")
+        notes += dup_notes
     if total(required) > options.target_seconds:
         notes.append(f"⚠ Doar părțile obligatorii au {total(required) / 60:.1f} min, peste durata cerută "
                      f"({options.target_seconds / 60:g} min); intră oricum toate.")
-    kept = union(required + church_kept + kept_other)
+    slow_iv = union([(p.x, p.y) for p in slow])
+    kept = subtract(union(required + church_kept + kept_other), slow_iv)
     for n in notes:
         log(n)
-    return kept, yellow, notes
+    return {"kept": kept, "slow": sorted(slow, key=lambda p: p.x), "links": links, "yellow": yellow, "notes": notes}
 
 
-def _cuts(a: float, b: float, ends: List[float], options: FilmOptions) -> List[Tuple[float, float]]:
-    """Împarte [a, b] în planuri de shot_min–shot_max, tăiate la capăt de frază când se poate."""
+def choose_intervals(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span], options: FilmOptions,
+                     log: Callable[[str], None] = lambda m: None):
+    """Ca `choose`, dar întoarce doar (toate intervalele păstrate — și cele Slow-Mo —, clipurile 🟡, notițe)."""
+    ch = choose(base, clusters, spans, options, log)
+    return union(ch["kept"] + [(p.x, p.y) for p in ch["slow"]]), ch["yellow"], ch["notes"]
+
+
+def _cuts(a: float, b: float, ends: List[float], options: FilmOptions,
+          adjust: Optional[Callable[[float, float, float], float]] = None) -> List[Tuple[float, float]]:
+    """Împarte [a, b] în planuri de shot_min–shot_max, tăiate la capăt de frază când se poate; cu `adjust`
+    (mai multe camere + mișcarea măsurată), tăietura se mută pe vârful de mișcare din jur."""
     shots, t = [], a
     while b - t > 1e-6:
         if b - t <= options.shot_max or b - t < options.shot_min + options.shot_shortest:
@@ -802,6 +1128,9 @@ def _cuts(a: float, b: float, ends: List[float], options: FilmOptions) -> List[T
             break
         good = [e for e in ends if t + options.shot_min <= e <= t + options.shot_max and b - e >= options.shot_shortest]
         cut = good[-1] if good else t + options.shot_max
+        if adjust is not None:
+            cut = adjust(cut, t + options.shot_shortest, min(b - options.shot_shortest,
+                                                              t + options.shot_max + options.action_window))
         if b - cut < options.shot_shortest:
             cut = b
         shots.append((t, cut))
@@ -810,10 +1139,15 @@ def _cuts(a: float, b: float, ends: List[float], options: FilmOptions) -> List[T
 
 
 def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcripts: Dict[str, dict],
-                    options: FilmOptions, log: Callable[[str], None] = lambda m: None) -> TimelinePlan:
-    """Planul timeline-ului `02_Film_Principal_30min` (pe V1, camerele alternând; sunetul extern continuu)."""
+                    options: FilmOptions, log: Callable[[str], None] = lambda m: None,
+                    motion: Optional[Motion] = None) -> TimelinePlan:
+    """Planul timeline-ului `02_Film_Principal_30min` (pe V1, camerele alternând; sunetul extern continuu; Slow-Mo cu
+    sunetul camerei pe pista lui, dezactivat; tranziții scurte unde se leagă mișcările de cameră)."""
+    motion = motion or Motion()
     spans = spans_on_timeline(base, transcripts)
-    kept, yellow, notes = choose_intervals(base, clusters, spans, options, log)
+    ch = choose(base, clusters, spans, options, log, motion)
+    kept, yellow, notes, slow = ch["kept"], ch["yellow"], ch["notes"], ch["slow"]
+    links = ch["links"]
     videos = sorted((it for it in base.items if it.kind == "video"), key=lambda it: (it.record_sec, it.track_index))
     cams = {(it.media.path, it.track_key): it for it in base.items
             if it.kind == "audio" and it.media.file_type == "Video" and it.track_key.startswith("Camera · ")}
@@ -821,10 +1155,11 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
     ext_keys = [k for k in base.audio_tracks if not k.startswith("Camera · ")]
     ends = sorted(s.end + options.pad for s in spans)
     colors = {m.name: m.color for m in base.moments}
+    multicam = len({v.track_key for v in videos}) > 1
 
     plan = TimelinePlan(markers=False)
     plan.video_tracks = [VIDEO_TRACK]
-    plan.audio_tracks = [CAMERA_TRACK] + ext_keys
+    plan.audio_tracks = [CAMERA_TRACK] + ext_keys + ([SLOW_TRACK] if slow else [])
     a_idx = {k: i + 1 for i, k in enumerate(plan.audio_tracks)}
 
     def cut(it: PlacedClip, x: float, y: float, rec: float) -> Optional[PlacedClip]:
@@ -833,22 +1168,59 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
             return None
         return replace(it, record_sec=rec + (xs - x), src_in_sec=it.src_in_sec + (xs - it.record_sec), length_sec=xe - xs)
 
-    def place_video(it: PlacedClip, x: float, y: float, rec: float, info: str) -> None:
+    def place_video(it: PlacedClip, x: float, y: float, rec: float, info: str, transition: bool = False) -> None:
         vc = cut(it, x, y, rec)
         if vc is None:
             return
-        plan.items.append(replace(vc, track_key=VIDEO_TRACK, track_index=1, sync_info=info, link_key=""))
+        plan.items.append(replace(vc, track_key=VIDEO_TRACK, track_index=1, sync_info=info, link_key="",
+                                  transition_frames=options.transition_frames if transition else 0))
         cam = cams.get((it.media.path, f"Camera · {it.track_key}"))
         if cam is not None:
             ac = cut(cam, x, y, rec)
             if ac is not None:
                 plan.items.append(replace(ac, track_key=CAMERA_TRACK, track_index=a_idx[CAMERA_TRACK], link_key=""))
 
-    cursor, prev_cam, switches = 0.0, None, 0
+    def level(t: float) -> Optional[float]:
+        vals = [motion.level(v, t - 0.2, t + 0.2) for v in videos
+                if v.record_sec <= t < v.record_sec + v.length_sec]
+        vals = [x for x in vals if x is not None]
+        return max(vals) if vals else None
+
+    action_cuts = [0]
+
+    def adjust(c: float, lo: float, hi: float) -> float:
+        new = action_cut(c, lo, hi, level, options.action_window)
+        if abs(new - c) > 0.05:
+            action_cuts[0] += 1
+        return new
+
+    use_action = multicam and options.cut_on_action and bool(motion.data)
+    segments = [("n", a, b, None) for a, b in kept] + [("s", p.x, p.y, p) for p in slow]
+    segments.sort(key=lambda s: s[1])
+    cursor, prev_cam, switches, n_links = 0.0, None, 0, 0
     pieces: List[Tuple[str, float, float]] = []
-    for a, b in kept:
+    for kind, a, b, piece in segments:
+        if kind == "s":                                            # Slow-Mo: viteza în Resolve, sunetul dezactivat
+            v, sp = piece.clip, piece.speed
+            length = (b - a) / sp
+            src = v.src_in_sec + (a - v.record_sec)
+            plan.items.append(replace(v, record_sec=cursor, src_in_sec=src, length_sec=length, track_key=VIDEO_TRACK,
+                                      track_index=1, sync_info=f"Slow-Mo {sp:.0%}", link_key="", speed=sp,
+                                      transition_frames=options.transition_frames if piece.transition else 0))
+            cam = cams.get((v.media.path, f"Camera · {v.track_key}"))
+            if cam is not None:
+                plan.items.append(replace(cam, record_sec=cursor, src_in_sec=cam.src_in_sec + (a - cam.record_sec),
+                                          length_sec=length, track_key=SLOW_TRACK, track_index=a_idx[SLOW_TRACK],
+                                          link_key="", speed=sp, enabled=False))
+            n_links += int(piece.transition)
+            pieces.append((v.moment, cursor, length))
+            prev_cam = v.track_key
+            cursor += length
+            continue
         locked = sorted((v for v in yellow if v.record_sec < b - 0.04 and v.record_sec + v.length_sec > a + 0.04),
                         key=lambda v: v.record_sec)
+        link_here = any(abs(a - x) < 0.05 for x in links)
+        n_links += int(link_here)
         t = a
         while t < b - 0.04:
             lock = next((v for v in locked if v.record_sec <= t + 1e-6 < v.record_sec + v.length_sec), None)
@@ -859,7 +1231,7 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
                 prev_cam, t = lock.track_key, y
                 continue
             nxt = min([v.record_sec for v in locked if v.record_sec > t] + [b])
-            for x, y in _cuts(t, nxt, ends, options):
+            for x, y in _cuts(t, nxt, ends, options, adjust if use_action else None):
                 c = x
                 while c < y - 0.04:
                     here = [v for v in videos if v.record_sec <= c + 1e-6 and v.record_sec + v.length_sec > c + 0.04]
@@ -875,7 +1247,7 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
                     end = min(y, v.record_sec + v.length_sec)
                     if prev_cam is not None and v.track_key != prev_cam:
                         switches += 1
-                    place_video(v, c, end, cursor + (c - a), f"cameră {v.track_key}")
+                    place_video(v, c, end, cursor + (c - a), f"cameră {v.track_key}", link_here and c == a)
                     pieces.append((v.moment, cursor + (c - a), end - c))
                     prev_cam, c = v.track_key, end
             t = nxt
@@ -893,6 +1265,7 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
         else:
             plan.moments.append(MomentSpan(name, start, length, colors.get(name, "Orange")))
     plan.items = _merge_contiguous(plan.items)
+    n_xfade = _add_crossfades(plan.items, options.xfade_frames)
     plan.total_seconds = cursor
     n_v = sum(1 for it in plan.items if it.kind == "video")
     cams_used = sorted({v.track_key for v in videos})
@@ -900,8 +1273,22 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
         cam_text = (f"o singură cameră ({cams_used[0]}): nu are ce alterna, tăieturile cad între clipuri și la capăt "
                     "de frază")
     else:
-        cam_text = f"{switches} schimbări de cameră"
-    notes.append(f"Film principal: {cursor / 60:.1f} min din {len(kept)} bucăți, {n_v} planuri video, "
+        cam_text = f"{switches} schimbări de cameră" + (f", {action_cuts[0]} mutate pe mișcare" if use_action else "")
+    regie = []
+    if slow:
+        regie.append(f"{len(slow)} bucăți Slow-Mo (50p/100p → 25p, fără vorbire; sunetul lor pe „{SLOW_TRACK}”, "
+                     "dezactivat)")
+    if n_links:
+        regie.append(f"{n_links} legături de mișcare a camerei în aceeași direcție (Cross Dissolve "
+                     f"{options.transition_frames} cadre)")
+    if n_xfade:
+        regie.append(f"{n_xfade} crossfade-uri audio de {options.xfade_frames} cadre pe ambient / muzică")
+    if not motion.data:
+        regie.append("fără analiza de mișcare (OpenCV): bucățile luate din mijlocul clipurilor, fără duble scoase")
+    if regie:
+        notes.append("Regie: " + "; ".join(regie) + ".")
+        log(notes[-1])
+    notes.append(f"Film principal: {cursor / 60:.1f} min din {len(segments)} bucăți, {n_v} planuri video, "
                  f"{cam_text}; pauzele și timpii morți dintre ele scoși.")
     if cursor < options.min_seconds - 1:
         notes.append(f"⚠ Filmul are doar {cursor / 60:.1f} min (ai cerut {options.min_seconds / 60:g}–"
@@ -912,6 +1299,25 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
     log(notes[-1])
     plan.notes = notes
     return plan
+
+
+def _add_crossfades(items: List[PlacedClip], frames: int) -> int:
+    """Crossfade audio scurt la fiecare tăietură de pe pistele de ambient / muzică (unde o bucată începe exact unde
+    s-a terminat alta), ca sunetul să nu sară brusc."""
+    if not frames:
+        return 0
+    n = 0
+    by_track: Dict[int, List[PlacedClip]] = {}
+    for it in items:
+        if it.kind == "audio" and it.enabled and getattr(it.media, "audio_category", "") in AMBIENT_CATEGORIES:
+            by_track.setdefault(it.track_index, []).append(it)
+    for lst in by_track.values():
+        lst.sort(key=lambda it: it.record_sec)
+        for prev, it in zip(lst, lst[1:]):
+            if abs(prev.record_sec + prev.length_sec - it.record_sec) < 0.05:
+                it.xfade_frames = frames
+                n += 1
+    return n
 
 
 def _merge_contiguous(items: List[PlacedClip]) -> List[PlacedClip]:
@@ -925,7 +1331,8 @@ def _merge_contiguous(items: List[PlacedClip]) -> List[PlacedClip]:
         if k is not None:
             p = out[k]
             if (p.media.path == it.media.path and abs(p.record_sec + p.length_sec - it.record_sec) < 1e-3
-                    and abs(p.src_in_sec + p.length_sec - it.src_in_sec) < 1e-3):
+                    and abs(p.src_in_sec + p.length_sec - it.src_in_sec) < 1e-3
+                    and p.speed == 1.0 and it.speed == 1.0 and p.enabled == it.enabled and not it.transition_frames):
                 out[k] = replace(p, length_sec=p.length_sec + it.length_sec)
                 continue
         last[key] = len(out)

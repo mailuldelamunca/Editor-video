@@ -141,6 +141,10 @@ class PlacedClip:
     tail_block: int = 0   # fișierele cu același număr sunt înregistrate simultan și rămân unul sub altul
     packed: bool = False  # se lipește de clipul „packed” dinainte, după lungimea lui reală din Resolve (clipurile de dronă)
     link_key: str = ""    # clipurile cu aceeași cheie se leagă (Link) în Resolve; gol = doar video + sunetul camerei lui
+    speed: float = 1.0    # v8.1.0: viteza în Resolve (0.5 = Slow-Mo 50p→25p); lungimea pe timeline rămâne `length_sec`
+    enabled: bool = True  # v8.1.0: False = clipul dezactivat în Resolve (pista rămâne activă)
+    transition_frames: int = 0  # v8.1.0: Cross Dissolve la începutul clipului video (cadre); 0 = tăietură
+    xfade_frames: int = 0       # v8.1.0: Cross Fade audio la începutul bucății de sunet (cadre); 0 = fără
 
 
 @dataclass
@@ -176,6 +180,9 @@ class TimelinePlan:
                     "track_name": it.track_key, "record_sec": round(it.record_sec, 3),
                     "src_in_sec": round(it.src_in_sec, 3), "length_sec": round(it.length_sec, 3),
                     "moment": it.moment, "sync": it.sync_info, "channel_pick": it.channel_pick, "channel_map": it.channel_map,
+                    **({"speed": it.speed} if it.speed != 1.0 else {}), **({"enabled": False} if not it.enabled else {}),
+                    **({"transition": it.transition_frames} if it.transition_frames else {}),
+                    **({"xfade": it.xfade_frames} if it.xfade_frames else {}),
                 }
                 for it in self.items
             ],
@@ -3261,6 +3268,12 @@ def build_in_resolve(
     if link_failed:
         plan.warnings.append(f"Resolve nu a legat {link_failed} clipuri de sunetul lor (Link).")
 
+    # 5b. v8.1.0: Slow-Mo, clipuri dezactivate, tranziții scurte (după Link, pe clipurile finale din timeline)
+    effects = apply_item_effects(timeline, [(final_ti[id(it)], it) for it in meta if id(it) in final_ti], log,
+                                 check_cancel)
+    for line in effects.get("warnings", []):
+        plan.warnings.append(line)
+
     # 6. (opțional, oprit în v7) un marker pe fiecare moment, care acoperă TOT momentul (de la început până la sfârșit)
     check_cancel("înainte de markere")
     for m in (plan.moments if plan.markers else []):
@@ -3296,6 +3309,61 @@ def build_in_resolve(
         "sound_notes": plan.sound_notes,
         "warnings": plan.warnings,
     }
+
+
+def _add_transition(ti, kind: str, frames: int) -> bool:
+    """Tranziție la începutul clipului: centrată pe tăietură (are nevoie de cadre în plus de ambele părți), altfel
+    lipită de o parte. Măsurat în 21.2.1: fără cadre în plus (sau cu gol înainte) `AddTransition` întoarce None."""
+    opt = ({"type": "Cross Dissolve", "category": "simple"} if kind == "video" else
+           {"type": "Cross Fade +3 dB", "category": "audio"})
+    for align in ("center", "right", "left"):
+        try:
+            if ti.AddTransition({**opt, "position": "start", "alignment": align, "duration": int(frames)}):
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def apply_item_effects(timeline, placed: List[Tuple[object, "PlacedClip"]], log: Callable[[str], None] = lambda m: None,
+                       check_cancel: Callable[[str], None] = lambda where: None) -> dict:
+    """v8.1.0: pe clipurile deja puse în timeline: viteza (`SetSpeed`, fără ripple: lungimea pe timeline rămâne, se
+    folosește mai puțin material), clipurile dezactivate (`SetClipEnabled(False)`, pista rămâne activă), tranzițiile
+    video (Cross Dissolve) și crossfade-urile audio (Cross Fade +3 dB)."""
+    out = {"speed": 0, "speed_failed": 0, "disabled": 0, "transitions": 0, "transitions_failed": 0,
+           "xfades": 0, "xfades_failed": 0, "warnings": []}
+    for k, (ti, it) in enumerate(placed):
+        if k % 40 == 0:
+            check_cancel("la Slow-Mo și tranziții")
+        if it.speed and abs(it.speed - 1.0) > 1e-6:
+            try:
+                ok = bool(ti.SetSpeed({"Percentage": round(it.speed * 100.0, 3), "RippleTimeline": False,
+                                       **({"PitchCorrection": False} if it.kind == "audio" else {})}))
+            except Exception:
+                ok = False
+            out["speed" if ok else "speed_failed"] += 1
+        if not it.enabled:
+            try:
+                if ti.SetClipEnabled(False):
+                    out["disabled"] += 1
+            except Exception:
+                pass
+    for k, (ti, it) in enumerate(placed):             # tranzițiile după viteze: au nevoie de lungimile finale
+        if it.kind == "video" and it.transition_frames:
+            ok = _add_transition(ti, "video", it.transition_frames)
+            out["transitions" if ok else "transitions_failed"] += 1
+        elif it.kind == "audio" and it.xfade_frames:
+            ok = _add_transition(ti, "audio", it.xfade_frames)
+            out["xfades" if ok else "xfades_failed"] += 1
+    if out["speed"] or out["disabled"] or out["transitions"] or out["xfades"]:
+        log(f"Slow-Mo: {out['speed']} clipuri; sunete dezactivate: {out['disabled']}; tranziții video: "
+            f"{out['transitions']}; crossfade-uri audio: {out['xfades']}.")
+    if out["speed_failed"]:
+        out["warnings"].append(f"Resolve nu a încetinit {out['speed_failed']} clipuri (Slow-Mo).")
+    if out["transitions_failed"] or out["xfades_failed"]:
+        out["warnings"].append(f"Tranziții nepuse (fără cadre în plus la tăietură): {out['transitions_failed']} video, "
+                               f"{out['xfades_failed']} audio.")
+    return out
 
 
 def link_groups(items: List[PlacedClip], fps: float,

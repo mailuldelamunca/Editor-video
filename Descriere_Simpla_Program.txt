@@ -1,5 +1,5 @@
 ORGANIZARE MEDIA — DESCRIERE SIMPLĂ A PROGRAMULUI
-Versiunea 8.0.0 (Varianta 08)
+Versiunea 8.1.0 (Varianta 08)
 
 (English version below.)
 
@@ -260,6 +260,30 @@ La final vezi raportul; transcrierea e în
 %LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri (doar local).
 Ai nevoie de Python 3.13 cu faster-whisper, nvidia-cublas-cu12 și
 nvidia-cudnn-cu12.
+
+NOU ÎN 8.1.0: REGIA FILMULUI PRINCIPAL
+--------------------------------------
+Dacă Python 3.13 are OpenCV (py -3.13 -m pip install
+opencv-python-headless; nu e în EXE), programul analizează mișcarea
+din clipuri pe placa video (prima dată câteva minute, apoi din
+cache) și:
+1. Scoate dublele de la Pregătiri (clipuri la rând cu aceeași
+   compoziție): rămâne cel cu stele, apoi cel cu scorul AI cel mai
+   mare, apoi ultimul.
+2. Slow-Mo: clipurile 50p (→ 50%) sau 100p (→ 25%), fără vorbire,
+   din momentele calme (Pregătiri, Detalii, Props, Locație). Sunetul
+   lor merge pe pista „Slow-Mo · sunet (dezactivat)”, fiecare bucată
+   dezactivată (pista rămâne activă).
+3. Bucățile încep și se termină în mișcare; în momentele calme
+   niciun cadru sub 3,5 s.
+4. La mai multe camere, tăietura se mută pe vârful de mișcare din
+   ±1,5 s.
+5. O panoramare rapidă la final de clip se leagă de o mișcare în
+   aceeași direcție la începutul următorului (Cross Dissolve de 5
+   cadre).
+6. Crossfade audio de 8 cadre pe pistele de ambient / DJ.
+Fără OpenCV, filmul se face ca înainte; Slow-Mo și crossfade-urile
+rămân.
 
 OPȚIONAL: NUMEȘTE CU AI
 -----------------------
@@ -542,6 +566,29 @@ At the end you see the report; the transcript is in
 %LOCALAPPDATA%\OrganizareMedia\Varianta08\planuri (local only).
 You need Python 3.13 with faster-whisper, nvidia-cublas-cu12 and
 nvidia-cudnn-cu12.
+
+NEW IN 8.1.0: MAIN FILM DIRECTING
+---------------------------------
+If Python 3.13 has OpenCV (py -3.13 -m pip install
+opencv-python-headless; not in the EXE), the program analyses the
+motion in the clips on the graphics card (a few minutes the first
+time, then cached) and:
+1. Removes repeated takes at the Preparations (consecutive clips with
+   the same framing): the starred one stays, then the best AI score,
+   then the last one.
+2. Slow motion: 50p clips (→ 50%) or 100p (→ 25%), without speech, in
+   calm moments (Preparations, Details, Props, Venue). Their sound
+   goes on the "Slow-Mo · sunet (dezactivat)" track, each piece
+   disabled (the track stays enabled).
+3. Pieces start and end in motion; in calm moments no shot is under
+   3.5 s.
+4. With several cameras, the cut moves to the motion peak within
+   ±1.5 s.
+5. A fast pan at the end of a clip is joined to a move in the same
+   direction at the start of the next one (5-frame Cross Dissolve).
+6. 8-frame audio crossfades on the ambient / DJ tracks.
+Without OpenCV the film is made as before; slow motion and
+crossfades stay.
 
 OPTIONAL: NAME WITH AI
 ----------------------

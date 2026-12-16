@@ -1,6 +1,6 @@
 #define AppName "Organizare Media — Varianta 08"
-#define AppVersion "8.0.0"
-#define AppExe "OrganizareMedia-Varianta08-v8.0.0.exe"
+#define AppVersion "8.1.0"
+#define AppExe "OrganizareMedia-Varianta08-v8.1.0.exe"
 
 [Setup]
 AppId={{F5B8F56E-4C10-4924-9BB4-9A60711A951E}
@@ -16,7 +16,7 @@ WizardStyle=modern
 SetupIconFile=assets\app.ico
 UninstallDisplayIcon={app}\{#AppExe}
 OutputDir=dist
-OutputBaseFilename=OrganizareMedia-Varianta08-v8.0.0-Setup
+OutputBaseFilename=OrganizareMedia-Varianta08-v8.1.0-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 CloseApplications=yes
@@ -33,6 +33,7 @@ Name: "desktopicon"; Description: "Creează o scurtătură pe desktop"; GroupDes
 Source: "dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Descriere_Simpla_Program.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "transcriere_whisper.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "analiza_miscare.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "licenses\GPL-3.0.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 

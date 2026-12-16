@@ -222,6 +222,25 @@ continuu dedesubt. Cu <b>o singură cameră</b> nu are ce alterna: raportul spun
 <p>La final: raportul și transcrierea în <code>%LOCALAPPDATA%\\OrganizareMedia\\Varianta08\\planuri\\Film_Principal_transcriere.txt</code>
 (doar local). Ai nevoie de Python 3.13 cu <code>faster-whisper</code>, <code>nvidia-cublas-cu12</code> și <code>nvidia-cudnn-cu12</code>.</p>
 
+<h3>🎬 Regia Filmului Principal (v8.1.0)</h3>
+<p>Dacă Python 3.13 are <b>OpenCV</b> (<code>py -3.13 -m pip install opencv-python-headless</code>; nu e în EXE), programul
+analizează mișcarea din clipuri pe placa video (prima dată câteva minute, apoi din cache) și:</p>
+<ul>
+<li><b>Scoate dublele</b> de la Pregătiri: clipuri la rând cu aceeași compoziție → rămâne cel cu stele, apoi cel cu scorul AI
+cel mai mare, apoi ultimul. Raportul le arată.</li>
+<li><b>Slow-Mo</b>: clipurile filmate la <b>50p</b> (→ 50%) sau <b>100p</b> (→ 25%), fără vorbire, din momentele calme
+(Pregătiri, Detalii, Props, Locație) sau cu categoria AI „detalii / locație”. Sunetul lor merge pe pista
+<b>„Slow-Mo · sunet (dezactivat)”</b>, cu fiecare bucată dezactivată (pista rămâne activă): o activezi doar unde vrei.</li>
+<li>Bucățile de montaj <b>încep și se termină în mișcare</b>, nu pe cadre statice; în momentele calme niciun cadru sub
+<b>3,5 s</b>.</li>
+<li>La <b>mai multe camere</b>, tăietura dintre camere se mută pe <b>vârful de mișcare</b> din ±1,5 s (o mână ridicată, o
+întoarcere, un pas); dacă nu se mișcă nimic, rămâne la capăt de frază.</li>
+<li>Dacă un clip se termină cu o <b>panoramare rapidă</b>, următorul începe de preferință cu o mișcare în <b>aceeași
+direcție</b>, legate printr-un <b>Cross Dissolve de 5 cadre</b>.</li>
+<li><b>Crossfade audio de 8 cadre</b> la fiecare tăietură de pe pistele de ambient / DJ.</li>
+</ul>
+<p>Fără OpenCV, filmul se face la fel ca înainte (bucățile din mijlocul clipurilor), dar Slow-Mo și crossfade-urile rămân.</p>
+
 <h2>5. Setările timeline-ului (panourile 02, 03, 04)</h2>
 <table>
 <tr><th>Setare</th><th>Ce face</th></tr>
@@ -490,6 +509,25 @@ the sync from panel 02.</li>
 </ol>
 <p>At the end: the report and the transcript in <code>%LOCALAPPDATA%\\OrganizareMedia\\Varianta08\\planuri\\Film_Principal_transcriere.txt</code>
 (local only). You need Python 3.13 with <code>faster-whisper</code>, <code>nvidia-cublas-cu12</code> and <code>nvidia-cudnn-cu12</code>.</p>
+
+<h3>🎬 Main Film directing (v8.1.0)</h3>
+<p>If Python 3.13 has <b>OpenCV</b> (<code>py -3.13 -m pip install opencv-python-headless</code>; not in the EXE), the program
+analyses the motion in the clips on the graphics card (a few minutes the first time, then cached) and:</p>
+<ul>
+<li><b>Removes repeated takes</b> at the Preparations: consecutive clips with the same framing → the starred one stays, then
+the one with the best AI score, then the last one. The report lists them.</li>
+<li><b>Slow motion</b>: clips shot at <b>50p</b> (→ 50%) or <b>100p</b> (→ 25%), without speech, in calm moments
+(Preparations, Details, Props, Venue) or with the AI category “details / venue”. Their sound goes on the
+<b>“Slow-Mo · sunet (dezactivat)”</b> track, each piece disabled (the track stays enabled): turn on only what you want.</li>
+<li>Montage pieces <b>start and end in motion</b>, not on static frames; in calm moments no shot is shorter than
+<b>3.5 s</b>.</li>
+<li>With <b>several cameras</b>, the cut between cameras moves to the <b>motion peak</b> within ±1.5 s (a raised hand, a turn,
+a step); if nothing moves, it stays at the end of the sentence.</li>
+<li>If a clip ends with a <b>fast pan</b>, the next one preferably starts with a move in the <b>same direction</b>, joined by a
+<b>5-frame Cross Dissolve</b>.</li>
+<li><b>8-frame audio crossfades</b> on every cut of the ambient / DJ tracks.</li>
+</ul>
+<p>Without OpenCV the film is made as before (pieces from the middle of the clips), but slow motion and crossfades stay.</p>
 
 <h2>5. Timeline settings (panels 02, 03, 04)</h2>
 <table>
