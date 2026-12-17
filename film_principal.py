@@ -753,6 +753,15 @@ def _ascii(text: str) -> str:
 
 
 VISUAL_RE = re.compile(r"pregatir|getting.?ready|detali|first.?look|sedint|foto|photo", re.I)   # fără diacritice
+# v8.2.0: Întâmpinarea / Restaurantul — regie vizuală doar dacă nu au vorbire (altfel vorbirea întâi, montajul vechi)
+QUIET_RE = re.compile(r"intampin|welcome|restaurant|recept", re.I)
+QUIET_TALK_MAX = 10.0                     # secunde de vorbire în moment peste care rămâne montajul cu vorbirea
+
+
+def visual_candidate(moment: str) -> bool:
+    """Momentele ale căror clipuri merită analiza vizuală (AI local) înainte de planul filmului."""
+    a = _ascii(moment)
+    return bool(VISUAL_RE.search(a) or QUIET_RE.search(a))
 CALM_RE = re.compile(r"preg[aă]tir|detali|props|loca[tț]i|venue|detail|decor|getting.?ready", re.I)  # momente calme
 PREP_RE = re.compile(r"preg[aă]tir|getting.?ready", re.I)               # aici se caută dublele
 SLOW_CATS = ("details", "venue")                                        # categoriile AI bune de Slow-Mo
@@ -1086,12 +1095,18 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
         corrections = rv.load_corrections()
         for v in videos:
             curves[v.media.path] = rv.Curve.from_motion(motion._d(v))
+    talk_cover = union([(a, b) for a, b, _t in blocks])
     for m in others:
         need = alloc.get(m, 0.0)
         if need < 1.0:
             continue
-        if options.visuals and VISUAL_RE.search(_ascii(m)) and any(v.media.path in options.visuals
-                                                                    for v in by_moment[m]):
+        visual_ok = bool(VISUAL_RE.search(_ascii(m)))
+        if not visual_ok and QUIET_RE.search(_ascii(m)):
+            talk = total(intersect(talk_cover, avail[m]))
+            visual_ok = talk < QUIET_TALK_MAX
+            if not visual_ok and options.visuals:
+                notes.append(f"   {m}: are vorbire ({talk:.0f} s) — vorbirea întâi, montajul obișnuit (fără regie vizuală).")
+        if options.visuals and visual_ok and any(v.media.path in options.visuals for v in by_moment[m]):
             req = required
             clips = [v for v in by_moment[m] if subtract([(v.record_sec, v.record_sec + v.length_sec)], req)]
             sc = rv.scene_plan(m, clips, options.visuals, curves, need, motion.thumbs, _corr, stars_of,
@@ -1368,7 +1383,8 @@ def build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcrip
                  f"{cam_text}; pauzele și timpii morți dintre ele scoși.")
     if cursor < options.min_seconds - 1:
         notes.append(f"⚠ Filmul are doar {cursor / 60:.1f} min (ai cerut {options.min_seconds / 60:g}–"
-                     f"{options.target_seconds / 60:g} min): nu s-a filmat destul în afara părților obligatorii.")
+                     f"{options.target_seconds / 60:g} min): atât material bun s-a găsit. Filmul nu se lungește cu "
+                     "umplutură (cadre repetate sau slabe) doar ca să ajungă la durată.")
         plan.warnings.append(notes[-1])
     if not spans:
         plan.warnings.append("Nicio frază transcrisă: filmul are doar momentele obligatorii.")

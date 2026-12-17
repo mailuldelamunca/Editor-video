@@ -35,7 +35,7 @@ try {
     }
 
     & $buildPython -m PyInstaller --noconfirm --clean --onefile --windowed `
-        --name OrganizareMedia-Varianta08-v8.1.0 `
+        --name OrganizareMedia-Varianta08-v8.2.0 `
         --icon "assets\app.ico" `
         --add-data "assets\app.ico;assets" `
         --add-data "transcriere_whisper.py;." `
@@ -72,7 +72,7 @@ try {
         throw "Compilarea installer-ului Inno Setup a eșuat cu codul $LASTEXITCODE."
     }
 
-    Write-Host "Build complet: dist\OrganizareMedia-Varianta08-v8.1.0.exe și dist\OrganizareMedia-Varianta08-v8.1.0-Setup.exe"
+    Write-Host "Build complet: dist\OrganizareMedia-Varianta08-v8.2.0.exe și dist\OrganizareMedia-Varianta08-v8.2.0-Setup.exe"
 }
 finally {
     Pop-Location

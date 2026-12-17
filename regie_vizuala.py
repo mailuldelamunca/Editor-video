@@ -64,6 +64,13 @@ STORY_GROUPS: List[Tuple[str, str, Tuple[str, ...]]] = [
                                        "makeup", "hair", "dress", "suit", "shoes", "rings", "jewelry", "perfume",
                                        "invitation", "bouquet", "accessories")),
 ]
+# v8.2.0: Restaurantul (fără vorbire): întâi locul, apoi detaliile decorului, apoi oamenii
+RESTAURANT_GROUPS: List[Tuple[str, str, Tuple[str, ...]]] = [
+    ("locatie", "1. Locația / decorul", ("venue", "room")),
+    ("detalii", "2. Detalii (mese, aranjamente)", ("accessories", "bouquet", "invitation", "jewelry", "rings", "dress",
+                                                   "shoes", "perfume", "suit")),
+    ("oameni", "3. Mirii și invitații", ("couple", "bride", "groom", "people", "mirror", "dressing", "makeup", "hair")),
+]
 OTHER_GROUP = ("altele", "Altele (doar alternative)", ("people", "groom", "other"))
 
 VISION_SCHEMA = {
@@ -443,12 +450,15 @@ def _similar(a, b, thumbs: Callable[[object], List[List[int]]], corr) -> float:
 
 def groups_for(moment: str):
     """Grupurile unei scene după numele momentului: pregătirile miresei / ale mirelui (grupuri în ordinea cerută),
-    altfel povestea în ordinea filmării (First Look, ședința foto)."""
+    Restaurantul pe grupuri (locul → detaliile → oamenii), altfel povestea în ordinea filmării (First Look, ședința
+    foto, Întâmpinarea)."""
     n = _plain(moment)
     if re.search(r"pregatir|getting.?ready|detali", n):
         if re.search(r"mire(?!as)|groom", n) and not re.search(r"mireas|bride", n):
             return GROOM_GROUPS
         return PREP_GROUPS
+    if re.search(r"restaurant|recept", n):
+        return RESTAURANT_GROUPS
     return STORY_GROUPS
 
 

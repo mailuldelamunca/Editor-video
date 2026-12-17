@@ -1011,3 +1011,20 @@ Ultimul task: v8.1.0 regia Filmului Principal + EXE + push cu tag-ul v8.0.0-stab
 - Proba pe 01_Pregatiri_Mireasa (81 clipuri): tabel aprobat de utilizator cu 3 retușuri (C0569 la locație, C0553 lângă cutia cu inele, max 6 s, capetele ⚠ tăiate) → timeline NOU `TEST_Pregatiri_Mireasa_v820` în Resolve: V1 28 cadre / 2:07, V2 32 + V3 21 alternative dezactivate, 2 Slow-Mo (sunetul pe A7 dezactivat), 23 crossfade-uri pe A1 (puse prin API după construire; codul le pune acum singur). Recorderele externe nu prind scena.
 - De făcut după vizionarea utilizatorului: restul momentelor (grupurile pentru First Look / Biserică / ședință / restaurant), integrarea în `build_film_plan` + FilmThread, versiunea 8.2.0, Help / Descriere, EXE.
 Ultimul task: proba regiei vizuale pe Pregătiri Mireasă + timeline-ul de test.
+
+## 2026-12-16 (21) — v8.2.0 în lucru: regia vizuală în Film Principal (Claude Code, PC utilizator)
+- Scris retroactiv în sesiunea 22 (intrarea lipsea; rezumat din raportul sesiunii de lucru și din commit-ul 4984b5c).
+- Cele 4 reguli ale utilizatorului aplicate pe tot Film Principal: fără jump cut-uri (`order_shots`, `is_jump`), cel mult 4 detalii statice pe moment (`max_props`), racord pe acțiune (`match_action`), Slow-Mo max 15 pe tot filmul (`apply_slowmo`), implicit fără Cross Dissolve și fără duble scoase. FilmThread rulează regia vizuală (Ollama local, qwen2.5vl:7b) după mișcare.
+- Construit în Resolve real timeline-ul NOU `02_Film_Principal_v820` (v810 și tag-ul `v8.0.0-stabil` neatinse): V1 176 cadre, 20:44, 25p, fără goluri; 168 alternative dezactivate pe V2–V4; 0 Cross Dissolve; 166 crossfade-uri audio de 8 cadre; 15 Slow-Mo (First Look + ședința foto). 280 de clipuri descrise de AI-ul local.
+- Filmul a ieșit 20,7 min (sub 25–30): scenele vizuale au umplut 40–50% din bugetul lor (multe clipuri cu aceeași etichetă + regulile stricte).
+- Lucrul oprit la cererea utilizatorului (instalare DaVinci nou + update Python). Commit 4984b5c, nepush-uit.
+Ultimul task: regia vizuală pe tot Film Principal + timeline-ul `02_Film_Principal_v820`.
+
+## 2026-12-17 (22) — v8.2.0 încheiat (cod) + planul antrenării din referințe (Claude Code, PC utilizator)
+- Verificat după update: Python 3.13.17 (faster-whisper pe CUDA, OpenCV) și 3.14.10; toate testele trec în ambele (test_program_salvat doar în 3.14, ca înainte).
+- Hotărât de utilizator: filmul NU se lungește cu umplutură ca să ajungă la 25 min; avertismentul din raport spune doar că atât material bun s-a găsit.
+- Întâmpinarea / Restaurantul în regia vizuală DOAR fără vorbire (`QUIET_RE`, `QUIET_TALK_MAX` 10 s; cu discursuri: vorbirea întâi, montajul vechi + notă). `film.visual_candidate` (folosit în FilmThread). `RESTAURANT_GROUPS`: locul → detaliile decorului → mirii și invitații; Întâmpinarea în ordinea filmării. Pe nunta de test ambele au 1,3 min filmate și nicio vorbire.
+- Versiunea 8.2.0: titlu / Help / `setApplicationVersion`, `build.ps1`, `installer.iss`; Help RO/EN + `HELP.md` (secțiunea „Regia vizuală (v8.2.0)”), `Descriere_Simpla_Program.txt` (RO + EN), `CLAUDE.md`, `TODO.md`. Teste noi în `test_v82_regie_vizuala.py` (secțiunea 7).
+- Planul pentru „🎓 Antrenare din filme de referință”: `docs/PLAN_Antrenare_din_referinte.md` (referințe = doar filme randate, fără brut; Planul 1 Film Principal v8.3.0, Planul 2 Highlights + Best Moment v8.4.0 cu muzica aleasă în program, tăietura pe beat, Speech-uri obligatorii, piste separate Muzica / Vorbe / Camera · sunet dezactivat).
+- NETESTAT: noul film în Resolve real (Întâmpinarea / Restaurantul cer Ollama pentru analiza clipurilor lor); Resolve 21.2.2.
+Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.

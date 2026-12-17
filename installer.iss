@@ -1,6 +1,6 @@
 #define AppName "Organizare Media — Varianta 08"
-#define AppVersion "8.1.0"
-#define AppExe "OrganizareMedia-Varianta08-v8.1.0.exe"
+#define AppVersion "8.2.0"
+#define AppExe "OrganizareMedia-Varianta08-v8.2.0.exe"
 
 [Setup]
 AppId={{F5B8F56E-4C10-4924-9BB4-9A60711A951E}
@@ -16,7 +16,7 @@ WizardStyle=modern
 SetupIconFile=assets\app.ico
 UninstallDisplayIcon={app}\{#AppExe}
 OutputDir=dist
-OutputBaseFilename=OrganizareMedia-Varianta08-v8.1.0-Setup
+OutputBaseFilename=OrganizareMedia-Varianta08-v8.2.0-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 CloseApplications=yes

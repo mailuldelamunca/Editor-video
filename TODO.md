@@ -42,3 +42,13 @@ Testat doar cu Ollama simulat (`test_v80_ai_stele.py`).
 - [ ] Proba reală după reguli: doar 2 ⭐⭐⭐ (sărutul de la biserică a fost etichetat „ceremonie” de 4b). De refăcut analiza cu 7b pe toată nunta și de comparat.
 - [ ] ⭐ se completează și cu alte categorii (detalii, pregătiri, dronă) după emoție / zâmbete / verighete; de întrebat dacă ⭐ trebuie să fie STRICT doar emoție / zâmbete / verighete.
 - [ ] EXE + installer v8.0.0 neconstruite încă (primul build face un `build-env` nou în `Varianta08`).
+
+## Varianta 08 v8.2.0 (2026-12-17) — regia vizuală, de verificat în Resolve real
+- [ ] Un timeline NOU cu v8.2.0 încheiat (`02_Film_Principal_v820` rămâne pentru comparație): Întâmpinarea și Restaurantul montate din analiza vizuală (pe nunta de test nu au vorbire). Cere Ollama pornit (clipurile lor nu au fost încă analizate).
+- [ ] Resolve 21.2.2 (instalat după v8.1.0): de reverificat `SetSpeed` fără ripple, `SetClipEnabled(False)` și crossfade-urile (măsurate în 21.2.1).
+- [ ] Restaurantul: tortul / masa cu tortul nu are subiect propriu (AI-ul îl dă de obicei „other” → doar alternativă). De întrebat dacă trebuie subiect separat (ar cere reanaliza clipurilor).
+- [x] Durata sub 25 min (proba: 20,7 min): HOTĂRÂT de utilizator — nu se lungește cu umplutură; raportul doar o spune.
+- [ ] Push pe GitHub al ramurii `feature/ai-regizor` cu v8.2.0: doar la cererea utilizatorului.
+
+## Următorul: antrenarea din filme de referință (v8.3.0 Film Principal, v8.4.0 Highlights / Best Moment)
+- Planul complet: `docs/PLAN_Antrenare_din_referinte.md` (2026-12-17). Începe după v8.2.0, cu faza A-1.

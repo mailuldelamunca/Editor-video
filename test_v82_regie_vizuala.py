@@ -1,5 +1,5 @@
 """
-Test v8.2.0 (în lucru) — regia vizuală pe o scenă: corecturile omului peste AI, ordinea grupurilor (locație → machiaj și
+Test v8.2.0 — regia vizuală pe o scenă: corecturile omului peste AI, ordinea grupurilor (locație → machiaj și
 coafură → detalii → îmbrăcat → look), fără jump cut-uri (același subiect + aceeași mărime la rând), cel mult 4 detalii
 statice pe moment, larg → detaliu, tăietura pe mișcare, racordul pe acțiune, capetele cu camera oprită tăiate, cel mult
 6 s pe cadru, Slow-Mo pe tot filmul (max 15, doar First Look / ședință / dans, nu la rând, nu la început; 25p / 50p = 50%),
@@ -176,7 +176,42 @@ def run():
                 sum(1 for it in v1f if it.speed != 1.0) <= 15 and all(
                     not it.enabled for it in fp.items if it.kind == "audio" and it.speed != 1.0))
     ok &= check("raportul spune regia vizuală", any("analiza vizuală" in n for n in fp.notes))
-    print("\nREZULTAT:", "TOATE TESTELE AU TRECUT" if ok else "AU FOST ERORI")
+
+    print("7. Întâmpinarea și Restaurantul (regie vizuală doar fără vorbire)")
+    ok &= check("Restaurantul: grupurile locul → detaliile → oamenii", rv.groups_for("07_Restaurant") is rv.RESTAURANT_GROUPS)
+    ok &= check("Întâmpinarea: povestea în ordinea filmării", rv.groups_for("03_Întâmpinare_Oaspeți") is rv.STORY_GROUPS)
+    ok &= check("Întâmpinarea / Restaurantul primesc analiza vizuală, dansul nu",
+                film.visual_candidate("03_Întâmpinare_Oaspeți") and film.visual_candidate("07_Restaurant")
+                and not film.visual_candidate("08_Dansul_Miresei"))
+    rs = [("R_people", "people", "wide"), ("R_venue", "venue", "wide"), ("R_couple", "couple", "medium"),
+          ("R_table", "accessories", "close"), ("R_room", "room", "medium")]
+    T2 = T0 + timedelta(hours=8)
+    f3 = [mk(touch(d, f"{n}.mp4"), "Video", 10.0, T2 + timedelta(seconds=15 * k), dev="CamA", fps=25.0)
+          for k, (n, *_r) in enumerate(rs)]
+    for f in f3:
+        f.channels = 2
+    cl3 = [MomentCluster(1, "07_Restaurant", f3[0].start_time, f3[-1].start_time, "Orange", f3)]
+    base3 = build_plan(cl3, TimelineOptions(sync_mode=SYNC_METADATA))
+    vis3, md3 = {}, {}
+    for k, (f, (n, subj, shot)) in enumerate(zip(f3, rs)):
+        vis3[f.path] = rv.Visual(subject=subj, shot=shot, quality=8, note=n, people=subj in ("couple", "people"))
+        md3[f.path] = curve(10, move=(1, 9))
+        for t in md3[f.path]["thumbs"]:
+            t[:] = [((i * (47 + 19 * k)) % 255) for i in range(144)]
+    fo3 = film.FilmOptions(target_seconds=60.0, min_seconds=10.0, visuals=vis3)
+    quiet = film.choose(base3, cl3, [], fo3, motion=film.Motion(md3))
+    sc3 = [sc for _x, sc in quiet["scenes"]]
+    g3 = [sh.group for sc in sc3 for sh in sc.shots]
+    order3 = [g for g, _l, _s in rv.RESTAURANT_GROUPS]
+    ok &= check(f"Restaurantul fără vorbire: regie vizuală ({' → '.join(dict.fromkeys(g3))})",
+                len(sc3) == 1 and g3 and [order3.index(g) for g in g3] == sorted(order3.index(g) for g in g3))
+    v3 = sorted((it for it in base3.items if it.kind == "video"), key=lambda c: c.record_sec)
+    talk = [film.Span(v3[1].record_sec + 0.5, v3[1].record_sec + 9.5, "vă mulțumim tuturor că sunteți aici", f3[1].path),
+            film.Span(v3[2].record_sec + 0.5, v3[2].record_sec + 6.0, "să ne trăiască mirii", f3[2].path)]
+    talky = film.choose(base3, cl3, talk, fo3, motion=film.Motion(md3))
+    ok &= check("Restaurantul cu discursuri: vorbirea întâi, fără regie vizuală",
+                not talky["scenes"] and any("are vorbire" in n for n in talky["notes"]))
+    print("\nREZULTAT:","TOATE TESTELE AU TRECUT" if ok else "AU FOST ERORI")
     return ok
 
 

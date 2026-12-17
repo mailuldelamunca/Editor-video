@@ -167,6 +167,22 @@ Dacă Python 3.13 are **OpenCV** (`py -3.13 -m pip install opencv-python-headles
 
 Fără OpenCV, filmul se face la fel ca înainte (bucățile din mijlocul clipurilor), dar Slow-Mo și crossfade-urile rămân.
 
+### 🎬 Regia vizuală (v8.2.0)
+
+În momentele fără vorbire (**Pregătiri** mireasă / mire, **First Look**, **ședința foto**, iar **Întâmpinarea** și **Restaurantul** doar dacă nu au discursuri), AI-ul **local** (Ollama, gratuit, nimic pe internet) se uită la 2 cadre din fiecare clip: ce se vede (rochie, machiaj, mire…), cât de larg e cadrul, cum se mișcă camera. Descrierile rămân doar pe PC. Apoi programul montează scena ca un montator:
+
+- **Pregătirile pe grupuri**: 1 Locația / atmosfera → 2 Machiaj și coafură → 3 Detalii → 4 Îmbrăcatul rochiei → 5 Look-ul final (la mire: locația → detalii → îmbrăcat → look). **Restaurantul**: locul → detaliile decorului → mirii și invitații. First Look, ședința foto și Întâmpinarea merg **în ordinea filmării** (sunt o poveste).
+- În fiecare subiect: **larg → mediu → detaliu**.
+- **Niciodată două cadre la rând** cu același subiect și aceeași mărime, sau din același unghi (fără jump cut-uri).
+- **Detaliile statice** (rochie, pantofi, verighete, parfum…): cel mult **4 pe moment**, un cadru pe mărime.
+- **Racord pe acțiune**: unde se poate, un cadru iese pe vârful gestului și următorul intră pe același gest.
+- Capetele în care camera pornește / se oprește sunt tăiate; un cadru ține cel mult **6 s**.
+- **Slow-Mo**: cel mult **15** în tot filmul, doar clipurile 50p+ din First Look / ședința foto / dans, niciodată două la rând și nu la începutul unei scene; viteza = 25 / fps (50p → 50%).
+- Clipurile bune care n-au intrat stau pe **V2 / V3 dezactivate**, în zona scenei: le schimbi cu un click.
+- Fără **Cross Dissolve** și fără duble șterse (din 8.2.0): doar tăieturi curate; crossfade-urile audio de 8 cadre rămân.
+
+Filmul are **cât material bun există**: dacă iese sub 25 min, raportul o spune, dar nu se lungește cu cadre repetate sau slabe. Dacă Ollama e oprit, aceste momente se fac cu montajul de dinainte.
+
 ## 5. Setările timeline-ului (panourile 02, 03, 04)
 
 | Setare | Ce face |
@@ -385,6 +401,22 @@ If Python 3.13 has **OpenCV** (`py -3.13 -m pip install opencv-python-headless`;
 - **8-frame audio crossfades** on every cut of the ambient / DJ tracks.
 
 Without OpenCV the film is made as before (pieces from the middle of the clips), but slow motion and crossfades stay.
+
+### 🎬 Visual directing (v8.2.0)
+
+In the moments without speech (bride / groom **Preparations**, **First Look**, the **photo session**, and the **Welcome** and **Restaurant** only if they have no speeches), the **local** AI (Ollama, free, nothing goes online) looks at 2 frames of each clip: what is shown (dress, make-up, groom…), how wide the shot is, how the camera moves. The descriptions stay on your PC only. Then the program edits the scene like an editor:
+
+- **Preparations in groups**: 1 Venue / atmosphere → 2 Make-up and hair → 3 Details → 4 Putting on the dress → 5 Final look (groom: venue → details → getting dressed → look). **Restaurant**: the place → decor details → the couple and guests. First Look, the photo session and the Welcome follow the **filming order** (they are a story).
+- Within each subject: **wide → medium → close-up**.
+- **Never two shots in a row** with the same subject and the same size, or from the same angle (no jump cuts).
+- **Static details** (dress, shoes, rings, perfume…): at most **4 per moment**, one shot per size.
+- **Match on action**: where possible, a shot ends on the peak of a gesture and the next one starts on the same gesture.
+- The ends where the camera starts / stops moving are trimmed; a shot lasts at most **6 s**.
+- **Slow motion**: at most **15** in the whole film, only 50p+ clips in First Look / photo session / dance, never two in a row and not at the start of a scene; speed = 25 / fps (50p → 50%).
+- Good clips that didn't make it sit on **disabled V2 / V3**, in the scene's zone: swap them with one click.
+- No **Cross Dissolve** and no removed takes (since 8.2.0): clean cuts only; the 8-frame audio crossfades stay.
+
+The film is **as long as the good material allows**: if it is under 25 min the report says so, but it is not padded with repeated or weak shots. If Ollama is off, these moments are edited the way they were before.
 
 ## 5. Timeline settings (panels 02, 03, 04)
 
