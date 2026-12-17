@@ -111,6 +111,15 @@ class TimelineOptions:
     whole_count_seconds: float = 10.0     # cât se socotește un moment TOT la împărțirea duratei cerute
     highlight_single_track: bool = False  # v7.7: Highlights pe o singură pistă video (momentele TOT: camerele una sub alta)
     best_single_track: bool = False       # v7.7: la fel pentru Best Moment
+    # v8.4.0: Highlights pe muzică (analiza + montajul pe beat: montaj_beat.py / muzica_beats.py). () = ca până acum
+    highlight_music: Tuple[str, ...] = ()           # melodia (fișier audio, rămâne pe disc); se folosește prima
+    highlight_music_length: bool = True             # durata = melodia (altfel `highlight_total_seconds`, cu fade-out)
+    highlight_duck_db: float = -12.0                # cât coboară muzica sub un Speech (0 = deloc)
+    highlight_beats: Optional[Dict[str, int]] = None  # beat-uri pe plan pe secțiune (învățat din referințe); None = implicit
+    highlight_speeches: Tuple[Tuple[str, float, float], ...] = ()   # Speech-uri alese: (fișier, început, sfârșit) în fișier
+    highlight_camera_sound_off: bool = True         # cu muzică: sunetul camerelor pe o pistă „Camera · sunet (dezactivat)”
+    best_music: Tuple[str, ...] = ()                # la fel pentru Best Moment (muzica, Speech-urile și ducking-ul sunt comune)
+    best_music_length: bool = True
     ref_seconds: float = 45.0            # cât din sunetul camerei se folosește la căutare
     search_windows: Tuple[float, ...] = (60.0, 300.0, 900.0)  # ± secunde în jurul orei din metadate
     min_confidence: float = 7.0
@@ -145,6 +154,8 @@ class PlacedClip:
     enabled: bool = True  # v8.1.0: False = clipul dezactivat în Resolve (pista rămâne activă)
     transition_frames: int = 0  # v8.1.0: Cross Dissolve la începutul clipului video (cadre); 0 = tăietură
     xfade_frames: int = 0       # v8.1.0: Cross Fade audio la începutul bucății de sunet (cadre); 0 = fără
+    fade_out_frames: int = 0    # v8.4.0: fade-out audio la sfârșitul clipului (Cross Fade la capăt, cadre); 0 = fără
+    gain_db: float = 0.0        # v8.4.0: volumul clipului audio în Resolve (muzica sub Speech: −12 dB); 0 = neschimbat
 
 
 @dataclass
@@ -166,6 +177,7 @@ class TimelinePlan:
     sound_notes: List[str] = field(default_factory=list)   # cum a fost pus sunetul în timeline-ul mare și ce a rămas fără pereche
     notes: List[str] = field(default_factory=list)   # rezumat afișat utilizatorului (ex. procentele reale pe zone)
     markers: bool = False                             # v7: fără markere pe timeline (cererea utilizatorului); True = un marker pe moment
+    music_duck: List[Tuple[float, float]] = field(default_factory=list)   # v8.4.0: plicul muzicii sub Speech-uri (secundă, dB)
 
     def to_dict(self) -> dict:
         return {
@@ -173,6 +185,7 @@ class TimelinePlan:
             "video_tracks": self.video_tracks,
             "audio_tracks": self.audio_tracks,
             "warnings": self.warnings,
+            "music_duck": [[round(t, 3), g] for t, g in self.music_duck],
             "moments": [vars(m) for m in self.moments],
             "items": [
                 {
@@ -183,6 +196,8 @@ class TimelinePlan:
                     **({"speed": it.speed} if it.speed != 1.0 else {}), **({"enabled": False} if not it.enabled else {}),
                     **({"transition": it.transition_frames} if it.transition_frames else {}),
                     **({"xfade": it.xfade_frames} if it.xfade_frames else {}),
+                    **({"gain_db": it.gain_db} if it.gain_db else {}),
+                    **({"fade_out": it.fade_out_frames} if it.fade_out_frames else {}),
                 }
                 for it in self.items
             ],
@@ -2435,6 +2450,30 @@ def _keep_body_home(by_zone, forced):
     return give, keep
 
 
+def _with_music(builder, base, options, log, extra, music, use_length, total_field):
+    """v8.4.0: planul (Highlights / Best Moment) tăiat pe beat-urile melodiei. Planurile pe beat sunt mai lungi / mai
+    scurte decât cele ale lui `builder`, așa că se cer atâtea clipuri cât să ajungă până la sfârșitul melodiei."""
+    import montaj_beat
+    import muzica_beats
+    analysis = muzica_beats.analyze(music[0], FFMPEG_BIN)
+    given = getattr(options, total_field)
+    want = analysis["duration"] if use_length else (given or analysis["duration"])
+    speeches = montaj_beat.load_speeches(options.highlight_speeches, base.items)
+    target, result = want, None
+    for k in range(4):
+        inner = replace(options, highlight_music=(), best_music=(), **{total_field: target})
+        result = montaj_beat.apply_music_to_plan(builder(base, inner, log, extra), options, analysis,
+                                                 (lambda m: None) if k < 3 else log, speeches=speeches, music=music[0],
+                                                 use_length=use_length, total=given)
+        covered = getattr(result, "music_covered", want)
+        if covered >= want - 0.5:
+            break
+        target *= want / max(covered, 5.0) * 1.04
+    if getattr(result, "music_covered", want) >= want - 0.5:
+        log(result.notes[-1])
+    return result
+
+
 def build_highlight_plan(
     base: TimelinePlan,
     options: TimelineOptions,
@@ -2447,6 +2486,9 @@ def build_highlight_plan(
     (vezi highlight_donation_weights). Cu `highlight_total_seconds` se aleg doar atâtea clipuri cât încap în durata cerută
     (vezi _fit_to_duration).
     """
+    if options.highlight_music:
+        return _with_music(build_highlight_plan, base, options, log, extra, options.highlight_music,
+                           options.highlight_music_length, "highlight_total_seconds")
     rng = random.Random(options.highlight_seed)
     target = options.highlight_total_seconds
     min_clip = options.highlight_min_clip_seconds if target is None else options.min_segment_seconds
@@ -2539,6 +2581,9 @@ def build_best_moment_plan(
     cu minim și maxim alese pe fiecare zonă (`best_zone_ranges`, altfel valorile implicite). Cu `best_total_seconds` se aleg
     doar atâtea clipuri cât încap în durata cerută (vezi _fit_to_duration).
     """
+    if options.best_music:
+        return _with_music(build_best_moment_plan, base, options, log, extra, options.best_music,
+                           options.best_music_length, "best_total_seconds")
     rng = random.Random(options.highlight_seed)
     target = options.best_total_seconds
     min_clip = options.highlight_min_clip_seconds if target is None else options.min_segment_seconds
@@ -3311,17 +3356,29 @@ def build_in_resolve(
     }
 
 
-def _add_transition(ti, kind: str, frames: int) -> bool:
+def _add_transition(ti, kind: str, frames: int, position: str = "start", aligns=("center", "right", "left")) -> bool:
     """Tranziție la începutul clipului: centrată pe tăietură (are nevoie de cadre în plus de ambele părți), altfel
     lipită de o parte. Măsurat în 21.2.1: fără cadre în plus (sau cu gol înainte) `AddTransition` întoarce None."""
     opt = ({"type": "Cross Dissolve", "category": "simple"} if kind == "video" else
            {"type": "Cross Fade +3 dB", "category": "audio"})
-    for align in ("center", "right", "left"):
+    for align in aligns:
         try:
-            if ti.AddTransition({**opt, "position": "start", "alignment": align, "duration": int(frames)}):
+            if ti.AddTransition({**opt, "position": position, "alignment": align, "duration": int(frames)}):
                 return True
         except Exception:
             pass
+    return False
+
+
+def _set_gain(ti, db: float) -> bool:
+    """Volumul unui clip audio în dB: `SetProperty("AudioVolume", dB)` (măsurat în Resolve 21.2.2; „Volume” nu există),
+    verificat prin `GetProperty`. Fals dacă Resolve nu îl acceptă."""
+    try:
+        if ti.SetProperty("AudioVolume", float(db)):
+            got = ti.GetProperty("AudioVolume")
+            return got is None or abs(float(got) - db) < 0.6
+    except Exception:
+        pass
     return False
 
 
@@ -3330,7 +3387,7 @@ def apply_item_effects(timeline, placed: List[Tuple[object, "PlacedClip"]], log:
     """v8.1.0: pe clipurile deja puse în timeline: viteza (`SetSpeed`, fără ripple: lungimea pe timeline rămâne, se
     folosește mai puțin material), clipurile dezactivate (`SetClipEnabled(False)`, pista rămâne activă), tranzițiile
     video (Cross Dissolve) și crossfade-urile audio (Cross Fade +3 dB)."""
-    out = {"speed": 0, "speed_failed": 0, "disabled": 0, "transitions": 0, "transitions_failed": 0,
+    out = {"fades": 0, "fades_failed": 0, "gain": 0, "gain_failed": 0, "speed": 0, "speed_failed": 0, "disabled": 0, "transitions": 0, "transitions_failed": 0,
            "xfades": 0, "xfades_failed": 0, "warnings": []}
     for k, (ti, it) in enumerate(placed):
         if k % 40 == 0:
@@ -3342,6 +3399,9 @@ def apply_item_effects(timeline, placed: List[Tuple[object, "PlacedClip"]], log:
             except Exception:
                 ok = False
             out["speed" if ok else "speed_failed"] += 1
+        if it.kind == "audio" and it.gain_db:
+            ok = _set_gain(ti, it.gain_db)
+            out["gain" if ok else "gain_failed"] += 1
         if not it.enabled:
             try:
                 if ti.SetClipEnabled(False):
@@ -3355,9 +3415,21 @@ def apply_item_effects(timeline, placed: List[Tuple[object, "PlacedClip"]], log:
         elif it.kind == "audio" and it.xfade_frames:
             ok = _add_transition(ti, "audio", it.xfade_frames)
             out["xfades" if ok else "xfades_failed"] += 1
+        if it.kind == "audio" and it.fade_out_frames:
+            ok = _add_transition(ti, "audio", it.fade_out_frames, position="end", aligns=("left", "center", "right"))
+            out["fades" if ok else "fades_failed"] += 1
     if out["speed"] or out["disabled"] or out["transitions"] or out["xfades"]:
         log(f"Slow-Mo: {out['speed']} clipuri; sunete dezactivate: {out['disabled']}; tranziții video: "
             f"{out['transitions']}; crossfade-uri audio: {out['xfades']}.")
+    if out["fades"]:
+        log(f"Fade-out pe finalul muzicii: {out['fades']}.")
+    if out["fades_failed"]:
+        out["warnings"].append("Resolve nu a pus fade-out-ul de la finalul muzicii: trage mânerul de fade al clipului.")
+    if out["gain"]:
+        log(f"Volum setat pe {out['gain']} segmente de muzică (ducking).")
+    if out["gain_failed"]:
+        out["warnings"].append(f"Resolve nu a acceptat volumul pe {out['gain_failed']} segmente de muzică: coboară-le manual "
+                               f"(segmentele sunt tăiate la Speech-uri, cu Cross Fade; vezi lista din plan).")
     if out["speed_failed"]:
         out["warnings"].append(f"Resolve nu a încetinit {out['speed_failed']} clipuri (Slow-Mo).")
     if out["transitions_failed"] or out["xfades_failed"]:

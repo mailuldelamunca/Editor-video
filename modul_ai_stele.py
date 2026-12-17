@@ -239,7 +239,7 @@ def _parse_json_reply(text: str) -> dict:
 
 
 def ollama_chat(model: str, system: str, user: str, images: Iterable[str] = (), schema: Optional[dict] = None,
-                url: str = OLLAMA_URL, timeout: float = REQUEST_TIMEOUT) -> dict:
+                url: str = OLLAMA_URL, timeout: float = REQUEST_TIMEOUT, think: Optional[bool] = None) -> dict:
     """Un mesaj (cu imagini opționale) către Ollama; răspunsul e JSON-ul cerut prin `schema`."""
     msg = {"role": "user", "content": user}
     imgs = []
@@ -253,6 +253,8 @@ def ollama_chat(model: str, system: str, user: str, images: Iterable[str] = (), 
                "options": {"temperature": 0.2, "num_predict": 400}}   # un răspuns scurt; oprește un răspuns fără sfârșit
     if schema:
         payload["format"] = schema
+    if think is not None:
+        payload["think"] = think                      # modelele „thinking” (gemma4, qwen3-vl) altfel consumă răspunsul gândind
     reply = _http(url, "/api/chat", payload, timeout=timeout)
     return _parse_json_reply((reply.get("message") or {}).get("content", ""))
 

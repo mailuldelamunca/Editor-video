@@ -90,6 +90,8 @@ class FilmOptions:
     visuals: Optional[Dict[str, object]] = None       # {cale: regie_vizuala.Visual}; None = fără regie vizuală
     max_props: int = 4                    # detaliile statice (rochie, pantofi, verighete…) pe moment
     scene_max_shot: float = 6.0           # un cadru din montajul vizual: cel mult 6 s
+    # v8.3.0: profilul de stil învățat din filmele de referință (antrenare_stil.apply_profile); None = ca până acum
+    style_profile: Optional[dict] = None
 
 
 @dataclass

@@ -34,6 +34,7 @@ Source: "dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Descriere_Simpla_Program.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "transcriere_whisper.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "analiza_miscare.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "analiza_referinte.py"; DestDir: "{app}"; Flags: ignoreversion
 Source: "THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "licenses\GPL-3.0.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 

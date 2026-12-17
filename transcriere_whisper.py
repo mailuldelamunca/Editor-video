@@ -151,6 +151,7 @@ def main(job_path: str, result_path: str) -> int:
                 result["errors"][path] = f"{type(e).__name__}: {e}"
                 emit(event="error", name=os.path.basename(path), text=result["errors"][path])
                 continue
+            data["path"] = path                  # v8.4.0: de ce fișier ține transcrierea (Speech-uri cu sunetul real)
             tmp = cached + ".tmp"
             with open(tmp, "w", encoding="utf-8") as fh:
                 json.dump(data, fh, ensure_ascii=False)

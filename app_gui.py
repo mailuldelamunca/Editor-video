@@ -30,6 +30,8 @@ from help_text import HELP_RO, HELP_EN
 from app_paths import roaming_dir, local_dir, legacy_store_path_07
 import modul_ai_stele as ai_stele
 import film_principal as film
+import antrenare_stil
+from antrenare_panel import TrainPanel
 
 from media_organizer import (
     MediaScanner, ClusteringEngine, WOW_KEYWORD, TIMELINE_NONE, TIMELINE_SYNC, TIMELINE_PACKED,
@@ -706,6 +708,44 @@ class TimelineThread(QThread):
             self.error.emit(f"{type(e).__name__}: {e}")
 
 
+class SpeechDialog(QDialog):
+    """v8.4.0: frazele transcrise (3–15 s) din lavaliere / DJ; le bifezi pe cele care intră în Highlights."""
+
+    def __init__(self, cands, chosen, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Alege Speech-urile")
+        self.resize(900, 520)
+        self.cands = cands
+        lay = QVBoxLayout(self)
+        lay.addWidget(QLabel("Frazele cu scorul cel mai mare sunt sus (lungime potrivită, ritm firesc, cuvinte ca „promit”, „te iubesc”). "
+                             "Ordinea de pe timeline = ordinea de aici; muzica coboară sub fiecare."))
+        self.table = QTableWidget(len(cands), 5)
+        self.table.setHorizontalHeaderLabels(["", "Fișier", "Început", "Durată", "Text"])
+        self.table.verticalHeader().setVisible(False)
+        have = {(c[0], round(c[1], 2)) for c in chosen}
+        for r, p in enumerate(cands):
+            it = QTableWidgetItem()
+            it.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
+            it.setCheckState(Qt.CheckState.Checked if (p.source, round(p.start, 2)) in have else Qt.CheckState.Unchecked)
+            self.table.setItem(r, 0, it)
+            for c, v in enumerate((os.path.basename(p.source), f"{int(p.start // 60)}:{p.start % 60:04.1f}", f"{p.length:.1f} s", p.text), 1):
+                cell = QTableWidgetItem(v)
+                cell.setFlags(Qt.ItemFlag.ItemIsEnabled)
+                self.table.setItem(r, c, cell)
+        self.table.setColumnWidth(0, 28)
+        self.table.setColumnWidth(1, 200)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        lay.addWidget(self.table, 1)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+
+    def picked(self):
+        return [(p.source, p.start, p.end) for r, p in enumerate(self.cands)
+                if self.table.item(r, 0).checkState() == Qt.CheckState.Checked]
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -1048,6 +1088,11 @@ class MainWindow(QMainWindow):
         self.tab_widget.addTab(tab_log, "04  Ghid")
         self.tab_widget.setTabToolTip(3, "Jurnal de execuție și ghid de import în DaVinci Resolve")
 
+        # TAB 5 (v8.3.0): Antrenare din filme de referință
+        self.train_panel = TrainPanel(self, FFMPEG_BIN, self.log)
+        self.tab_widget.addTab(self.train_panel, "05  🎓 Antrenare")
+        self.tab_widget.setTabToolTip(4, "Învață stilul de montaj din filmele tale de referință (local, fără culoare / expunere)")
+
         self.tab_widget.setMinimumHeight(190)
         main_layout.addWidget(self.tab_widget, 1)
 
@@ -1183,7 +1228,9 @@ class MainWindow(QMainWindow):
 
         hl_box = QGroupBox("03   HIGHLIGHT-URI · timeline scurt, fără gap")
         hl_box.setObjectName("surfaceCard")
-        hl_layout = QHBoxLayout(hl_box)
+        hl_outer = QVBoxLayout(hl_box)
+        hl_layout = QHBoxLayout()
+        hl_outer.addLayout(hl_layout)
         self.hl_check = QCheckBox("Creează și acest timeline")
         self.hl_check.setChecked(True)
         hl_layout.addWidget(self.hl_check)
@@ -1215,6 +1262,45 @@ class MainWindow(QMainWindow):
             "Nebifat: 3 piste video, ca până acum (momentul propriu / vecin apropiat / vecin îndepărtat).")
         hl_layout.addSpacing(10)
         hl_layout.addWidget(self.hl_single_check)
+        # v8.4.0: Highlights pe muzică (beat-uri + secțiuni, pe CPU)
+        hl_music = QHBoxLayout()
+        self.hl_music_path = ""
+        self.hl_music_btn = QPushButton("🎵 Muzica …")
+        self.hl_music_btn.setToolTip("Alege melodia pentru Highlights (rămâne pe disc; în Resolve intră pe pista „Muzica”).\n"
+                                     "Programul îi găsește beat-urile, măsurile și secțiunile (intro / build-up / refren / outro) "
+                                     "pe procesor, apoi tăie clipurile pe beat.")
+        self.hl_music_btn.clicked.connect(self.choose_music)
+        hl_music.addWidget(self.hl_music_btn)
+        self.hl_music_clear_btn = QPushButton("✖")
+        self.hl_music_clear_btn.setMaximumWidth(34)
+        self.hl_music_clear_btn.setToolTip("Fără muzică: Highlights ca până acum")
+        self.hl_music_clear_btn.clicked.connect(lambda: self.set_music(""))
+        hl_music.addWidget(self.hl_music_clear_btn)
+        self.hl_music_label = QLabel("fără muzică (Highlights ca până acum)")
+        hl_music.addWidget(self.hl_music_label, 1)
+        self.hl_music_length_check = QCheckBox("Durata = melodia")
+        self.hl_music_length_check.setChecked(True)
+        self.hl_music_length_check.setToolTip("Bifat: timeline-ul durează cât melodia, ultimul plan se termină odată cu ea.\n"
+                                              "Nebifat: durata din „Durată timeline”.")
+        hl_music.addWidget(self.hl_music_length_check)
+        hl_music.addWidget(QLabel("Muzica sub vorbe:"))
+        self.hl_duck_spin = QSpinBox()
+        self.hl_duck_spin.setRange(-30, 0)
+        self.hl_duck_spin.setValue(-12)
+        self.hl_duck_spin.setSuffix(" dB")
+        self.hl_duck_spin.setToolTip("Cât coboară muzica sub un Speech (0 = deloc).")
+        hl_music.addWidget(self.hl_duck_spin)
+        self.hl_speeches = ()
+        self.hl_speech_btn = QPushButton("🎤 Speech-uri …")
+        self.hl_speech_btn.setToolTip("Alege discursurile / jurămintele (din transcrierile Film Principal, deja în cache) care intră "
+                                      "pe pista „Vorbe”, la început de măsură; muzica coboară sub ele.")
+        self.hl_speech_btn.clicked.connect(self.choose_speeches)
+        hl_music.addWidget(self.hl_speech_btn)
+        self.hl_cam_off_check = QCheckBox("Sunet cameră dezactivat")
+        self.hl_cam_off_check.setChecked(True)
+        self.hl_cam_off_check.setToolTip("Cu muzică: sunetul camerelor stă pe pista „Camera · sunet (dezactivat)”, scos din mix.")
+        hl_music.addWidget(self.hl_cam_off_check)
+        hl_outer.addLayout(hl_music)
         main_layout.addWidget(hl_box)
 
         bm_box = QGroupBox("04   BEST MOMENT · selecție concentrată pe zone")
@@ -1248,6 +1334,10 @@ class MainWindow(QMainWindow):
         self.bm_single_check.setToolTip(self.hl_single_check.toolTip())
         bm_layout.addSpacing(10)
         bm_layout.addWidget(self.bm_single_check)
+        self.bm_music_check = QCheckBox("🎵 Cu muzica de la Highlights")
+        self.bm_music_check.setToolTip("Best Moment tăiat pe beat-urile aceleiași melodii (alege-o în caseta 03).")
+        bm_layout.addSpacing(10)
+        bm_layout.addWidget(self.bm_music_check)
         main_layout.addWidget(bm_box)
 
         film_box = QGroupBox("05   🎬 FILM PRINCIPAL · din vorbire (Whisper local, pe placa video)")
@@ -1283,6 +1373,13 @@ class MainWindow(QMainWindow):
         self.film_ceremony_combo.setToolTip("După ce caută momentele slujbei în transcriere (verighetele, încununarea, "
                                             "Isaia / jurămintele…).\nAutomat = ghicește din cuvintele preotului.")
         film_layout.addWidget(self.film_ceremony_combo)
+        film_layout.addWidget(QLabel("Profil de stil:"))
+        self.film_profile_combo = QComboBox()
+        self.film_profile_combo.addItem("Fără profil", None)
+        self.film_profile_combo.addItem("Film Principal (învățat)", "film_principal")
+        self.film_profile_combo.setToolTip("Aplică parametrii învățați din filmele tale de referință (tab 05). Fără profil = "
+                                           "ca până acum. Ce schimbi tu în fereastră rămâne.")
+        film_layout.addWidget(self.film_profile_combo)
         film_layout.addWidget(QLabel("Biserica:"))
         self.film_church_spin = QSpinBox()
         self.film_church_spin.setRange(1, 60)
@@ -1381,7 +1478,7 @@ class MainWindow(QMainWindow):
 
     def _active_thread(self):
         for attr in ("scanner_thread", "clock_thread", "exec_thread", "timeline_thread", "ai_thread", "ai_learn_thread",
-                     "roles_thread", "film_thread"):
+                     "roles_thread", "film_thread", "train_thread"):
             th = getattr(self, attr, None)
             if th is not None and th.isRunning():
                 return attr, th
@@ -2692,6 +2789,13 @@ class MainWindow(QMainWindow):
             best_clip_max_seconds=float(self.bm_clip_max_spin.value()),
             whole_moments=tuple(c.name for c in self.clusters if c.keep_whole and not c.is_drone),
             highlight_single_track=self.hl_single_check.isChecked(),
+            highlight_music=(self.hl_music_path,) if self.hl_music_path else (),
+            highlight_music_length=self.hl_music_length_check.isChecked(),
+            highlight_duck_db=float(self.hl_duck_spin.value()),
+            highlight_speeches=tuple(self.hl_speeches),
+            highlight_camera_sound_off=self.hl_cam_off_check.isChecked(),
+            best_music=(self.hl_music_path,) if self.hl_music_path and self.bm_music_check.isChecked() else (),
+            best_music_length=self.hl_music_length_check.isChecked(),
             best_single_track=self.bm_single_check.isChecked(),
         )
 
@@ -2800,6 +2904,72 @@ class MainWindow(QMainWindow):
         except (OSError, AttributeError) as e:
             QMessageBox.information(self, "Cuvintele slujbei", f"Fișierul este aici:\n{path}\n\n({e})")
 
+    def choose_music(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Melodia pentru Highlights", "",
+                                              "Audio (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.aif *.aiff);;Toate (*.*)")
+        if path:
+            self.set_music(path)
+
+    def choose_speeches(self):
+        import montaj_beat
+        paths = [f.path for c in self.clusters for f in c.files
+                 if f.file_type == "Audio" and f.audio_category in film.SPEECH_CATEGORIES]
+        cache = local_dir("transcrieri")
+        extra = set(paths)
+        for c in self.clusters:                       # fișierele audio din folderele proiectului (lângă cele scanate)
+            for f in c.files:
+                d = os.path.dirname(f.path)
+                if d and os.path.isdir(d):
+                    extra.update(os.path.join(d, n) for n in os.listdir(d) if n.lower().endswith((".wav", ".mp3", ".m4a", ".flac", ".aif", ".aiff")))
+        try:                                          # Media Pool din Resolve, dacă e pornit (doar citire)
+            import resolve_timeline as _rt
+            pool = _rt.connect_resolve().GetProjectManager().GetCurrentProject().GetMediaPool()
+            stack = [pool.GetRootFolder()]
+            while stack:
+                fold = stack.pop()
+                stack.extend(fold.GetSubFolderList() or [])
+                extra.update(cl.GetClipProperty("File Path") for cl in (fold.GetClipList() or []) if cl.GetClipProperty("File Path"))
+        except Exception:
+            pass
+        if montaj_beat.orphan_count(cache):
+            n = montaj_beat.backfill_paths(cache, sorted(p for p in extra if p and os.path.isfile(p)))
+            if n:
+                self.log(f"🎤 {n} transcrieri vechi au primit calea fișierului audio.")
+        segs = montaj_beat.all_cached_segments(cache) or montaj_beat.cached_segments(sorted(set(paths)), cache)
+        cands = montaj_beat.speech_candidates(segs)
+        if not cands:
+            QMessageBox.information(self, "Speech-uri", "Nu am găsit fraze transcrise (3–15 s). Rulează întâi „Film Principal” "
+                                    "(transcrierea rămâne în cache), apoi alege Speech-urile.")
+            return
+        dlg = SpeechDialog(cands, self.hl_speeches, self)
+        if dlg.exec():
+            self.hl_speeches = tuple(dlg.picked())
+            self.hl_speech_btn.setText(f"🎤 Speech-uri ({len(self.hl_speeches)}) …" if self.hl_speeches else "🎤 Speech-uri …")
+
+    def set_music(self, path: str):
+        """Alege / scoate melodia; analiza (beat-uri, măsuri, secțiuni) rulează pe procesor, ~1 s, cu cache."""
+        self.hl_music_path = ""
+        if not path:
+            self.hl_music_label.setText("fără muzică (Highlights ca până acum)")
+            return
+        import muzica_beats
+        import montaj_beat
+        try:
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            a = muzica_beats.analyze(path, FFMPEG_BIN)
+        except Exception as e:
+            self.hl_music_label.setText(f"⚠ nu pot analiza melodia: {e}")
+            return
+        finally:
+            QApplication.restoreOverrideCursor()
+        self.hl_music_path = path
+        clear = muzica_beats.beat_confident(a)
+        secs = " · ".join(f"{s['label']} {int(s['start'] // 60)}:{int(s['start'] % 60):02d}" for s in a["sections"])
+        self.hl_music_label.setText(f"{os.path.basename(path)} — {int(a['duration'] // 60)}:{int(a['duration'] % 60):02d}, {a['bpm']:.0f} BPM, "
+                                    + ("beat clar" if clear else "⚠ fără beat clar (tăieturi pe secțiuni)") + f"\n{secs}")
+        self.log(f"🎵 Melodia: {a['bpm']:.0f} BPM, încredere {a['confidence']:.2f}, {len(a['beats'])} beat-uri, "
+                 f"{len(a['downbeats'])} măsuri, {len(a['sections'])} secțiuni.")
+
     def start_film_principal(self):
         if not self.clusters:
             QMessageBox.warning(self, "Atenție", "Scanează mai întâi fișierele (butonul 1).")
@@ -2815,6 +2985,16 @@ class MainWindow(QMainWindow):
                                         church_seconds=self.film_church_spin.value() * 60.0,
                                         ceremony=self.film_ceremony_combo.currentData() or "auto",
                                         **self._ai_film_hints())
+        profile_key = self.film_profile_combo.currentData()
+        if profile_key:
+            profile = self.train_panel.store.get("profiles", {}).get(profile_key)
+            if not profile:
+                QMessageBox.warning(self, "Profil de stil", "Nu există încă un profil învățat. În tab-ul 05: analizează, "
+                                    "verifică și apasă „🎓 Învață”, sau alege „Fără profil”.")
+                return
+            film_options = antrenare_stil.apply_profile(film_options, profile)
+            film_options = replace(film_options, name=film_options.name + "_profil")
+            self.log("🎓 Profil de stil aplicat: " + ", ".join(f"{k}={v}" for k, v in profile["params"].items()))
         options = self._timeline_options()
         n_lav = sum(c.lavaliere_count for c in self.clusters)
         n_dj = sum(c.dj_count for c in self.clusters)

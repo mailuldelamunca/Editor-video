@@ -40,6 +40,7 @@ try {
         --add-data "assets\app.ico;assets" `
         --add-data "transcriere_whisper.py;." `
         --add-data "analiza_miscare.py;." `
+        --add-data "analiza_referinte.py;." `
         --add-binary "$ffmpegPath;bin" `
         --add-binary "$ffprobePath;bin" `
         app_gui.py
