@@ -1046,3 +1046,8 @@ Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.
 ## v8.5.0 (2026-12-18)
 - Ducking implicit −16 dB.
 - Bifa „Maxim 3 detalii/decoruri pe moment” (`highlight_limit_details`): decor = orice cadru fără oameni; clipurile neanalizate trec prin AI local la generare; secundele se redistribuie; clipurile lungi dau mai multe bucăți.
+
+## v8.6.0 (2026-12-18)
+- Highlights pe muzică, sunet: ducking implicit −24 dB; muzica rămâne jos între Speech-uri la sub 3 s; Speech-urile egalizate prin AudioVolume (−20 LUFS pe canal, vârf p99,99 ≤ −1 dBFS, max +20 dB); cu sonor doar Muzica și Vorbe (SetTrackEnable, după plasarea clipurilor). Test: test_v86_audio.py.
+- Verificat în Resolve 21.2.2, proiect TEST_Audio_v86 (mix randat: 5 Speech-uri la −17,0 LUFS stereo, unul −23,6).
+- Neinvestigat: în test 3 clipuri video au ieșit mai scurte decât planul (ex. C0962.MP4).

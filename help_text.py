@@ -272,7 +272,7 @@ local (Ollama) rămân pe calculator.</li>
 <h3>🎵 Highlights pe muzică, stil învățat și Speech-uri (v8.4.0, panoul 03)</h3>
 <ul>
 <li><b>🎵 Muzica</b>: tăieturile cad pe beat; „Durata = melodia” o face cât filmul. Dacă filmul e mai scurt, muzica are fade-out de 2 s.</li>
-<li><b>🎤 Speech-uri</b>: alegi frazele din transcrierile de lavalieră / DJ; muzica coboară sub ele (implicit −16 dB; 0 = deloc).</li>
+<li><b>🎤 Speech-uri</b>: alegi frazele din transcrierile de lavalieră / DJ; muzica coboară sub ele (implicit −24 dB; 0 = deloc) și rămâne jos între Speech-uri aflate la sub 3 s. Speech-urile sunt egalizate automat (cel mult +20 dB), iar cu sonor rămân doar pistele Muzica și Vorbe.</li>
 <li><b>Sunet cameră dezactivat</b>: sunetul camerelor stă pe o pistă separată, dezactivată.</li>
 <li><b>Stil montaj</b>: „Standard” sau „Profil antrenat” (planuri scurte învățate din referințe, cel mult 3 sub 0,8 s la rând).
 Se aplică și la Best Moment; Film Principal nu se schimbă. Fără muzică, clipurile lungi primesc toate planul lung învățat.</li>
@@ -601,7 +601,7 @@ repeated or weak shots. If Ollama is off, these moments are edited the way they 
 <h3>🎵 Highlights on music, learned style and Speeches (v8.4.0, panel 03)</h3>
 <ul>
 <li><b>🎵 Muzica</b>: cuts land on the beat; “Durata = melodia” makes the film as long as the song. If the film is shorter, the music fades out over 2 s.</li>
-<li><b>🎤 Speech-uri</b>: pick phrases from the lavalier / DJ transcripts; the music is lowered under them (−16 dB by default; 0 = not at all).</li>
+<li><b>🎤 Speech-uri</b>: pick phrases from the lavalier / DJ transcripts; the music is lowered under them (−24 dB by default; 0 = not at all) and stays low between speeches less than 3 s apart. Speech levels are equalized automatically (+20 dB at most), and only the Muzica and Vorbe tracks are audible.</li>
 <li><b>Sunet cameră dezactivat</b>: camera sound goes to a separate, disabled track.</li>
 <li><b>Stil montaj</b>: “Standard” or “Profil antrenat” (short shots learned from the references, at most 3 under 0.8 s in a row).
 Applies to Best Moment too; the Main Film does not change. Without music, long clips all get the learned long shot.</li>

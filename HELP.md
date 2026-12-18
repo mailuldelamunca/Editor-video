@@ -191,7 +191,7 @@ Filmul are **cât material bun există**: dacă iese sub 25 min, raportul o spun
 ### 🎵 Highlights pe muzică, stil învățat și Speech-uri (v8.4.0, panoul 03)
 
 - **🎵 Muzica**: tăieturile cad pe beat; „Durata = melodia” o face cât filmul. Dacă filmul e mai scurt, muzica are fade-out de 2 s.
-- **🎤 Speech-uri**: alegi frazele din transcrierile de lavalieră / DJ; muzica coboară sub ele (implicit −16 dB; 0 = deloc).
+- **🎤 Speech-uri**: alegi frazele din transcrierile de lavalieră / DJ; muzica coboară sub ele (implicit −24 dB; 0 = deloc) și rămâne jos între Speech-uri aflate la sub 3 s. Speech-urile sunt egalizate automat (cel mult +20 dB), iar cu sonor rămân doar pistele Muzica și Vorbe.
 - **Sunet cameră dezactivat**: sunetul camerelor stă pe o pistă separată, dezactivată.
 - **Stil montaj**: „Standard” sau „Profil antrenat” (planuri scurte învățate din referințe, cel mult 3 sub 0,8 s la rând). Se aplică și la Best Moment; Film Principal nu se schimbă. Fără muzică, clipurile lungi primesc toate planul lung învățat.
 - Best Moment: bifa „Cu muzica de la Highlights”.
@@ -442,7 +442,7 @@ The film is **as long as the good material allows**: if it is under 25 min the r
 ### 🎵 Highlights on music, learned style and Speeches (v8.4.0, panel 03)
 
 - **🎵 Muzica**: cuts land on the beat; “Durata = melodia” makes the film as long as the song. If the film is shorter, the music fades out over 2 s.
-- **🎤 Speech-uri**: pick phrases from the lavalier / DJ transcripts; the music is lowered under them (−16 dB by default; 0 = not at all).
+- **🎤 Speech-uri**: pick phrases from the lavalier / DJ transcripts; the music is lowered under them (−24 dB by default; 0 = not at all) and stays low between speeches less than 3 s apart. Speech levels are equalized automatically (+20 dB at most), and only the Muzica and Vorbe tracks are audible.
 - **Sunet cameră dezactivat**: camera sound goes to a separate, disabled track.
 - **Stil montaj**: “Standard” or “Profil antrenat” (short shots learned from the references, at most 3 under 0.8 s in a row). Applies to Best Moment too; the Main Film does not change. Without music, long clips all get the learned long shot.
 - Best Moment: the “Cu muzica de la Highlights” checkbox.

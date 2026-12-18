@@ -76,7 +76,7 @@ def main() -> int:
     ok &= check(f"J-cut: vocea începe cu {lead:.2f} s înaintea imaginii", 1.0 <= lead <= 2.6 and over[0].sync_info.startswith("reacție"))
     cam = [i for i in p.items if i.track_key.startswith("Camera · ")]
     ok &= check("sunetul camerelor rămâne dezactivat", cam and all(not i.enabled for i in cam))
-    ok &= check("muzica are segment coborât", any(i.track_key == "Muzica" and i.gain_db == -16.0 for i in p.items))
+    ok &= check("muzica are segment coborât", any(i.track_key == "Muzica" and i.gain_db == -24.0 for i in p.items))
     # moment doar cu decoruri (bomboane): cel mult 3, fără repetări, secundele trec la celelalte; clipurile lungi dau bucăți
     for name, path_n, dur, people in (("05_Sala", 16, 8.0, False), ("06_Dans", 3, 80.0, True)):
         t = max(i.record_sec + i.length_sec for i in base.items if i.media is not lav) + 1.0

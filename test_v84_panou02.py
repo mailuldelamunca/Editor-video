@@ -54,8 +54,8 @@ def main() -> int:
     app_gui.build_highlight_plan = real_hl
     ok &= check(f"pe muzică, cu limita: analiza rulează întâi și lipsurile apar ca avertisment ({asked}, {e3})",
                 len(asked) == 1 and asked[0] > 0 and r3 and any("analiză vizuală" in w for w in r3[0]["warnings"]))
-    ok &= check("bifa din panoul 03 există, bifată, și ducking implicit −16 dB",
-                w._timeline_options().highlight_limit_details and w._timeline_options().highlight_duck_db == -16.0)
+    ok &= check("bifa din panoul 03 există, bifată, și ducking implicit −24 dB",
+                w._timeline_options().highlight_limit_details and w._timeline_options().highlight_duck_db == -24.0)
     app_gui.show_report = lambda parent, title, text: shown.append(text)     # fără fereastră modală
     try:
         w.on_timeline_finished(reports[0])

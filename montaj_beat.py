@@ -413,17 +413,17 @@ def place_speeches(lengths: Sequence[float], analysis: dict, total: Optional[flo
     return placed
 
 
-def duck_envelope(placements: Sequence[Tuple[float, float]], duck_db: float = -16.0, attack: float = 0.3,
+def duck_envelope(placements: Sequence[Tuple[float, float]], duck_db: float = -24.0, attack: float = 0.3,
                   release: float = 0.8, total: Optional[float] = None) -> List[Tuple[float, float]]:
     """Puncte (secundă, câștig dB) pentru pista de muzică: coboară cu `attack` ÎNAINTE de Speech, ține cât durează,
-    revine în `release` după. Speech-uri apropiate (pauză < atac + revenire) țin muzica jos între ele.
+    revine în `release` după. Speech-uri la mai puțin de 3 s unul de altul țin muzica jos între ele.
     `placements` = [(început, lungime)]. Cu duck_db ≥ 0 nu se face nimic."""
     if duck_db >= 0 or not placements:
         return []
     spans = sorted((max(0.0, s - attack), s + ln + release, s, s + ln) for s, ln in placements)
     merged: List[List[float]] = []
     for a, b, s, e in spans:
-        if merged and a <= merged[-1][1]:
+        if merged and (a <= merged[-1][1] or s - merged[-1][3] < DUCK_HOLD_GAP - 1e-6):
             merged[-1][1] = max(merged[-1][1], b)
             merged[-1][3] = max(merged[-1][3], e)
         else:
@@ -483,6 +483,39 @@ SPEECH_TRACK = "Vorbe"
 DUCK_BUFFER = 0.75       # secunde de muzică jos înainte / după fiecare Speech
 FADE_OUT_FRAMES = 50      # 2 s la 25p
 DUCK_XFADE = 20          # cadre de Cross Fade la fiecare schimbare de volum (18–24)
+DUCK_HOLD_GAP = 3.0      # v8.6.0: Speech-uri la mai puțin de 3 s unul de altul → muzica rămâne jos între ele (fără „pompaj”)
+# v8.6.0: egalizarea Speech-urilor. −20 LUFS pune vârfurile vorbirii de lavalieră la circa −6 dB; −14 LUFS ar da
+# distorsiuni (vârfuri peste 0 dB), pentru că AudioVolume e doar gain, fără limiter.
+SPEECH_LUFS = -20.0
+SPEECH_PEAK_MAX = -1.0   # dBFS: plafonul vârfurilor după gain
+SPEECH_GAIN_MAX = 20.0   # dB: peste atât s-ar ridica și zgomotul de fond
+
+
+def measure_speech(path: str, start: float, length: float, ffmpeg: str) -> Optional[Tuple[float, float]]:
+    """(loudness LUFS, vârf dBFS) pentru bucata [start, start+length] din fișier; None dacă nu se poate măsura.
+    Vârful e percentila 99,99: un singur pocnet în microfon nu trage tot Speech-ul în jos."""
+    import re
+    import subprocess
+    import numpy as np
+    try:
+        r = subprocess.run([ffmpeg, "-hide_banner", "-nostats", "-ss", str(start), "-t", str(length), "-i", path,
+                            "-vn", "-af", "ebur128=framelog=verbose", "-f", "f32le", "-"],
+                           capture_output=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return None
+    found = re.findall(r"I:\s+(-?[\d.]+) LUFS", r.stderr.decode("utf-8", "replace"))
+    x = np.abs(np.frombuffer(r.stdout[:len(r.stdout) // 4 * 4], np.float32))
+    if r.returncode or not found or not len(x) or not x.max():
+        return None
+    lufs = float(found[-1])
+    if lufs <= -69.0:                                   # liniște: ebur128 dă −70
+        return None
+    return lufs, float(20.0 * np.log10(np.percentile(x, 99.99) + 1e-12))
+
+
+def speech_gain(lufs: float, peak: float) -> float:
+    """Gain-ul (dB) care aduce Speech-ul la SPEECH_LUFS, fără să treacă de plafonul de vârf și de +20 dB."""
+    return round(min(SPEECH_LUFS - lufs, SPEECH_PEAK_MAX - peak, SPEECH_GAIN_MAX), 1)
 
 
 def load_speeches(picks: Sequence[Tuple[str, float, float]], items) -> List[dict]:
@@ -502,13 +535,13 @@ def load_speeches(picks: Sequence[Tuple[str, float, float]], items) -> List[dict
 def duck_segments(placements: Sequence[Tuple[float, float]], end: float, duck_db: float, buffer: float = DUCK_BUFFER,
                   fps: float = FPS) -> List[Tuple[float, float, float]]:
     """Muzica ca segmente (început, sfârșit, dB), fără goluri, pe cadre: normal / jos sub fiecare Speech cu `buffer` secunde
-    înainte și după. Speech-uri cu pauză sub 2×buffer țin muzica jos între ele. duck_db ≥ 0 sau fără Speech → un singur segment."""
+    înainte și după. Speech-uri cu pauză sub 3 s țin muzica jos între ele. duck_db ≥ 0 sau fără Speech → un singur segment."""
     if duck_db >= 0 or not placements:
         return [(0.0, snap(end, fps), 0.0)]
     spans = sorted((max(0.0, s - buffer), min(end, s + ln + buffer)) for s, ln in placements)
     merged: List[List[float]] = []
     for a, b in spans:
-        if merged and a - merged[-1][1] < 0.5:     # pauză sub 0,5 s: muzica nu mai urcă între ele
+        if merged and a - merged[-1][1] < DUCK_HOLD_GAP - 2 * buffer - 1e-6:     # pauză sub 3 s între Speech-uri
             merged[-1][1] = max(merged[-1][1], b)
         else:
             merged.append([a, b])
@@ -541,6 +574,28 @@ def finish_music(plan, new_items, placed, end: float, options, analysis: dict, m
         last = max((i for i, it in enumerate(new_items) if it.track_key == MUSIC_TRACK), key=lambda i: new_items[i].record_sec)
         new_items[last] = replace(new_items[last], fade_out_frames=FADE_OUT_FRAMES)
         plan.notes.append("Muzica: fade-out de 2 s la final (filmul e mai scurt decât melodia).")
+    # v8.6.0: Speech-urile la același nivel (gain pe clip = AudioVolume)
+    levels, unmeasured = [], 0
+    for k, it in enumerate(new_items):
+        if it.track_key != SPEECH_TRACK:
+            continue
+        got = measure_speech(it.media.path, it.src_in_sec, it.length_sec, rt.FFMPEG_BIN)
+        if got is None:
+            unmeasured += 1
+            continue
+        gain = speech_gain(*got)
+        new_items[k] = replace(it, gain_db=gain)
+        levels.append((got[0], gain))
+    if levels:
+        after = [lufs + g for lufs, g in levels]
+        plan.notes.append(f"Speech-uri egalizate (AudioVolume): {min(g for _, g in levels):+.1f} … {max(g for _, g in levels):+.1f} dB; "
+                          f"nivel rezultat {min(after):.0f} … {max(after):.0f} LUFS (ținta {SPEECH_LUFS:.0f}).")
+    if unmeasured:
+        plan.warnings.append(f"Speech-uri: {unmeasured} fără nivel măsurat; volumul lor a rămas neschimbat.")
+    # v8.6.0: cu sunet aud doar „Muzica” și „Vorbe”; restul rămâne în timeline, dezactivat
+    if options.highlight_camera_sound_off:
+        new_items = [replace(it, enabled=False) if it.kind == "audio" and it.track_key not in (MUSIC_TRACK, SPEECH_TRACK)
+                     else it for it in new_items]
     # piste și indici
     keys = []
     for it in new_items:
@@ -553,6 +608,8 @@ def finish_music(plan, new_items, placed, end: float, options, analysis: dict, m
     a_idx = {k: i + 1 for i, k in enumerate(plan.audio_tracks)}
     plan.items = [replace(it, track_index=a_idx[it.track_key]) if it.kind == "audio" else it for it in new_items]
     plan.items.sort(key=lambda it: (it.record_sec, it.kind != "video"))
+    plan.muted_tracks = [k for k in plan.audio_tracks if k not in (MUSIC_TRACK, SPEECH_TRACK)] \
+        if options.highlight_camera_sound_off else []
     plan.total_seconds = end
     plan.music_covered = end
     plan.music_duck = duck_envelope(placed, duck_db, attack=DUCK_BUFFER * 0.4, release=DUCK_BUFFER, total=end) if placed else []
