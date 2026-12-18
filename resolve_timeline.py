@@ -3178,9 +3178,10 @@ def build_in_resolve(
         if not want or got == want:
             continue
         cur_ti, cur_info, cur_got, fixed_ok = ti, dict(info), got, False
-        for _attempt in range(2):
+        for _attempt in range(4):
             delta = want - cur_got
-            step = int(math.ceil(abs(delta) * ratio)) * (1 if delta > 0 else -1)
+            # pas în cadre ale sursei rotunjit în JOS (minim 1): la sursă 30p în timeline 25p un pas de 2 sărea peste țintă
+            step = max(1, int(abs(delta) * ratio)) * (1 if delta > 0 else -1)
             cur_info["endFrame"] = max(cur_info["startFrame"] + 1, cur_info["endFrame"] + step)
             try:
                 timeline.DeleteClips([cur_ti], False)
