@@ -188,16 +188,19 @@ Filmul are **cât material bun există**: dacă iese sub 25 min, raportul o spun
 - Adaugi filmele tale **randate** ca referințe, pentru Film Principal sau pentru Highlights. Analiza și descrierea cu AI local (Ollama) rămân pe calculator.
 - Verifici tabelul cu momentele, apoi apeși „🎓 Învață”. Profilul Highlights existent nu se șterge dacă nu ai tabele noi verificate.
 
-### 🎵 Highlights pe muzică, stil învățat și Speech-uri (v8.4.0, panoul 03)
+### 🎵 Highlights pe muzică, stil învățat și Speech-uri (v8.6.0, panoul 03)
 
-- **🎵 Muzica**: tăieturile cad pe beat; „Durata = melodia” o face cât filmul. Dacă filmul e mai scurt, muzica are fade-out de 2 s.
-- **🎤 Speech-uri**: alegi frazele din transcrierile de lavalieră / DJ; muzica coboară sub ele (implicit −24 dB; 0 = deloc) și rămâne jos între Speech-uri aflate la sub 3 s. Speech-urile sunt egalizate automat (cel mult +20 dB), iar cu sonor rămân doar pistele Muzica și Vorbe.
-- **Sunet cameră dezactivat**: sunetul camerelor stă pe o pistă separată, dezactivată.
-- **Stil montaj**: „Standard” sau „Profil antrenat” (planuri scurte învățate din referințe, cel mult 3 sub 0,8 s la rând). Se aplică și la Best Moment; Film Principal nu se schimbă. Fără muzică, clipurile lungi primesc toate planul lung învățat.
-- Best Moment: bifa „Cu muzica de la Highlights”.
-- (v8.4.1) Panoul 02 are și el „Creează și acest timeline”: debifat, butonul 3 sare peste timeline-ul mare și face doar cele bifate.
-- (v8.4.1) Highlights pe muzică: melodia se împarte pe toate momentele zilei (marcajul TOT nu se aplică aici), iar cu bifa „Maxim 3 detalii/decoruri pe moment” un moment fără oameni nu își repetă decorurile: secundele lui trec la celelalte.
-- (v8.4.1) Fiecare Speech intră în momentul lui; cu „Arată imaginea” vocea începe peste un cadru de reacție, apoi urmează imaginea filmată atunci, sincron, dacă a filmat o cameră.
+- **🎵 Muzica**: tăieturile cad pe beat; „Durata = melodia” face filmul cât melodia. Dacă filmul e mai scurt, muzica are fade-out de 2 s.
+- **Toată ziua pe o melodie**: melodia se împarte pe toate momentele zilei (marcajul TOT nu se aplică aici).
+- **Maxim 3 detalii/decoruri pe moment** (bifat implicit): un moment fără oameni nu își repetă decorurile; secundele lui trec la momentele cu acțiune. Clipurile neanalizate trec întâi prin AI-ul local (Ollama). Debifat: fără limită.
+- **🎤 Speech-uri**: alegi frazele din transcrierile de lavalieră / DJ (făcute la generarea Filmului Principal). Fiecare Speech intră în momentul lui.
+- **Lip-sync, J-Cut și L-Cut** (bifa „Arată imaginea”): vocea începe peste un cadru de reacție (J-Cut), urmează imaginea filmată atunci, sincron cu vocea, apoi reacția (L-Cut). Imaginea sincronă există doar dacă filma o cameră în acel moment.
+- **Muzica sub vorbe**: implicit −24 dB (câmp editabil; 0 = deloc), cu Cross Fade de 20 de cadre. Între Speech-uri aflate la mai puțin de 3 s muzica rămâne jos (fără „pompaj”).
+- **Egalizarea Speech-urilor**: nivelul fiecăruia se măsoară și se corectează din volumul clipului (AudioVolume), ținta −20 LUFS pe canal (circa −17 LUFS în mixul stereo), cel mult +20 dB. Un Speech foarte încet poate rămâne mai slab.
+- **Sonor doar Muzica și Vorbe** (bifat implicit): sunetul camerelor și al recorderelor rămâne în timeline, pe Mute.
+- **Stil montaj**: „Standard” sau „Profil antrenat” (planuri scurte învățate din referințe, cel mult 3 sub 0,8 s la rând). Se aplică și la Best Moment; Film Principal nu se schimbă.
+- **Best Moment**: bifa „Cu muzica de la Highlights”; primește aceleași reguli de sunet.
+- Panoul 02 are bifa „Creează și acest timeline”: debifată, butonul 3 sare peste timeline-ul mare.
 
 ## 5. Setările timeline-ului (panourile 02, 03, 04)
 
@@ -439,16 +442,19 @@ The film is **as long as the good material allows**: if it is under 25 min the r
 - Add your **rendered** films as references, for the Main Film or for Highlights. Analysis and the local AI (Ollama) descriptions stay on your computer.
 - Check the table of moments, then press “🎓 Învață”. An existing Highlights profile is not removed unless you have new verified tables.
 
-### 🎵 Highlights on music, learned style and Speeches (v8.4.0, panel 03)
+### 🎵 Highlights on music, learned style and Speeches (v8.6.0, panel 03)
 
-- **🎵 Muzica**: cuts land on the beat; “Durata = melodia” makes the film as long as the song. If the film is shorter, the music fades out over 2 s.
-- **🎤 Speech-uri**: pick phrases from the lavalier / DJ transcripts; the music is lowered under them (−24 dB by default; 0 = not at all) and stays low between speeches less than 3 s apart. Speech levels are equalized automatically (+20 dB at most), and only the Muzica and Vorbe tracks are audible.
-- **Sunet cameră dezactivat**: camera sound goes to a separate, disabled track.
-- **Stil montaj**: “Standard” or “Profil antrenat” (short shots learned from the references, at most 3 under 0.8 s in a row). Applies to Best Moment too; the Main Film does not change. Without music, long clips all get the learned long shot.
-- Best Moment: the “Cu muzica de la Highlights” checkbox.
-- (v8.4.1) Panel 02 also has “Creează și acest timeline”: unchecked, button 3 skips the big timeline and builds only the checked ones.
-- (v8.4.1) Highlights on music: the song is shared among all moments of the day (the TOT mark is ignored here), and with “Maxim 3 detalii/decoruri pe moment” checked a moment without people does not repeat its decor: its seconds go to the others.
-- (v8.4.1) Each Speech is placed inside its own moment; with “Arată imaginea” the voice starts over a reaction shot, then the picture filmed at that time follows in sync, if a camera was rolling.
+- **🎵 Music**: cuts fall on the beat; “Durata = melodia” makes the film as long as the song. If the film is shorter, the music fades out over 2 s.
+- **The whole day on one song**: the song is shared among all moments (the TOT mark is ignored here).
+- **Max. 3 detail/decor shots per moment** (on by default): a moment without people does not repeat its decor; its seconds go to moments with action. Clips not yet analyzed go through the local AI (Ollama) first. Unchecked: no limit.
+- **🎤 Speeches**: pick phrases from the lavalier / DJ transcripts (made when the Main Film is generated). Each speech is placed inside its own moment.
+- **Lip-sync, J-Cut and L-Cut** (“Arată imaginea”): the voice starts over a reaction shot (J-Cut), then the picture filmed at that time follows in sync, then the reaction (L-Cut). The synced picture exists only if a camera was rolling.
+- **Music under speech**: −24 dB by default (editable; 0 = not at all), with a 20-frame Cross Fade. Between speeches less than 3 s apart the music stays low (no pumping).
+- **Speech levelling**: each speech is measured and corrected with the clip volume (AudioVolume), target −20 LUFS per channel (about −17 LUFS in the stereo mix), +20 dB at most. A very quiet speech may stay weaker.
+- **Sound only on Muzica and Vorbe** (on by default): camera and recorder sound stays in the timeline, muted.
+- **Edit style**: “Standard” or the trained profile (short shots learned from references, at most 3 under 0.8 s in a row). Also applies to Best Moment; the Main Film is unchanged.
+- **Best Moment**: option to use the Highlights music; the same sound rules apply.
+- Panel 02 has “Creează și acest timeline”: unchecked, button 3 skips the big timeline.
 
 ## 5. Timeline settings (panels 02, 03, 04)
 

@@ -1,4 +1,16 @@
-# De făcut — Organizare Media Varianta 07
+# De făcut — Organizare Media Varianta 08
+
+## v8.6.0 (2026-12-18) — stabil Highlights
+Gata: regia vizuală, antrenarea din referințe, Highlights pe beat, Speech-uri cu lip-sync și J/L-Cut, ducking −24 dB fără pompaj sub 3 s, egalizare Speech −20 LUFS, Mute pe restul pistelor, maxim 3 decoruri pe moment. Manual: `Ghid_Utilizare_OrganizareMedia_v8.6.0.pdf`.
+
+De făcut / de verificat:
+- [ ] În testul din Resolve 3 clipuri video au ieșit mai scurte decât planul (ex. `C0962.MP4`, 19 cadre în loc de 43) și 3 n-au fost legate (Link). Cauza necăutată.
+- [ ] Speech foarte încet: plafonul de +20 dB îl lasă la circa −23,6 LUFS în mix. Pentru egalizare completă ar fi nevoie de compresie / limiter (fișiere audio procesate).
+- [ ] Vârfuri izolate la 0 dB în mix (66 de eșantioane: muzică și ultimul Speech).
+- [ ] Camera sincronă nu e verificată că îl arată pe vorbitor; cadrele de reacție sunt vecine în timp.
+- [ ] Best Moment pe muzică aplică încă regula TOT întreg și nu are limita de 3 decoruri.
+- [ ] Fără muzică, stilul învățat dă aceeași durată (1,72 s) tuturor clipurilor lungi.
+- [ ] Scorul Speech-urilor nu deosebește predica de discursuri.
 
 ## Amânat (decizia utilizatorului, 2026-12-14)
 - [ ] **Numirea momentelor cu AI (Claude / cheie API Anthropic).** Butonul „🤖 Numește cu AI” din „🧭 Propune momente” e deja în program (v7.1.0), dar nu e folosit și nu a fost testat cu un apel real. Când utilizatorul vrea:

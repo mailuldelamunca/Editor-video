@@ -1051,3 +1051,8 @@ Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.
 - Highlights pe muzică, sunet: ducking implicit −24 dB; muzica rămâne jos între Speech-uri la sub 3 s; Speech-urile egalizate prin AudioVolume (−20 LUFS pe canal, vârf p99,99 ≤ −1 dBFS, max +20 dB); cu sonor doar Muzica și Vorbe (SetTrackEnable, după plasarea clipurilor). Test: test_v86_audio.py.
 - Verificat în Resolve 21.2.2, proiect TEST_Audio_v86 (mix randat: 5 Speech-uri la −17,0 LUFS stereo, unul −23,6).
 - Neinvestigat: în test 3 clipuri video au ieșit mai scurte decât planul (ex. C0962.MP4).
+
+### Închidere v8.6.0 (tag `v8.6-stabil-HIGHLIGHTS`)
+- Cuprinde de la v8.2.0 încoace: regia vizuală (AI local, Film Principal), antrenarea din filme de referință (panoul 05 „Antrenare”), Highlights pe beat cu stil învățat, Speech-uri cu lip-sync + J-Cut/L-Cut, ducking −24 dB cu prag de 3 s, egalizare −20 LUFS, Mute pe restul pistelor, maxim 3 decoruri pe moment.
+- Documentație: `HELP.md` (din `help_text.py`), `TODO.md`, manual PDF generat cu `python genereaza_ghid.py` (cere PyQt6).
+- EXE-ul din `dist` a fost construit înaintea ultimei actualizări de Help: textul din aplicație (F1) e cel din build.
