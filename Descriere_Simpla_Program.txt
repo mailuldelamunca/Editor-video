@@ -1,5 +1,5 @@
 ORGANIZARE MEDIA — DESCRIERE SIMPLĂ A PROGRAMULUI
-Versiunea 8.2.0 (Varianta 08)
+Versiunea 8.4.0 (Varianta 08)
 
 (English version below.)
 
@@ -284,6 +284,13 @@ cache) și:
 6. Crossfade audio de 8 cadre pe pistele de ambient / DJ.
 Fără OpenCV, filmul se face ca înainte; Slow-Mo și crossfade-urile
 rămân.
+
+NOU ÎN 8.4.0: ANTRENARE ȘI HIGHLIGHTS PE MUZICĂ
+-----------------------------------------------
+Panoul 05 învață ritmul din filmele tale randate (totul local).
+La Highlights: muzică cu tăieturi pe beat, Speech-uri de pe
+lavalieră peste care muzica coboară, fade-out la final, sunetul
+camerelor dezactivat și „Stil montaj: Profil antrenat”.
 
 NOU ÎN 8.2.0: REGIA VIZUALĂ A FILMULUI PRINCIPAL
 -----------------------------------------------
@@ -616,6 +623,13 @@ time, then cached) and:
 6. 8-frame audio crossfades on the ambient / DJ tracks.
 Without OpenCV the film is made as before; slow motion and
 crossfades stay.
+
+NEW IN 8.4.0: TRAINING AND HIGHLIGHTS ON MUSIC
+----------------------------------------------
+Tab 05 learns the rhythm from your rendered films (all local).
+For Highlights: music with cuts on the beat, lavalier speeches
+with the music lowered under them, a fade-out at the end, camera
+sound disabled, and the learned editing style.
 
 NEW IN 8.2.0: VISUAL DIRECTING OF THE MAIN FILM
 -----------------------------------------------

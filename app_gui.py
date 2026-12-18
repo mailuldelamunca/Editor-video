@@ -1,5 +1,5 @@
 """
-Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.2.0)
+Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.4.0)
 - Fișierele rămân pe loc pe disc: nu se copiază și nu se mută nimic; în DaVinci Resolve doar se importă.
 - Momentele (inclusiv „00 MOMENTE WOW”) devin Smart Bins în Resolve, din Keywords puse pe fiecare clip și sunet.
 - Culoarea momentului = Clip Color pe clipuri și sunete; clipurile WOW sunt VERZI (Green).
@@ -818,7 +818,7 @@ class MainWindow(QMainWindow):
         help_btn.clicked.connect(self.show_help)
         header_layout.addWidget(help_btn)
         header_layout.addSpacing(10)
-        version_badge = QLabel("MEDIA WORKFLOW  ·  8.2.0")
+        version_badge = QLabel("MEDIA WORKFLOW  ·  8.4.0")
         version_badge.setObjectName("versionBadge")
         header_layout.addWidget(version_badge)
         main_layout.addLayout(header_layout)
@@ -1517,7 +1517,7 @@ class MainWindow(QMainWindow):
     def show_help(self):
         """Ghidul complet, în română sau engleză."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.2.0")
+        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.4.0")
         dlg.resize(980, 760)
         lay = QVBoxLayout(dlg)
         top = QHBoxLayout()
@@ -3142,7 +3142,7 @@ class MainWindow(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("Organizare Media Varianta 08")
-    app.setApplicationVersion("8.2.0")
+    app.setApplicationVersion("8.4.0")
     app.setOrganizationName("Organizare Media Varianta 08")
     apply_light_theme(app)
     window = MainWindow()

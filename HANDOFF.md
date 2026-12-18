@@ -1028,3 +1028,9 @@ Ultimul task: regia vizuală pe tot Film Principal + timeline-ul `02_Film_Princi
 - Planul pentru „🎓 Antrenare din filme de referință”: `docs/PLAN_Antrenare_din_referinte.md` (referințe = doar filme randate, fără brut; Planul 1 Film Principal v8.3.0, Planul 2 Highlights + Best Moment v8.4.0 cu muzica aleasă în program, tăietura pe beat, Speech-uri obligatorii, piste separate Muzica / Vorbe / Camera · sunet dezactivat).
 - NETESTAT: noul film în Resolve real (Întâmpinarea / Restaurantul cer Ollama pentru analiza clipurilor lor); Resolve 21.2.2.
 Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.
+
+## 2026-12-18 (23) — v8.3.0 / v8.4.0: antrenare din referințe + Highlights pe muzică (Claude Code, PC utilizator)
+- Module noi: `analiza_referinte.py`, `referinte_descriere.py`, `antrenare_stil.py`, `antrenare_panel.py`, `muzica_beats.py`, `montaj_beat.py`; teste `test_v83_*`, `test_v84_*`.
+- Resolve 21.2.2: volumul se setează cu `SetProperty("AudioVolume", dB)`; fade-out = Cross Fade cu `position: end`.
+- Testat în Resolve (proiectul `TEST_MuzicaBeat_v840`); Film Principal cu profil și Antrenarea nu au fost testate în Resolve.
+- De făcut: fără muzică, stilul învățat dă 1,72 s la toate clipurile lungi (fără variație); scorul Speech-urilor nu deosebește predica de discursuri.

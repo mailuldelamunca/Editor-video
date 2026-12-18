@@ -263,6 +263,22 @@ la rând și nu la începutul unei scene; viteza = 25 / fps (50p → 50%).</li>
 <p>Filmul are <b>cât material bun există</b>: dacă iese sub 25 min, raportul o spune, dar nu se lungește cu cadre repetate sau
 slabe. Dacă Ollama e oprit, aceste momente se fac cu montajul de dinainte.</p>
 
+<h3>🎓 Antrenare din filme de referință (v8.3.0, panoul 05 „Antrenare”)</h3>
+<ul>
+<li>Adaugi filmele tale <b>randate</b> ca referințe, pentru Film Principal sau pentru Highlights. Analiza și descrierea cu AI
+local (Ollama) rămân pe calculator.</li>
+<li>Verifici tabelul cu momentele, apoi apeși „🎓 Învață”. Profilul Highlights existent nu se șterge dacă nu ai tabele noi verificate.</li>
+</ul>
+<h3>🎵 Highlights pe muzică, stil învățat și Speech-uri (v8.4.0, panoul 03)</h3>
+<ul>
+<li><b>🎵 Muzica</b>: tăieturile cad pe beat; „Durata = melodia” o face cât filmul. Dacă filmul e mai scurt, muzica are fade-out de 2 s.</li>
+<li><b>🎤 Speech-uri</b>: alegi frazele din transcrierile de lavalieră / DJ; muzica coboară sub ele (implicit −12 dB; 0 = deloc).</li>
+<li><b>Sunet cameră dezactivat</b>: sunetul camerelor stă pe o pistă separată, dezactivată.</li>
+<li><b>Stil montaj</b>: „Standard” sau „Profil antrenat” (planuri scurte învățate din referințe, cel mult 3 sub 0,8 s la rând).
+Se aplică și la Best Moment; Film Principal nu se schimbă. Fără muzică, clipurile lungi primesc toate planul lung învățat.</li>
+<li>Best Moment: bifa „Cu muzica de la Highlights”.</li>
+</ul>
+
 <h2>5. Setările timeline-ului (panourile 02, 03, 04)</h2>
 <table>
 <tr><th>Setare</th><th>Ce face</th></tr>
@@ -572,6 +588,22 @@ a row and not at the start of a scene; speed = 25 / fps (50p → 50%).</li>
 </ul>
 <p>The film is <b>as long as the good material allows</b>: if it is under 25 min the report says so, but it is not padded with
 repeated or weak shots. If Ollama is off, these moments are edited the way they were before.</p>
+
+<h3>🎓 Training from reference films (v8.3.0, tab 05 “Antrenare”)</h3>
+<ul>
+<li>Add your <b>rendered</b> films as references, for the Main Film or for Highlights. Analysis and the local AI
+(Ollama) descriptions stay on your computer.</li>
+<li>Check the table of moments, then press “🎓 Învață”. An existing Highlights profile is not removed unless you have new verified tables.</li>
+</ul>
+<h3>🎵 Highlights on music, learned style and Speeches (v8.4.0, panel 03)</h3>
+<ul>
+<li><b>🎵 Muzica</b>: cuts land on the beat; “Durata = melodia” makes the film as long as the song. If the film is shorter, the music fades out over 2 s.</li>
+<li><b>🎤 Speech-uri</b>: pick phrases from the lavalier / DJ transcripts; the music is lowered under them (−12 dB by default; 0 = not at all).</li>
+<li><b>Sunet cameră dezactivat</b>: camera sound goes to a separate, disabled track.</li>
+<li><b>Stil montaj</b>: “Standard” or “Profil antrenat” (short shots learned from the references, at most 3 under 0.8 s in a row).
+Applies to Best Moment too; the Main Film does not change. Without music, long clips all get the learned long shot.</li>
+<li>Best Moment: the “Cu muzica de la Highlights” checkbox.</li>
+</ul>
 
 <h2>5. Timeline settings (panels 02, 03, 04)</h2>
 <table>
