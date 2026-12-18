@@ -117,6 +117,7 @@ class TimelineOptions:
     highlight_duck_db: float = -12.0                # cât coboară muzica sub un Speech (0 = deloc)
     highlight_beats: Optional[Dict[str, int]] = None  # beat-uri pe plan pe secțiune (învățat din referințe); None = implicit
     highlight_speeches: Tuple[Tuple[str, float, float], ...] = ()   # Speech-uri alese: (fișier, început, sfârșit) în fișier
+    highlight_style: Optional[Tuple[float, float]] = None   # stil învățat (plan scurt, lung) pt. Highlights / Best Moment; None = Standard
     highlight_camera_sound_off: bool = True         # cu muzică: sunetul camerelor pe o pistă „Camera · sunet (dezactivat)”
     best_music: Tuple[str, ...] = ()                # la fel pentru Best Moment (muzica, Speech-urile și ducking-ul sunt comune)
     best_music_length: bool = True
@@ -2489,6 +2490,12 @@ def build_highlight_plan(
     if options.highlight_music:
         return _with_music(build_highlight_plan, base, options, log, extra, options.highlight_music,
                            options.highlight_music_length, "highlight_total_seconds")
+    if options.highlight_style:
+        import montaj_beat
+        lo, hi = options.highlight_style
+        plan = build_highlight_plan(base, replace(options, highlight_style=None, highlight_short_seconds=lo,
+                                                  highlight_long_seconds=hi), log, extra)
+        return montaj_beat.calm_bursts(plan)
     rng = random.Random(options.highlight_seed)
     target = options.highlight_total_seconds
     min_clip = options.highlight_min_clip_seconds if target is None else options.min_segment_seconds
@@ -2608,6 +2615,8 @@ def build_best_moment_plan(
 
     def zone_range(zi: int) -> Tuple[float, float]:
         lo, hi = ranges.get(zones[zi], default)
+        if options.highlight_style:                      # stilul învățat; limitele mai mici din tabel rămân
+            lo, hi = min(lo, options.highlight_style[0]), min(hi, options.highlight_style[1])
         hi = min(hi, options.best_clip_max_seconds)
         return min(lo, hi), hi
 
@@ -2619,11 +2628,16 @@ def build_best_moment_plan(
         def bounds(zi: int, it: PlacedClip) -> Tuple[float, float, float]:
             lo, hi = zone_range(zi)
             return min(lo, it.length_sec), length_fn(zi, it), min(hi, it.length_sec)
-        return _assemble_for_duration(base, rng, zones, own, received, bounds, ignored, min_clip, target, "Best Moment", log,
+        plan = _assemble_for_duration(base, rng, zones, own, received, bounds, ignored, min_clip, target, "Best Moment", log,
                                       fixed, whole, skip, options.best_single_track, options.whole_count_seconds,
                                       forced, zone_sort)
-    return _assemble_highlight(base, rng, zones, own, received, length_fn, ignored, min_clip, log,
-                               whole, skip, options.best_single_track, zone_sort)
+    else:
+        plan = _assemble_highlight(base, rng, zones, own, received, length_fn, ignored, min_clip, log,
+                                   whole, skip, options.best_single_track, zone_sort)
+    if options.highlight_style:
+        import montaj_beat
+        plan = montaj_beat.calm_bursts(plan)
+    return plan
 
 
 # ---------------------------------------------------------------------------

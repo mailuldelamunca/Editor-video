@@ -14,12 +14,16 @@ import hashlib
 import json
 import os
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import muzica_beats as mb
 
 FPS = 25.0
+BURST_SHORT = 0.8         # plan „scurt” (s)
+BURST_MAX = 3             # cel mult atâtea planuri scurte la rând (cu stilul învățat)
+BURST_CALM = 1.2          # planul așezat de după rafală, fără muzică (s)
 MIN_SHOT = 0.4            # niciun plan sub 0,4 s (10 cadre)
 
 # durata planului în beat-uri pe secțiune (învățat din referințe în v8.4.0 prin profil["music"]["beats_by_label"])
@@ -55,7 +59,7 @@ def _label_beats(label: str, p: float, table: Dict[str, int]) -> int:
 
 def build_cut_grid(analysis: dict, avail: Sequence[float], total: Optional[float] = None, fps: float = FPS,
                    beats_by_label: Optional[Dict[str, int]] = None, seconds_by_label: Optional[Dict[str, float]] = None,
-                   min_shot: float = MIN_SHOT) -> dict:
+                   min_shot: float = MIN_SHOT, shot_range: Optional[Tuple[float, float]] = None) -> dict:
     """Pentru clipurile în ordine (cu `avail[i]` = cât se poate lua din clipul i), planurile pe beat.
     Întoarce {"cuts": [{"clip": i, "start": s, "length": l, "beats": k, "section": label, "on_beat": bool}], "skipped": [i],
     "end": secunde, "mode": "beat"|"seconds"}. Toate începuturile / lungimile sunt pe cadre."""
@@ -69,13 +73,17 @@ def build_cut_grid(analysis: dict, avail: Sequence[float], total: Optional[float
     n = len(avail)
     bt = analysis["beats"]
     downs = set(round(d, 3) for d in analysis["downbeats"])
+    if shot_range:                                     # stil învățat: și fără beat clar, duratele stau în intervalul lui
+        sec_table = {k: min(shot_range[1], max(shot_range[0], v)) for k, v in sec_table.items()}
     pos = 0.0
+    short_run = 0                                      # câte planuri sub BURST_SHORT s-au legat (doar cu stil învățat)
     bi = 0                                             # indicele beat-ului curent (primul beat ≥ pos)
 
     def end_of(sec: dict) -> float:
         return sec["end"]
 
     while clip < n and pos < end - 1e-6:
+        calm = bool(shot_range) and short_run >= BURST_MAX
         sec = section_at(secs, pos)
         p = (pos - sec["start"]) / max(1e-6, sec["end"] - sec["start"])
         if use_beats:
@@ -85,6 +93,11 @@ def build_cut_grid(analysis: dict, avail: Sequence[float], total: Optional[float
             k = _label_beats(sec["label"], p, table)
             while k * spb < min_shot:
                 k *= 2
+            if shot_range:                             # ritmul învățat: k beat-uri cât mai aproape de intervalul lui
+                while k * spb < shot_range[0] * 0.8:
+                    k *= 2
+                while k > 1 and k * spb > shot_range[1] * 1.15:
+                    k //= 2
             # primul plan pornește de la 0 și se leagă de primul beat: cere cel puțin un beat întreg
             first_boundary = bi
             if pos == 0.0 and bt and bt[0] > 1e-3:
@@ -107,6 +120,17 @@ def build_cut_grid(analysis: dict, avail: Sequence[float], total: Optional[float
                 if length <= avail[clip] + 1e-6 or k == 1:
                     break
                 k //= 2 if k > 1 else 1
+            if calm:                                    # după 3 planuri scurte: unul așezat, până la schimbarea de măsură
+                fits = [m for m in range(idx + 1, len(bt)) if BURST_SHORT - 1e-6 <= snap(bt[m], fps) - pos <= min(avail[clip], 3.5) + 1e-6]
+                on_bar = [m for m in fits if round(bt[m], 3) in downs]
+                if on_bar or fits:
+                    j = (on_bar or fits[-1:])[0]
+                    cut_end = min(end, snap(bt[j], fps))
+                    length, k = cut_end - pos, j - idx + 1
+                elif end - pos > BURST_SHORT:
+                    skipped.append(clip)                # clipul e prea scurt pentru planul așezat: luăm următorul
+                    clip += 1
+                    continue
             if length > avail[clip] + 1e-6:
                 skipped.append(clip)                    # nici un beat nu încape în clip: clipul nu se folosește
                 clip += 1
@@ -116,12 +140,15 @@ def build_cut_grid(analysis: dict, avail: Sequence[float], total: Optional[float
             if end - cut_end < min_shot and cut_end < end and end - pos <= avail[clip] + 1e-6:
                 cut_end, on_beat = end, False
                 length = cut_end - pos
+            short_run = short_run + 1 if length < BURST_SHORT - 1e-6 else 0
             cuts.append({"clip": clip, "start": round(pos, 4), "length": round(length, 4), "beats": k,
                          "section": sec["label"], "on_beat": on_beat})
             pos = cut_end
             bi = j
         else:
             dur = sec_table.get(sec["label"], 2.0)
+            if calm:
+                dur = max(dur, BURST_CALM)
             cut_end = min(end, snap(pos + dur, fps))
             length = cut_end - pos
             if length > avail[clip] + 1e-6:
@@ -134,12 +161,59 @@ def build_cut_grid(analysis: dict, avail: Sequence[float], total: Optional[float
             if end - cut_end < min_shot and end - pos <= avail[clip] + 1e-6:
                 cut_end = end
                 length = cut_end - pos
+            short_run = short_run + 1 if length < BURST_SHORT - 1e-6 else 0
             cuts.append({"clip": clip, "start": round(pos, 4), "length": round(length, 4), "beats": 0,
                          "section": sec["label"], "on_beat": False})
             pos = cut_end
         clip += 1
     return {"cuts": cuts, "skipped": skipped, "end": end, "mode": "beat" if use_beats else "seconds",
             "reached_end": pos >= end - 1e-6}
+
+
+def calm_bursts(plan, fps: float = FPS):
+    """Fără muzică (stil învățat): după BURST_MAX planuri scurte la rând, următorul primește ≥ BURST_CALM secunde (cât
+    permite sursa); dacă sursa nu ajunge nici la BURST_SHORT, planul se scoate. Planurile de după se mută în consecință;
+    clipurile care merg deodată (aceeași poziție: camere paralele, sunetul camerei) se schimbă împreună."""
+    from dataclasses import replace
+    starts = sorted({round(it.record_sec, 3) for it in plan.items if it.kind == "video"})
+    if not starts:
+        return plan
+    out, moves, cursor, run, used = [], [], starts[0], 0, set()
+    for s in starts:
+        group = [it for it in plan.items if abs(it.record_sec - s) < 2e-3]
+        used.update(id(it) for it in group)
+        vids = [it for it in group if it.kind == "video"]
+        old = max(it.length_sec for it in vids)
+        new = old
+        if run >= BURST_MAX and old < BURST_SHORT:
+            room = min(it.media.duration or 0.0 for it in vids)      # intrarea în sursă se poate muta mai devreme
+            new = snap(min(BURST_CALM, room), fps)
+            if new < BURST_SHORT - 1e-6:
+                moves.append((s, cursor, old, 0.0))
+                continue
+        for it in group:
+            ln = new if abs(it.length_sec - old) < 2e-3 else it.length_sec
+            src = it.src_in_sec
+            if ln > it.length_sec and it.media.duration:
+                src = max(0.0, min(src, it.media.duration - ln))
+            out.append(replace(it, record_sec=cursor, length_sec=ln, src_in_sec=src))
+        moves.append((s, cursor, old, new))
+        run = run + 1 if new < BURST_SHORT - 1e-6 else 0
+        cursor += new
+
+    def at(t: float) -> float:                  # poziția veche -> cea nouă (pentru momente)
+        res = t
+        for old_s, new_s, old_len, new_len in moves:
+            if t >= old_s - 2e-3:
+                res = new_s + min(max(0.0, t - old_s), new_len) + max(0.0, t - old_s - old_len)
+        return res
+
+    out += [replace(it, record_sec=at(it.record_sec)) for it in plan.items if id(it) not in used]
+    plan.moments = [replace(m, record_sec=at(m.record_sec), length_sec=at(m.record_sec + m.length_sec) - at(m.record_sec))
+                    for m in plan.moments]
+    plan.items = sorted(out, key=lambda it: (it.record_sec, it.kind != "video"))
+    plan.total_seconds = max((it.record_sec + it.length_sec for it in plan.items), default=0.0)
+    return plan
 
 
 # ---------------------------------------------------------------------------
@@ -159,8 +233,24 @@ class Phrase:
         return self.end - self.start
 
 
+def _plain(text: str) -> str:
+    """Litere mici, fără diacritice (Whisper le pune inconsecvent)."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
+
+
+# fără diacritice; potrivire la început de cuvânt
+VOW_WORDS = ("promit", r"jur\b", "iti jur", r"te iubesc", r"va iubesc", r"da,? vreau", "spun da", "zis da", "casa de piatra",
+             r"noroc", "felicit", "la multi ani", r"va urez", r"va uram", "toast", "ciocnim", "miri", r"nasii", "de cand te")
+LITURGY_WORDS = (r"amin\b", "aleluia", "evanghel", r"(robul|roaba|robii|robilor|roabei|robului)\b", "domnului sa ne rugam",
+                 "doamne miluieste", r"sfant", r"sfint", "altar", r"tatalui si", r"(si )?fiului si", "vecii vecilor",
+                 r"binecuvint", r"binecuvant", "mantui", r"cunun[ae] ", "insotire", "un trup", r"pre\b", "stapane",
+                 "dumnezeul nostru", "ne rugam", "iisus", "hristos", r"ceres[ct]", "parintele (nostru|cel)", r"slava\b", "slujeau", "slujau", "nunta lor", "patul lor",
+                 "indurator", r"va lasa (omul|barbatul)", "imparati")
+
+
 def speech_candidates(spans, min_len: float = 3.0, max_len: float = 15.0, merge_gap: float = 0.6,
                       keywords: Sequence[str] = SPEECH_WORDS) -> List[Phrase]:
+    # (scorul e pentru Highlights: jurăminte / discursuri sus, formulele de slujbă jos)
     """Fraze întregi din segmentele transcrierii (obiecte cu .start / .end / .text / .source): segmentele apropiate se
     lipesc până la `max_len`; o frază începe și se termină la graniță de segment (nu în mijlocul unui cuvânt). Scorul:
     lungime potrivită (6–10 s), ritm de vorbire firesc, cuvinte-cheie."""
@@ -183,10 +273,15 @@ def speech_candidates(spans, min_len: float = 3.0, max_len: float = 15.0, merge_
         rate = words / p.length
         low = p.text.lower()
         hits = sum(1 for k in keywords if re.search(r"\b" + re.escape(k), low))
+        plain = _plain(p.text)
+        vows = sum(1 for k in VOW_WORDS if re.search(r"\b" + k, plain))
+        liturgy = sum(1 for k in LITURGY_WORDS if re.search(r"\b" + k, plain))
+        if liturgy:
+            hits = 0                                        # „tată”, „mamă”, „viață” din slujbă nu contează
         len_score = 1.0 - min(1.0, abs(p.length - 8.0) / 8.0)
         rate_score = 1.0 if 1.5 <= rate <= 4.0 else 0.3
         ends = 0.5 if re.search(r"[.!?…]$", p.text) else 0.0
-        p.score = round(len_score + rate_score + 0.8 * hits + ends, 3)
+        p.score = round(len_score + rate_score + 0.8 * hits + 2.0 * vows + ends - (4.0 + liturgy if liturgy else 0.0), 3)
         out.append(p)
     return sorted(out, key=lambda p: -p.score)
 
@@ -451,7 +546,8 @@ def apply_music_to_plan(plan, options, analysis: dict, log=lambda m: None, speec
     for v in videos:
         rem = (v.media.duration or 0.0) - v.src_in_sec
         avail.append(max(v.length_sec, rem if rem > 0 else v.length_sec))
-    grid = build_cut_grid(analysis, avail, None if use_length else (total or None), beats_by_label=options.highlight_beats)
+    grid = build_cut_grid(analysis, avail, None if use_length else (total or None), beats_by_label=options.highlight_beats,
+                          shot_range=options.highlight_style)
     audios = [it for it in plan.items if it.kind == "audio"]
     new_items, used = [], set()
     cam_off = options.highlight_camera_sound_off

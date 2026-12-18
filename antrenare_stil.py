@@ -126,6 +126,15 @@ def build_profile(films: Dict[str, dict], kind: str) -> Optional[dict]:
     return prof
 
 
+def highlight_style(store: Optional[dict] = None) -> Optional[tuple]:
+    """(plan scurt, plan lung) în secunde din profilul Highlights învățat; None dacă nu există. Doar pentru Highlights /
+    Best Moment — Film Principal nu îl folosește."""
+    prof = (store if store is not None else load_store()).get("profiles", {}).get("highlights")
+    p = (prof or {}).get("params") or {}
+    lo, hi = p.get("short_seconds"), p.get("long_seconds")
+    return (float(lo), float(hi)) if lo and hi else None
+
+
 def apply_profile(opts, profile: Optional[dict]):
     """FilmOptions (sau TimelineOptions) cu parametrii învățați. `None` = exact ca acum. NU suprascrie ce a
     schimbat omul față de valorile implicite."""
@@ -200,6 +209,12 @@ def learn(store: dict, kind: str, require_verified: bool = False) -> Optional[di
     films = {fid: f["analysis"] for fid, f in store.get("films", {}).items()
              if f.get("kind") == kind and f.get("analysis") and (f["analysis"].get("verified") or not require_verified)}
     prof = build_profile(films, kind)
+    if kind == "highlights":
+        # v8.4.0: profilul Highlights se înlocuiește doar cu unul calculat; fără tabele (verificate) rămâne cel existent
+        if not prof:
+            return store.get("profiles", {}).get(kind)
+        store.setdefault("profiles", {})[kind] = prof
+        return prof
     if prof:
         store.setdefault("profiles", {})[kind] = prof
     else:

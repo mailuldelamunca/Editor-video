@@ -1291,6 +1291,13 @@ class MainWindow(QMainWindow):
         self.hl_duck_spin.setToolTip("Cât coboară muzica sub un Speech (0 = deloc).")
         hl_music.addWidget(self.hl_duck_spin)
         self.hl_speeches = ()
+        hl_music.addWidget(QLabel("Stil montaj:"))
+        self.hl_style_combo = QComboBox()
+        self.hl_style_combo.addItems(["Standard", "Profil antrenat (Aenaon — alert)"])
+        self.hl_style_combo.setToolTip("Standard: ritmul de până acum. Profil antrenat: durate învățate din referințe (panoul 05), cu cel "
+                                       "mult 3 cadre scurte la rând. Se aplică la Highlights și Best Moment; Film Principal nu se schimbă. "
+                                       "Cu profilul ales, „Max. segment” din Highlights e înlocuit de planul lung învățat.")
+        hl_music.addWidget(self.hl_style_combo)
         self.hl_speech_btn = QPushButton("🎤 Speech-uri …")
         self.hl_speech_btn.setToolTip("Alege discursurile / jurămintele (din transcrierile Film Principal, deja în cache) care intră "
                                       "pe pista „Vorbe”, la început de măsură; muzica coboară sub ele.")
@@ -2793,6 +2800,7 @@ class MainWindow(QMainWindow):
             highlight_music_length=self.hl_music_length_check.isChecked(),
             highlight_duck_db=float(self.hl_duck_spin.value()),
             highlight_speeches=tuple(self.hl_speeches),
+            highlight_style=antrenare_stil.highlight_style() if self.hl_style_combo.currentIndex() == 1 else None,
             highlight_camera_sound_off=self.hl_cam_off_check.isChecked(),
             best_music=(self.hl_music_path,) if self.hl_music_path and self.bm_music_check.isChecked() else (),
             best_music_length=self.hl_music_length_check.isChecked(),
@@ -2805,6 +2813,8 @@ class MainWindow(QMainWindow):
             return
 
         options = self._timeline_options()
+        if self.hl_style_combo.currentIndex() == 1 and not options.highlight_style:
+            self.log("⚠ Stil montaj: nu există încă profil Highlights (panoul 05) — folosesc ritmul Standard.")
         used = [c for c in self.clusters if options.include_drone or not c.is_drone]
         n_files = sum(len(c.files) for c in used)
         n_drone = sum(c.video_count for c in used if c.is_drone)

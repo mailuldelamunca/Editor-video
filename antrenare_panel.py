@@ -330,8 +330,12 @@ class TrainPanel(QWidget):
 
     def learn(self):
         for kind in st.KINDS:
+            before = self.store.get("profiles", {}).get(kind)
             prof = st.learn(self.store, kind, require_verified=True)
-            self.log(f"🎓 {KIND_LABEL[kind]}: " + st.report(prof).splitlines()[0])
+            if kind == "highlights" and before is not None and prof is before:
+                self.log(f"🎓 {KIND_LABEL[kind]}: profilul existent e păstrat neschimbat (nu sunt destule tabele noi verificate).")
+            else:
+                self.log(f"🎓 {KIND_LABEL[kind]}: " + st.report(prof).splitlines()[0])
         self._save()
         self.show_report()
 
