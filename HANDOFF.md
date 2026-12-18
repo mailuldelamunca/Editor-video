@@ -1055,4 +1055,4 @@ Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.
 ### Închidere v8.6.0 (tag `v8.6-stabil-HIGHLIGHTS`)
 - Cuprinde de la v8.2.0 încoace: regia vizuală (AI local, Film Principal), antrenarea din filme de referință (panoul 05 „Antrenare”), Highlights pe beat cu stil învățat, Speech-uri cu lip-sync + J-Cut/L-Cut, ducking −24 dB cu prag de 3 s, egalizare −20 LUFS, Mute pe restul pistelor, maxim 3 decoruri pe moment.
 - Documentație: `HELP.md` (din `help_text.py`), `TODO.md`, manual PDF generat cu `python genereaza_ghid.py` (cere PyQt6).
-- EXE-ul din `dist` a fost construit înaintea ultimei actualizări de Help: textul din aplicație (F1) e cel din build.
+- EXE-ul și installer-ul din `dist` au fost reconstruite după actualizarea de Help (tag-ul rămâne pe commit-ul de dinainte; codul e același).
