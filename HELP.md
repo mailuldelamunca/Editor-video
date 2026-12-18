@@ -191,10 +191,13 @@ Filmul are **cât material bun există**: dacă iese sub 25 min, raportul o spun
 ### 🎵 Highlights pe muzică, stil învățat și Speech-uri (v8.4.0, panoul 03)
 
 - **🎵 Muzica**: tăieturile cad pe beat; „Durata = melodia” o face cât filmul. Dacă filmul e mai scurt, muzica are fade-out de 2 s.
-- **🎤 Speech-uri**: alegi frazele din transcrierile de lavalieră / DJ; muzica coboară sub ele (implicit −12 dB; 0 = deloc).
+- **🎤 Speech-uri**: alegi frazele din transcrierile de lavalieră / DJ; muzica coboară sub ele (implicit −16 dB; 0 = deloc).
 - **Sunet cameră dezactivat**: sunetul camerelor stă pe o pistă separată, dezactivată.
 - **Stil montaj**: „Standard” sau „Profil antrenat” (planuri scurte învățate din referințe, cel mult 3 sub 0,8 s la rând). Se aplică și la Best Moment; Film Principal nu se schimbă. Fără muzică, clipurile lungi primesc toate planul lung învățat.
 - Best Moment: bifa „Cu muzica de la Highlights”.
+- (v8.4.1) Panoul 02 are și el „Creează și acest timeline”: debifat, butonul 3 sare peste timeline-ul mare și face doar cele bifate.
+- (v8.4.1) Highlights pe muzică: melodia se împarte pe toate momentele zilei (marcajul TOT nu se aplică aici), iar cu bifa „Maxim 3 detalii/decoruri pe moment” un moment fără oameni nu își repetă decorurile: secundele lui trec la celelalte.
+- (v8.4.1) Fiecare Speech intră în momentul lui; cu „Arată imaginea” vocea începe peste un cadru de reacție, apoi urmează imaginea filmată atunci, sincron, dacă a filmat o cameră.
 
 ## 5. Setările timeline-ului (panourile 02, 03, 04)
 
@@ -439,10 +442,13 @@ The film is **as long as the good material allows**: if it is under 25 min the r
 ### 🎵 Highlights on music, learned style and Speeches (v8.4.0, panel 03)
 
 - **🎵 Muzica**: cuts land on the beat; “Durata = melodia” makes the film as long as the song. If the film is shorter, the music fades out over 2 s.
-- **🎤 Speech-uri**: pick phrases from the lavalier / DJ transcripts; the music is lowered under them (−12 dB by default; 0 = not at all).
+- **🎤 Speech-uri**: pick phrases from the lavalier / DJ transcripts; the music is lowered under them (−16 dB by default; 0 = not at all).
 - **Sunet cameră dezactivat**: camera sound goes to a separate, disabled track.
 - **Stil montaj**: “Standard” or “Profil antrenat” (short shots learned from the references, at most 3 under 0.8 s in a row). Applies to Best Moment too; the Main Film does not change. Without music, long clips all get the learned long shot.
 - Best Moment: the “Cu muzica de la Highlights” checkbox.
+- (v8.4.1) Panel 02 also has “Creează și acest timeline”: unchecked, button 3 skips the big timeline and builds only the checked ones.
+- (v8.4.1) Highlights on music: the song is shared among all moments of the day (the TOT mark is ignored here), and with “Maxim 3 detalii/decoruri pe moment” checked a moment without people does not repeat its decor: its seconds go to the others.
+- (v8.4.1) Each Speech is placed inside its own moment; with “Arată imaginea” the voice starts over a reaction shot, then the picture filmed at that time follows in sync, if a camera was rolling.
 
 ## 5. Timeline settings (panels 02, 03, 04)
 

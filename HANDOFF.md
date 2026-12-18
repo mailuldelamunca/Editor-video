@@ -1034,3 +1034,15 @@ Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.
 - Resolve 21.2.2: volumul se setează cu `SetProperty("AudioVolume", dB)`; fade-out = Cross Fade cu `position: end`.
 - Testat în Resolve (proiectul `TEST_MuzicaBeat_v840`); Film Principal cu profil și Antrenarea nu au fost testate în Resolve.
 - De făcut: fără muzică, stilul învățat dă 1,72 s la toate clipurile lungi (fără variație); scorul Speech-urilor nu deosebește predica de discursuri.
+
+
+## v8.4.1 (2026-12-18)
+- Panoul 02: bifă „Creează și acest timeline” (`make_main`).
+- Highlights pe muzică: `montaj_zi.py` (cote pe momente fără TOT, max 3 detalii statice/moment, Speech în momentul lui cu J-cut / sincron / L-cut). Test: `test_v84_zi.py`, `test_v84_panou02.py`.
+- Best Moment pe muzică folosește încă regula veche (TOT întreg).
+- Netestat în Resolve real; necomis.
+- Corecturile Highlights de mai sus sunt în build-ul v8.4.2 (v8.4.1 era deschis la utilizator).
+
+## v8.5.0 (2026-12-18)
+- Ducking implicit −16 dB.
+- Bifa „Maxim 3 detalii/decoruri pe moment” (`highlight_limit_details`): decor = orice cadru fără oameni; clipurile neanalizate trec prin AI local la generare; secundele se redistribuie; clipurile lungi dau mai multe bucăți.

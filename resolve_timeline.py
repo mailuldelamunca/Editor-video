@@ -81,8 +81,10 @@ class TimelineOptions:
     include_camera_audio: bool = True    # sunetul camerelor, pe câte o pistă audio per cameră
     skip_ltc_channel: bool = True        # dacă un canal al camerei are timecode (LTC), folosește canalul normal pe L și R
     camera_channel: int = 1              # canalul audio al camerei pus pe L și R (stereo) pe pista ei, fără timecode
+    make_main: bool = True              # v8.4.1: timeline-ul mare (panoul 02); False = se sar peste el, rămân cele bifate
     # al doilea timeline: toate clipurile, ca secvențe scurte lipite una de alta (fără gap), pe 3 piste video + 3 audio
     make_highlights: bool = True
+    highlight_limit_details: bool = True       # v8.5.0 (pe muzică): cel mult 3 detalii / decoruri pe moment
     highlight_name: str = "Timeline_Highlights"
     highlight_min_clip_seconds: float = 1.0    # clipurile mai scurte de atât sunt ignorate
     highlight_short_seconds: float = 1.0       # secvența pentru un clip de 3 s sau mai scurt
@@ -114,7 +116,7 @@ class TimelineOptions:
     # v8.4.0: Highlights pe muzică (analiza + montajul pe beat: montaj_beat.py / muzica_beats.py). () = ca până acum
     highlight_music: Tuple[str, ...] = ()           # melodia (fișier audio, rămâne pe disc); se folosește prima
     highlight_music_length: bool = True             # durata = melodia (altfel `highlight_total_seconds`, cu fade-out)
-    highlight_duck_db: float = -12.0                # cât coboară muzica sub un Speech (0 = deloc)
+    highlight_duck_db: float = -16.0                # cât coboară muzica sub un Speech (0 = deloc)
     highlight_beats: Optional[Dict[str, int]] = None  # beat-uri pe plan pe secțiune (învățat din referințe); None = implicit
     highlight_speeches: Tuple[Tuple[str, float, float], ...] = ()   # Speech-uri alese: (fișier, început, sfârșit) în fișier
     highlight_style: Optional[Tuple[float, float]] = None   # stil învățat (plan scurt, lung) pt. Highlights / Best Moment; None = Standard
@@ -156,7 +158,7 @@ class PlacedClip:
     transition_frames: int = 0  # v8.1.0: Cross Dissolve la începutul clipului video (cadre); 0 = tăietură
     xfade_frames: int = 0       # v8.1.0: Cross Fade audio la începutul bucății de sunet (cadre); 0 = fără
     fade_out_frames: int = 0    # v8.4.0: fade-out audio la sfârșitul clipului (Cross Fade la capăt, cadre); 0 = fără
-    gain_db: float = 0.0        # v8.4.0: volumul clipului audio în Resolve (muzica sub Speech: −12 dB); 0 = neschimbat
+    gain_db: float = 0.0        # v8.4.0: volumul clipului audio în Resolve (muzica sub Speech: −16 dB); 0 = neschimbat
 
 
 @dataclass
@@ -2488,8 +2490,16 @@ def build_highlight_plan(
     (vezi _fit_to_duration).
     """
     if options.highlight_music:
-        return _with_music(build_highlight_plan, base, options, log, extra, options.highlight_music,
-                           options.highlight_music_length, "highlight_total_seconds")
+        # v8.4.1: pe muzică, toată ziua în cote pe momente (fără TOT), cu Speech-urile sincron
+        import montaj_beat
+        import montaj_zi
+        import muzica_beats
+        music = options.highlight_music[0]
+        analysis = muzica_beats.analyze(music, FFMPEG_BIN)
+        visuals = montaj_zi.cached_visuals([it.media.path for it in base.items if it.kind == "video"])
+        return montaj_zi.build_day_highlight(base, options, analysis, visuals,
+                                             montaj_beat.load_speeches(options.highlight_speeches, base.items), extra, log,
+                                             music, options.highlight_music_length, options.highlight_total_seconds)
     if options.highlight_style:
         import montaj_beat
         lo, hi = options.highlight_style

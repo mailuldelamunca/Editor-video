@@ -413,7 +413,7 @@ def place_speeches(lengths: Sequence[float], analysis: dict, total: Optional[flo
     return placed
 
 
-def duck_envelope(placements: Sequence[Tuple[float, float]], duck_db: float = -12.0, attack: float = 0.3,
+def duck_envelope(placements: Sequence[Tuple[float, float]], duck_db: float = -16.0, attack: float = 0.3,
                   release: float = 0.8, total: Optional[float] = None) -> List[Tuple[float, float]]:
     """Puncte (secundă, câștig dB) pentru pista de muzică: coboară cu `attack` ÎNAINTE de Speech, ține cât durează,
     revine în `release` după. Speech-uri apropiate (pauză < atac + revenire) țin muzica jos între ele.
@@ -490,10 +490,12 @@ def load_speeches(picks: Sequence[Tuple[str, float, float]], items) -> List[dict
     Întoarce [{media, start, length}]; cele fără fișier cunoscut se sar."""
     by_path = {it.media.path: it.media for it in items if getattr(it, "kind", "") == "audio"}
     out = []
-    for path, a, b in picks or ():
+    for pick in picks or ():
+        path, a, b = pick[0], pick[1], pick[2]
+        show = bool(pick[3]) if len(pick) > 3 else True          # v8.4.1: „arată imaginea (sincron + reacție)”
         m = by_path.get(path)
         if m is not None and b - a > 0.5:
-            out.append({"media": m, "start": float(a), "length": float(b - a)})
+            out.append({"media": m, "start": float(a), "length": float(b - a), "show": show})
     return out
 
 
@@ -521,6 +523,39 @@ def duck_segments(placements: Sequence[Tuple[float, float]], end: float, duck_db
     if pos < last - 1e-6:
         segs.append((pos, last, 0.0))
     return segs
+
+
+def finish_music(plan, new_items, placed, end: float, options, analysis: dict, music: str):
+    """Pune pista „Muzica” (segmente coborâte sub fiecare Speech din `placed`), fade-out, piste, indici și plicul."""
+    from dataclasses import replace
+    import resolve_timeline as rt
+    duck_db = float(options.highlight_duck_db)
+    segs = duck_segments(placed, end, duck_db)
+    mm = _music_media(music, analysis["duration"])
+    for k, (a, b, g) in enumerate(segs):
+        new_items.append(rt.PlacedClip(media=mm, kind="audio", track_key=MUSIC_TRACK, record_sec=a, src_in_sec=a,
+                                       length_sec=b - a, moment="Muzica", color="Blue", gain_db=g,
+                                       xfade_frames=DUCK_XFADE if k else 0))
+    # melodia mai lungă decât filmul: fade-out de ~2 s la capătul ei
+    if end < analysis["duration"] - 0.2:
+        last = max((i for i, it in enumerate(new_items) if it.track_key == MUSIC_TRACK), key=lambda i: new_items[i].record_sec)
+        new_items[last] = replace(new_items[last], fade_out_frames=FADE_OUT_FRAMES)
+        plan.notes.append("Muzica: fade-out de 2 s la final (filmul e mai scurt decât melodia).")
+    # piste și indici
+    keys = []
+    for it in new_items:
+        if it.kind == "audio" and it.track_key not in keys:
+            keys.append(it.track_key)
+    ext = [k for k in keys if k not in (CAMERA_OFF, SPEECH_TRACK, MUSIC_TRACK) and not k.startswith("Camera · ")]
+    cams = [k for k in keys if k.startswith("Camera · ") and k != CAMERA_OFF]
+    plan.audio_tracks = ([CAMERA_OFF] if CAMERA_OFF in keys else []) + cams + ext + \
+        ([SPEECH_TRACK] if SPEECH_TRACK in keys else []) + [MUSIC_TRACK]
+    a_idx = {k: i + 1 for i, k in enumerate(plan.audio_tracks)}
+    plan.items = [replace(it, track_index=a_idx[it.track_key]) if it.kind == "audio" else it for it in new_items]
+    plan.items.sort(key=lambda it: (it.record_sec, it.kind != "video"))
+    plan.total_seconds = end
+    plan.music_covered = end
+    plan.music_duck = duck_envelope(placed, duck_db, attack=DUCK_BUFFER * 0.4, release=DUCK_BUFFER, total=end) if placed else []
 
 
 def apply_music_to_plan(plan, options, analysis: dict, log=lambda m: None, speeches: Sequence = (), music: str = "",
@@ -579,32 +614,9 @@ def apply_music_to_plan(plan, options, analysis: dict, log=lambda m: None, speec
                                  f"prea multe părți cu refren); le-am lăsat pe dinafară.")
     placed += [(float(a), float(b)) for a, b in pairs]
     duck_db = float(options.highlight_duck_db)
+    finish_music(plan, new_items, placed, end, options, analysis, music)
     segs = duck_segments(placed, end, duck_db)
-    mm = _music_media(music, analysis["duration"])
-    for k, (a, b, g) in enumerate(segs):
-        new_items.append(rt.PlacedClip(media=mm, kind="audio", track_key=MUSIC_TRACK, record_sec=a, src_in_sec=a,
-                                       length_sec=b - a, moment="Muzica", color="Blue", gain_db=g,
-                                       xfade_frames=DUCK_XFADE if k else 0))
-    # melodia mai lungă decât filmul: fade-out de ~2 s la capătul ei
-    if end < analysis["duration"] - 0.2:
-        last = max((i for i, it in enumerate(new_items) if it.track_key == MUSIC_TRACK), key=lambda i: new_items[i].record_sec)
-        new_items[last] = replace(new_items[last], fade_out_frames=FADE_OUT_FRAMES)
-        plan.notes.append("Muzica: fade-out de 2 s la final (filmul e mai scurt decât melodia).")
-    # piste și indici
-    keys = []
-    for it in new_items:
-        if it.kind == "audio" and it.track_key not in keys:
-            keys.append(it.track_key)
-    ext = [k for k in keys if k not in (CAMERA_OFF, SPEECH_TRACK, MUSIC_TRACK) and not k.startswith("Camera · ")]
-    cams = [k for k in keys if k.startswith("Camera · ") and k != CAMERA_OFF]
-    plan.audio_tracks = ([CAMERA_OFF] if CAMERA_OFF in keys else []) + cams + ext + \
-        ([SPEECH_TRACK] if SPEECH_TRACK in keys else []) + [MUSIC_TRACK]
-    a_idx = {k: i + 1 for i, k in enumerate(plan.audio_tracks)}
-    plan.items = [replace(it, track_index=a_idx[it.track_key]) if it.kind == "audio" else it for it in new_items]
-    plan.items.sort(key=lambda it: (it.record_sec, it.kind != "video"))
-    plan.total_seconds = end
     plan.music_covered = (grid["cuts"][-1]["start"] + grid["cuts"][-1]["length"]) if grid["cuts"] else 0.0
-    plan.music_duck = duck_envelope(placed, duck_db, attack=DUCK_BUFFER * 0.4, release=DUCK_BUFFER, total=end) if placed else []
     on_beat = sum(1 for c in grid["cuts"] if c["on_beat"])
     plan.notes.append(f"Muzica: {analysis['bpm']:.0f} BPM (încredere {analysis['confidence']:.2f}), "
                       f"{'tăieturi pe beat' if grid['mode'] == 'beat' else 'fără beat clar: durate pe secțiuni'}; "

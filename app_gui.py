@@ -1,5 +1,5 @@
 """
-Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.4.0)
+Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.5.0)
 - Fișierele rămân pe loc pe disc: nu se copiază și nu se mută nimic; în DaVinci Resolve doar se importă.
 - Momentele (inclusiv „00 MOMENTE WOW”) devin Smart Bins în Resolve, din Keywords puse pe fiecare clip și sunet.
 - Culoarea momentului = Clip Color pe clipuri și sunete; clipurile WOW sunt VERZI (Green).
@@ -39,6 +39,7 @@ from media_organizer import (
     OperationCancelled, find_moments_file, read_moments_file, stars_of, set_wow_stars, STAR_TEXT,
     ROLE_COLORS, ROLE_TEXT, set_scene_role
 )
+import resolve_timeline
 from resolve_timeline import (
     TimelineOptions, TimelineError, TimelineCancelled, build_plan, build_in_resolve, save_plan_json, build_highlight_plan, build_best_moment_plan, whole_moment_warning,
     arrange_main, audio_sources, append_drone, correct_moments, tag_in_resolve, moment_plan, moment_timeline_name, TIMELINES_BIN,
@@ -619,16 +620,19 @@ class TimelineThread(QThread):
         try:
             base_plan = build_plan(self.clusters, self.options,
                                    log=self.progress.emit, cancelled=lambda: self._cancel)
-            plan = arrange_main(base_plan, self.options)               # sunet întreg / cât clipul; fișierele fără pereche la sfârșit
-            plan = append_drone(plan, self.clusters, self.options)     # doar în timeline-ul principal
-            if self.plan_json_dir and os.path.isdir(self.plan_json_dir):
+            main = self.options.make_main
+            plan = arrange_main(base_plan, self.options) if main else base_plan   # sunet întreg / cât clipul; fără pereche la sfârșit
+            if main:
+                plan = append_drone(plan, self.clusters, self.options)     # doar în timeline-ul principal
+            if main and self.plan_json_dir and os.path.isdir(self.plan_json_dir):
                 try:
                     save_plan_json(plan, os.path.join(self.plan_json_dir, "Timeline_Plan.json"))
                 except Exception:
                     pass
             self.progress.emit(f"Plan gata: {len(plan.items)} clipuri, "
                                f"{len(plan.video_tracks)} piste video, {len(plan.audio_tracks)} piste audio. "
-                               f"Construiesc timeline-ul în DaVinci Resolve ...")
+                               + ("Construiesc timeline-ul în DaVinci Resolve ..." if main else
+                                  "Sar peste timeline-ul mare (debifat în panoul 02) ..."))
             stop = lambda: self._cancel
             if self._cancel:
                 raise TimelineError("Anulat de utilizator.")
@@ -637,11 +641,12 @@ class TimelineThread(QThread):
             tags = tag_in_resolve(self.clusters, log=self.progress.emit, cancelled=stop)
             pool_items = tags.pop("pool_items", None)
             resolve = tags.pop("resolve", None)          # aceeași conexiune pentru toate timeline-urile (vezi build_in_resolve)
-            report = build_in_resolve(plan, self.options, log=self.progress.emit, cancelled=stop, pool_items=pool_items,
-                                      resolve=resolve)
+            report = (build_in_resolve(plan, self.options, log=self.progress.emit, cancelled=stop, pool_items=pool_items,
+                                       resolve=resolve) if main else {})
             report["media"] = tags
             report.setdefault("warnings", []).extend(tags.get("warnings", []))
-            self._done_timelines.append(report.get("timeline", self.options.name))
+            if main:
+                self._done_timelines.append(report.get("timeline", self.options.name))
 
             report["moment_timelines"] = []
             for cluster in [c for c in self.clusters if c.timeline_mode in (TIMELINE_SYNC, TIMELINE_PACKED)]:
@@ -662,6 +667,16 @@ class TimelineThread(QThread):
             if self.options.make_highlights and self._cancel:
                 raise TimelineCancelled()
             if self.options.make_highlights:
+                if self.options.highlight_music and self.options.highlight_limit_details:
+                    import montaj_zi
+                    missing = montaj_zi.ensure_visuals(
+                        [f for c in self.clusters if not c.is_drone for f in c.files if f.file_type == "Video"],
+                        resolve_timeline.FFMPEG_BIN, log=self.progress.emit, cancelled=stop)
+                    if self._cancel:
+                        raise TimelineCancelled()
+                    if missing:
+                        report.setdefault("warnings", []).append(
+                            f"Detalii / decoruri: {missing} clipuri nu au analiză vizuală (Ollama e pornit?); la ele limita nu se aplică.")
                 self.progress.emit("Construiesc și timeline-ul de highlight-uri (secvențe scurte, fără gap) ...")
                 hp = build_highlight_plan(base_plan, self.options, log=self.progress.emit,
                                           extra=drone_star_items(base_plan, self.clusters))   # v8.0.0: Drona cu stele
@@ -711,16 +726,18 @@ class TimelineThread(QThread):
 class SpeechDialog(QDialog):
     """v8.4.0: frazele transcrise (3–15 s) din lavaliere / DJ; le bifezi pe cele care intră în Highlights."""
 
-    def __init__(self, cands, chosen, parent=None):
+    def __init__(self, cands, chosen, parent=None, moments=None):
         super().__init__(parent)
         self.setWindowTitle("Alege Speech-urile")
-        self.resize(900, 520)
+        self.resize(1250, 560)
         self.cands = cands
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel("Frazele cu scorul cel mai mare sunt sus (lungime potrivită, ritm firesc, cuvinte ca „promit”, „te iubesc”). "
                              "Ordinea de pe timeline = ordinea de aici; muzica coboară sub fiecare."))
-        self.table = QTableWidget(len(cands), 5)
-        self.table.setHorizontalHeaderLabels(["", "Fișier", "Început", "Durată", "Text"])
+        self.table = QTableWidget(len(cands), 7)
+        self.table.setHorizontalHeaderLabels(["", "Moment", "Arată imaginea (sincron + reacție)", "Fișier", "Început", "Durată", "Text"])
+        moments = moments or [""] * len(cands)
+        hidden = {(c[0], round(c[1], 2)) for c in chosen if len(c) > 3 and not c[3]}
         self.table.verticalHeader().setVisible(False)
         have = {(c[0], round(c[1], 2)) for c in chosen}
         for r, p in enumerate(cands):
@@ -728,12 +745,20 @@ class SpeechDialog(QDialog):
             it.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
             it.setCheckState(Qt.CheckState.Checked if (p.source, round(p.start, 2)) in have else Qt.CheckState.Unchecked)
             self.table.setItem(r, 0, it)
-            for c, v in enumerate((os.path.basename(p.source), f"{int(p.start // 60)}:{p.start % 60:04.1f}", f"{p.length:.1f} s", p.text), 1):
+            self.table.setItem(r, 1, QTableWidgetItem(f"[{moments[r]}]" if moments[r] else "?"))
+            self.table.item(r, 1).setFlags(Qt.ItemFlag.ItemIsEnabled)
+            show = QTableWidgetItem()
+            show.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled)
+            show.setCheckState(Qt.CheckState.Unchecked if (p.source, round(p.start, 2)) in hidden else Qt.CheckState.Checked)
+            self.table.setItem(r, 2, show)
+            for c, v in enumerate((os.path.basename(p.source), f"{int(p.start // 60)}:{p.start % 60:04.1f}", f"{p.length:.1f} s", p.text), 3):
                 cell = QTableWidgetItem(v)
                 cell.setFlags(Qt.ItemFlag.ItemIsEnabled)
                 self.table.setItem(r, c, cell)
         self.table.setColumnWidth(0, 28)
-        self.table.setColumnWidth(1, 200)
+        self.table.setColumnWidth(1, 150)
+        self.table.setColumnWidth(2, 230)
+        self.table.setColumnWidth(3, 190)
         self.table.horizontalHeader().setStretchLastSection(True)
         lay.addWidget(self.table, 1)
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
@@ -742,7 +767,8 @@ class SpeechDialog(QDialog):
         lay.addWidget(bb)
 
     def picked(self):
-        return [(p.source, p.start, p.end) for r, p in enumerate(self.cands)
+        return [(p.source, p.start, p.end, self.table.item(r, 2).checkState() == Qt.CheckState.Checked)
+                for r, p in enumerate(self.cands)
                 if self.table.item(r, 0).checkState() == Qt.CheckState.Checked]
 
 
@@ -818,7 +844,7 @@ class MainWindow(QMainWindow):
         help_btn.clicked.connect(self.show_help)
         header_layout.addWidget(help_btn)
         header_layout.addSpacing(10)
-        version_badge = QLabel("MEDIA WORKFLOW  ·  8.4.0")
+        version_badge = QLabel("MEDIA WORKFLOW  ·  8.5.0")
         version_badge.setObjectName("versionBadge")
         header_layout.addWidget(version_badge)
         main_layout.addLayout(header_layout)
@@ -1104,6 +1130,11 @@ class MainWindow(QMainWindow):
 
         timeline_row = QHBoxLayout()
         timeline_row.setSpacing(9)
+        self.tl_check = QCheckBox("Creează și acest timeline")
+        self.tl_check.setChecked(True)
+        self.tl_check.setToolTip("Debifat: se sare peste timeline-ul mare (Timeline_Sincron); se creează doar timeline-urile "
+                                 "bifate (Highlights, Best Moment, cele separate pe momente).")
+        timeline_row.addWidget(self.tl_check)
         timeline_row.addWidget(QLabel("Nume timeline"))
         self.tl_name_edit = QLineEdit("Timeline_Sincron")
         self.tl_name_edit.setMinimumWidth(130)
@@ -1286,7 +1317,7 @@ class MainWindow(QMainWindow):
         hl_music.addWidget(QLabel("Muzica sub vorbe:"))
         self.hl_duck_spin = QSpinBox()
         self.hl_duck_spin.setRange(-30, 0)
-        self.hl_duck_spin.setValue(-12)
+        self.hl_duck_spin.setValue(-16)
         self.hl_duck_spin.setSuffix(" dB")
         self.hl_duck_spin.setToolTip("Cât coboară muzica sub un Speech (0 = deloc).")
         hl_music.addWidget(self.hl_duck_spin)
@@ -1308,6 +1339,12 @@ class MainWindow(QMainWindow):
         self.hl_cam_off_check.setToolTip("Cu muzică: sunetul camerelor stă pe pista „Camera · sunet (dezactivat)”, scos din mix.")
         hl_music.addWidget(self.hl_cam_off_check)
         hl_outer.addLayout(hl_music)
+        self.hl_details_check = QCheckBox("Maxim 3 detalii/decoruri pe moment")
+        self.hl_details_check.setChecked(True)
+        self.hl_details_check.setToolTip("Highlights pe muzică: cel mult 3 cadre fără oameni (bomboane, decor, verighete ...) pe moment; "
+                                         "restul timpului trece la momentele cu acțiune. Clipurile neanalizate încă se analizează "
+                                         "cu AI local la prima generare. Debifat: fără limită.")
+        hl_outer.addWidget(self.hl_details_check)
         main_layout.addWidget(hl_box)
 
         bm_box = QGroupBox("04   BEST MOMENT · selecție concentrată pe zone")
@@ -1517,7 +1554,7 @@ class MainWindow(QMainWindow):
     def show_help(self):
         """Ghidul complet, în română sau engleză."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.4.0")
+        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.5.0")
         dlg.resize(980, 760)
         lay = QVBoxLayout(dlg)
         top = QHBoxLayout()
@@ -2783,6 +2820,7 @@ class MainWindow(QMainWindow):
             cut_audio_sources=tuple(key for key, box in self.sound_checks.items() if not box.isChecked()),
             close_gaps=self.tl_close_gaps_check.isChecked(),
             make_best_moment=self.bm_check.isChecked(),
+            make_main=self.tl_check.isChecked(),
             best_name=self.bm_name_edit.text().strip() or "Best_Moment",
             best_zone_ranges=self.best_moment_ranges(),
             make_highlights=self.hl_check.isChecked(),
@@ -2799,6 +2837,7 @@ class MainWindow(QMainWindow):
             highlight_music=(self.hl_music_path,) if self.hl_music_path else (),
             highlight_music_length=self.hl_music_length_check.isChecked(),
             highlight_duck_db=float(self.hl_duck_spin.value()),
+            highlight_limit_details=self.hl_details_check.isChecked(),
             highlight_speeches=tuple(self.hl_speeches),
             highlight_style=antrenare_stil.highlight_style() if self.hl_style_combo.currentIndex() == 1 else None,
             highlight_camera_sound_off=self.hl_cam_off_check.isChecked(),
@@ -2818,26 +2857,32 @@ class MainWindow(QMainWindow):
         used = [c for c in self.clusters if options.include_drone or not c.is_drone]
         n_files = sum(len(c.files) for c in used)
         n_drone = sum(c.video_count for c in used if c.is_drone)
+        separate = [c for c in self.clusters if c.timeline_mode in (TIMELINE_SYNC, TIMELINE_PACKED)]
+        if not (options.make_main or options.make_highlights or options.make_best_moment or separate):
+            QMessageBox.information(self, "Nimic de creat", "Nu e bifat niciun timeline (panourile 02, 03, 04 sau tabelul „Momente”).")
+            return
         lines = [
-            f"Creez timeline-ul '{options.name}' din {len(used)} momente ({n_files} fișiere).",
+            (f"Creez timeline-ul '{options.name}' din {len(used)} momente ({n_files} fișiere)." if options.make_main else
+             f"NU creez '{options.name}' (debifat în panoul 02); doar timeline-urile bifate, din {len(used)} momente ({n_files} fișiere)."),
             "",
             "• DaVinci Resolve Studio trebuie să fie pornit, cu un proiect deschis.",
             "• Fișierele se importă în Media Pool, în rădăcină, cu Keywords pe momente (Smart Bins) și culori; nimic nu se copiază sau mută pe disc.",
             f"• Toate timeline-urile se pun în folderul „{TIMELINES_BIN}”.",
-            ("• 02: fiecare fișier complet, în ordine pe timeline." if options.timeline_clip_max_seconds is None
-             else f"• 02: maximum {options.timeline_clip_max_seconds:g} s din fiecare clip video pe timeline."),
             "• Fotografiile nu intră în timeline.",
         ]
-        if options.close_gaps:
+        if options.make_main:
+            lines.append("• 02: fiecare fișier complet, în ordine pe timeline." if options.timeline_clip_max_seconds is None
+                         else f"• 02: maximum {options.timeline_clip_max_seconds:g} s din fiecare clip video pe timeline.")
+        if options.make_main and options.close_gaps:
             lines.append("• 02: golurile dintre filmări se scot; clipurile se lipesc în ordinea filmării"
                          + (", sunetele separate tăiate cât clipurile și legate de ele." if self.sound_checks else "."))
-        elif self.sound_checks:
+        elif options.make_main and self.sound_checks:
             n_cut = len(options.cut_audio_sources)
             lines.append(f"• Sunet: {len(self.sound_checks) - n_cut} surse întregi, {n_cut} tăiate cât clipurile video.")
-        lines.append("• Sunetele fără niciun clip și clipurile fără sunet și fără timecode se pun compact după eveniment.")
-        if n_drone:
+        if options.make_main:
+            lines.append("• Sunetele fără niciun clip și clipurile fără sunet și fără timecode se pun compact după eveniment.")
+        if options.make_main and n_drone:
             lines.append(f"• Drona: {n_drone} clipuri la sfârșit, după o pauză de {options.gap_seconds:g} s, lipite între ele.")
-        separate = [c for c in self.clusters if c.timeline_mode in (TIMELINE_SYNC, TIMELINE_PACKED)]
         if separate:
             lines.append(f"• Timeline separat pentru {len(separate)} momente: " + ", ".join(moment_timeline_name(c) for c in separate) + ".")
         else:
@@ -2854,7 +2899,12 @@ class MainWindow(QMainWindow):
             lines.append("• Modul Waveform caută repere audio între fișiere și poate dura câteva minute.")
         elif options.sync_mode == SYNC_COMBINED:
             lines.append("• Modul combinat păstrează ordinea TC/BWF și aliniază ceasurile aparatelor cu waveform; poate dura câteva minute.")
-        if options.whole_moments and (options.make_highlights or options.make_best_moment):
+        day = options.make_highlights and bool(options.highlight_music)     # v8.4.1: pe muzică, TOT nu se aplică
+        if day:
+            lines.append("• Highlights pe muzică: melodia se împarte pe toate momentele zilei (marcajul TOT nu se aplică aici); "
+                         + ("cel mult 3 detalii/decoruri pe moment (clipurile neanalizate se analizează acum, poate dura)."
+                            if options.highlight_limit_details else "detalii/decoruri fără limită."))
+        if options.whole_moments and ((options.make_highlights and not day) or options.make_best_moment):
             lines.append(f"• TOT (întregi în Highlights / Best Moment, socotite câte {options.whole_count_seconds:g} s): "
                          + ", ".join(options.whole_moments) + ".")
         singles = [n for n, on in (("Highlights", options.make_highlights and options.highlight_single_track),
@@ -2863,7 +2913,7 @@ class MainWindow(QMainWindow):
             lines.append("• Un singur track video: " + ", ".join(singles) + ".")
         lines += ["", "Continui?"]
         warns = [w for w in (
-            whole_moment_warning(options.highlight_total_seconds if options.make_highlights else None,
+            whole_moment_warning(options.highlight_total_seconds if options.make_highlights and not day else None,
                                  len(options.whole_moments), "Highlights", options.whole_count_seconds),
             whole_moment_warning(options.best_total_seconds if options.make_best_moment else None,
                                  len(options.whole_moments), "Best Moment", options.whole_count_seconds)) if w]
@@ -2951,7 +3001,9 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Speech-uri", "Nu am găsit fraze transcrise (3–15 s). Rulează întâi „Film Principal” "
                                     "(transcrierea rămâne în cache), apoi alege Speech-urile.")
             return
-        dlg = SpeechDialog(cands, self.hl_speeches, self)
+        import montaj_zi
+        moments = montaj_zi.moments_for_phrases(cands, os.path.join(local_dir("planuri"), "Timeline_Plan.json"), self.clusters)
+        dlg = SpeechDialog(cands, self.hl_speeches, self, moments)
         if dlg.exec():
             self.hl_speeches = tuple(dlg.picked())
             self.hl_speech_btn.setText(f"🎤 Speech-uri ({len(self.hl_speeches)}) …" if self.hl_speeches else "🎤 Speech-uri …")
@@ -3087,6 +3139,7 @@ class MainWindow(QMainWindow):
         mins = int(report.get("total_seconds", 0) // 60)
         secs = int(report.get("total_seconds", 0) % 60)
         warnings = report.get("warnings", [])
+        has_main = bool(report.get("timeline"))
         msg = (
             f"Timeline creat în DaVinci Resolve: {report.get('timeline')}\n\n"
             f"• Momente: {report.get('moments')}\n"
@@ -3094,7 +3147,7 @@ class MainWindow(QMainWindow):
             f"({report.get('clips_placed')} din {report.get('clips_planned')} planificate)\n"
             f"• Piste: {report.get('video_tracks')} video, {report.get('audio_tracks')} audio\n"
             f"• Durată: {mins} min {secs} s"
-        )
+        ) if has_main else "Timeline-ul mare a fost sărit (debifat în panoul 02)."
         if report.get("notes"):
             msg += "\n\nCeasuri corectate după sunet:\n" + "\n".join("  " + n for n in report["notes"])
             for line in report["notes"]:
@@ -3132,7 +3185,8 @@ class MainWindow(QMainWindow):
             for w in warnings:
                 self.log(f"⚠ {w}")
         msg += "\n\n" + self.SMART_BINS_HELP
-        self.log(f"✅ Timeline '{report.get('timeline')}' gata: {report.get('video_clips')} video + {report.get('audio_clips')} audio.")
+        if has_main:
+            self.log(f"✅ Timeline '{report.get('timeline')}' gata: {report.get('video_clips')} video + {report.get('audio_clips')} audio.")
         for sub, _title, _tag in extras:
             if sub:
                 self.log(f"✅ Timeline '{sub.get('timeline')}' gata: {sub.get('video_clips')} video + {sub.get('audio_clips')} audio.")
@@ -3142,7 +3196,7 @@ class MainWindow(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("Organizare Media Varianta 08")
-    app.setApplicationVersion("8.4.0")
+    app.setApplicationVersion("8.5.0")
     app.setOrganizationName("Organizare Media Varianta 08")
     apply_light_theme(app)
     window = MainWindow()
