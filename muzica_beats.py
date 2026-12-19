@@ -275,7 +275,21 @@ def _trim(a: dict, slot: float) -> List[tuple]:
     return [(0.0, x if x is not None and x >= slot * 0.5 else slot)]
 
 
-def combine(songs: List[tuple], total: Optional[float] = None) -> dict:
+def surgery(a: dict, slot: float) -> List[tuple]:
+    """v8.9.0 (Regie Curs): păstrează intro-ul și finalul adevărat, scoate mijlocul: de la sfârșitul primului refren
+    direct la ultimul refren, pe început de măsură. Fără două refrene, sau dacă tot nu încape: tăierea obișnuită."""
+    dur = a["duration"]
+    drops = [s for s in a["sections"] if s["label"] == "drop"]
+    downs = [d for d in a["downbeats"] if d > 0]
+    if slot < dur - 0.05 and len(drops) >= 2 and downs:
+        x = min(downs, key=lambda d: abs(d - drops[0]["end"]))
+        y = min(downs, key=lambda d: abs(d - drops[-1]["start"]))
+        if y > x + 4.0 and x + (dur - y) <= slot:
+            return [(0.0, x), (y, dur - y)]
+    return _trim(a, slot)
+
+
+def combine(songs: List[tuple], total: Optional[float] = None, trim=None) -> dict:
     """[(cale, analiză)] → o singură analiză pe axa filmului, cu `parts` = ce bucată din ce fișier sună și unde.
     Cu `total`, fiecare melodie primește o parte egală; ce nu folosește una trece la următoarele."""
     durs = [a["duration"] for _p, a in songs]
@@ -292,7 +306,7 @@ def combine(songs: List[tuple], total: Optional[float] = None) -> dict:
     for (path, a), share in zip(songs, shares):
         goal += share
         start_of_song = t
-        for src, length in _trim(a, goal - t):
+        for src, length in (trim or _trim)(a, goal - t):
             off = t - src
             length = round(length * 25.0) / 25.0              # îmbinările cad pe cadre (25p)
             out["parts"].append({"path": path, "start": round(t, 4), "src": round(src, 4),
@@ -314,12 +328,12 @@ def combine(songs: List[tuple], total: Optional[float] = None) -> dict:
     return out
 
 
-def playlist(paths, total: Optional[float] = None, ffmpeg: str = "ffmpeg") -> dict:
+def playlist(paths, total: Optional[float] = None, ffmpeg: str = "ffmpeg", course: bool = False) -> dict:
     """Analiza pentru lista de melodii (cel mult 4). O singură melodie care nu trebuie scurtată: ca până acum."""
     songs = [(p, analyze(p, ffmpeg)) for p in list(paths)[:MAX_SONGS]]
     if len(songs) == 1 and (not total or total >= songs[0][1]["duration"] - 0.2):
         return songs[0][1]
-    return combine(songs, total or None)
+    return combine(songs, total or None, surgery if course else None)
 
 
 def analyze_audio(y) -> dict:

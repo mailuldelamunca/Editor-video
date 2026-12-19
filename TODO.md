@@ -15,9 +15,12 @@ De lămurit înainte:
 - Mărimea pachetului offline și condițiile de redistribuire (FFmpeg, Ollama, modelele).
 - DaVinci Resolve Studio nu se poate include: rămâne instalat de utilizator.
 
-## v8.9.0 — cerut: reguli din cursul de montaj (bifă separată, debifată implicit)
-- [ ] Hook 15–30 s; valuri emoționale; chirurgia muzicii (Refren 1 → ultimul Refren, tăietura audio decalată față de video).
-- [ ] Rezervor WOW pe V2; construcție în spirală; filtru anti-horă pe muzică.
+## v8.9.0 (2026-12-19) — „Stil Regie Curs”, de verificat
+- [ ] Vizionare în Resolve: `02_Film_Principal_30min_profil_curs_162426` (hook, final, B-roll V2, lipituri muzică, hore).
+- [ ] Highlights cu bifa, probat în Resolve.
+- [ ] O dată din două probe, Resolve a pus doar 7 crossfade-uri din 372 (cauza necunoscută); de urmărit „Tranziții nepuse”.
+- [ ] Lavaliera 02: o bucată tot nu se pune în Resolve.
+- [ ] De făcut mai târziu: tăietură audio la nivel de cuvânt (transcrierea are doar fraze); clasă vizuală „horă”.
 
 ## v8.8.0 — de verificat
 - [ ] În Resolve: lista de 4 melodii, rețeta Highlights, muzica pe moment cu rețeta bifată.

@@ -1077,3 +1077,12 @@ Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.
 - Release: EXE + installer 8.8.0, ghid PDF 8.8.0.
 - Urmează (cerut de utilizator): regulile din cursul de montaj, ca bifă separată debifată.
 - Ultimul task: release v8.8.0 (build, commit, push).
+
+## 2026-12-19 — v8.9.0 (EXE + installer) — Claude Code
+- `regie_curs.py` + bife „Stil Regie Curs” (Film Principal și Highlights), debifate implicit; fără bifă planurile sunt identice cu 72c904a (10 planuri comparate).
+- Limite: transcrierea are doar fraze (tăietura audio la început de frază, nu de cuvânt); hora doar după descrieri / cuvinte; Highlights primește doar hook, final, chirurgie, anti-horă, decalaj.
+- Versiune 8.9.0, EXE, installer, ghid PDF; commit și push pe feature/ai-regizor.
+- Probă 19.12 (~15:00) în TEST_Film_v87: ambele timeline-uri generate (…_144711 fără bifă, …_curs cu bifă). DE REZOLVAT: cu bifa, crossfade-urile audio puse sunt 7 (față de 367) și fade-out-ul final al muzicii lipsește; de investigat înainte de EXE.
+- Probă repetată 19.12 16:24 (…_curs_162426), același cod: 370 crossfade-uri și 4 fade-out puse, 2 treceri pe muzică nepuse. Eșecul de la ~15:00 (7 crossfade-uri) nu s-a reprodus; cauza necunoscută — după fiecare generare verifică avertismentul „Tranziții nepuse”.
+- Rămas: utilizatorul instalează și vizionează; vezi TODO.md.
+- Ultimul task: lansare v8.9.0.

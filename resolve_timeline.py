@@ -115,6 +115,7 @@ class TimelineOptions:
     best_single_track: bool = False       # v7.7: la fel pentru Best Moment
     # v8.4.0: Highlights pe muzică (analiza + montajul pe beat: montaj_beat.py / muzica_beats.py). () = ca până acum
     highlight_music: Tuple[str, ...] = ()           # v8.8.0: cel mult 4 melodii, în ordine (fișiere, rămân pe disc)
+    highlight_course: bool = False                  # v8.9.0: stil „Regie Curs” (bifă, implicit fără); doar pe muzică
     highlight_recipe: Optional[dict] = None         # v8.8.0: rețeta de secvențe (bifă, implicit fără); doar pe muzică
     highlight_music_length: bool = True             # durata = melodia (altfel `highlight_total_seconds`, cu fade-out)
     highlight_duck_db: float = -24.0                # cât coboară muzica sub un Speech (0 = deloc)
@@ -2501,7 +2502,7 @@ def build_highlight_plan(
         music = options.highlight_music[0]
         analysis = muzica_beats.playlist(options.highlight_music,
                                          None if options.highlight_music_length else options.highlight_total_seconds,
-                                         FFMPEG_BIN)
+                                         FFMPEG_BIN, course=options.highlight_course)
         visuals = montaj_zi.cached_visuals([it.media.path for it in base.items if it.kind == "video"])
         return montaj_zi.build_day_highlight(base, options, analysis, visuals,
                                              montaj_beat.load_speeches(options.highlight_speeches, base.items), extra, log,

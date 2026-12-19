@@ -28,7 +28,7 @@ import tempfile
 import threading
 import unicodedata
 from dataclasses import dataclass, replace
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple, Set
 
 from media_organizer import MomentCluster, stars_of, ROLE_BODY, FFPROBE_BIN
 from resolve_timeline import TimelinePlan, PlacedClip, MomentSpan, TimelineError, TimelineCancelled, FFMPEG_BIN
@@ -107,6 +107,7 @@ class FilmOptions:
     equalize: bool = True                 # lavalierele / DJ-ul cu vorbire la −20 LUFS (AudioVolume)
     music: Tuple[str, ...] = ()           # muzica de fundal (una sau mai multe melodii); gol = fără
     duck_db: float = -24.0                # muzica sub vorbe
+    course: bool = False                  # v8.9.0: stil „Regie Curs” (bifă, implicit fără)
     recipe: Optional[dict] = None         # v8.8.0: rețeta de secvențe Long Film (bifă, implicit fără)
     music_folder: str = ""                # v8.8.0: folderul cu muzica licențiată
     moment_music: Tuple[Tuple[str, str], ...] = ()   # (moment de atmosferă, melodie sau "*" = automat din folder)
@@ -1102,7 +1103,10 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
     prefer = frozenset(os.path.normcase(p) for p in options.prefer)
     for m in dance_names:
         clips = [v for v in by_moment[m] if os.path.normcase(v.media.path) not in avoid and v not in yellow]
-        shots = longform.dance_shots(clips, options.dance_seconds, motion, stars_of, prefer)
+        limit = options.dance_seconds
+        if options.course:                       # Regie Curs: dansul redus la ~1/3 din ce s-a filmat
+            limit = min(limit, max(90.0, total(cover[m]) / 3.0))
+        shots = longform.dance_shots(clips, limit, motion, stars_of, prefer)
         if shots:
             length = sum(ln for _c, _x, ln in shots)
             start, has_ext = longform.dance_window(cover[m], externals, length)
@@ -1589,6 +1593,12 @@ def _long_form(plan: TimelinePlan, base: TimelinePlan, spans: List[Span], option
             notes.append(f"Reacții peste vorbire: {got['J-Cut']} J-Cut, {got['L-Cut']} L-Cut, {got['reacție']} în "
                          "interior (doar imaginea se schimbă; sunetul merge neîntrerupt).")
             log(notes[-1])
+    hora: Set[str] = set()
+    if options.course:                           # v8.9.0: hook, valuri, B-roll, spirală, final; muzica vine după
+        import regie_curs
+        hora = regie_curs.apply_film(plan, base, spans, speech, options.visuals or {}, stars_of,
+                                     _near_rule(barriers or {}), notes, log)
+        speech = longform.film_speech(plan, base, spans)
     if options.equalize and speech:
         speaking: set = set()                    # indicii se iau după reacții (ordinea bucăților s-a schimbat)
         longform.film_speech(plan, base, spans, speaking)
@@ -1612,11 +1622,22 @@ def _long_form(plan: TimelinePlan, base: TimelinePlan, spans: List[Span], option
                 plan.warnings.append(f"Muzica „{os.path.basename(path)}” nu se poate citi: {e}")
         quiet = [(m.record_sec, m.record_sec + m.length_sec) for m in plan.moments if KEY_MOMENT_RE.search(m.name)]
         quiet += own
-        n = longform.add_music(plan, songs, longform.music_segments(speech, quiet, plan.total_seconds, options.duck_db))
+        impacts: Sequence[float] = ()
+        if options.course:
+            quiet += regie_curs.plan_hora(plan, hora)                      # peste hore nu intră muzică din afară
+            impacts = regie_curs.impact_times(plan, spans, base)
+        n = longform.add_music(plan, songs, longform.music_segments(speech, quiet, plan.total_seconds, options.duck_db),
+                               impacts)
         if n:
             notes.append(f"Muzică de fundal: {n} segmente, {options.duck_db:.0f} dB sub vorbe (pauze sub 3 s: rămâne "
                          "jos), oprită în dans / tort / artificii.")
             log(notes[-1])
+    if options.course:
+        moved = regie_curs.offset_music_cuts(plan, longform.MUSIC_TRACK, options.timeline_fps)
+        low = regie_curs.duck_ambient(plan, longform.MUSIC_TRACK)
+        notes.append(f"Regie curs — muzică: {moved} lipituri decalate cu {regie_curs.CUT_OFFSET_FRAMES} cadre după "
+                     f"tăietura video; ambianța la {regie_curs.AMBIENT_DB:.0f} dB pe {low} bucăți.")
+        log(notes[-1])
 
 
 def _music_spans(moments, choices: Dict[str, str]) -> Tuple[Dict[str, Tuple[float, float]], Dict[str, str]]:
@@ -1664,9 +1685,16 @@ def _moment_music(plan: TimelinePlan, options: FilmOptions, speech, notes: List[
     picked, short = longform.pick_songs(choices, {m: b - a for m, (a, b) in spans.items()},
                                         list(durations.items()), durations)
     order = sorted(picked, key=lambda m: spans[m][0])
+    if options.course:                           # chirurgia muzicii: melodia mai lungă decât momentul
+        for m in order:
+            need = spans[m][1] - spans[m][0]
+            path, dur = picked[m][0]
+            if dur > need + 1.0:
+                picked[m] = [(path, dur, src, ln) for src, ln in
+                             muzica_beats.surgery(muzica_beats.analyze(path), need)]
     longform.add_moment_music(plan, [(*spans[m], picked[m]) for m in order], speech, options.duck_db)
     for m in order:
-        notes.append(f"Muzică {m}: " + ", ".join(os.path.basename(p) for p, _d in picked[m]))
+        notes.append(f"Muzică {m}: " + ", ".join(dict.fromkeys(os.path.basename(e[0]) for e in picked[m])))
         log(notes[-1])
     if short:
         plan.warnings.append("Muzică lipsă sau prea puțină (fără repetiții) pentru: " + ", ".join(short))

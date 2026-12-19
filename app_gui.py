@@ -1,5 +1,5 @@
 """
-Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.8.0)
+Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.9.0)
 - Fișierele rămân pe loc pe disc: nu se copiază și nu se mută nimic; în DaVinci Resolve doar se importă.
 - Momentele (inclusiv „00 MOMENTE WOW”) devin Smart Bins în Resolve, din Keywords puse pe fiecare clip și sunet.
 - Culoarea momentului = Clip Color pe clipuri și sunete; clipurile WOW sunt VERZI (Green).
@@ -963,7 +963,7 @@ class MainWindow(QMainWindow):
         help_btn.clicked.connect(self.show_help)
         header_layout.addWidget(help_btn)
         header_layout.addSpacing(10)
-        version_badge = QLabel("MEDIA WORKFLOW  ·  8.8.0")
+        version_badge = QLabel("MEDIA WORKFLOW  ·  8.9.0")
         version_badge.setObjectName("versionBadge")
         header_layout.addWidget(version_badge)
         main_layout.addLayout(header_layout)
@@ -1438,6 +1438,11 @@ class MainWindow(QMainWindow):
         self.hl_recipe_check.setToolTip("Implicit debifat. Bifat (cu muzică): cât primește fiecare moment se ia din "
                                         "filmele de referință.")
         hl_music.addWidget(self.hl_recipe_check)
+        self.hl_course_check = QCheckBox("Stil Regie Curs (Valuri emoționale, Chirurgie muzică, Spirală)")
+        self.hl_course_check.setChecked(False)
+        self.hl_course_check.setToolTip("Implicit debifat. Bifat (cu muzică): hook, final în crescendo, chirurgia muzicii "
+                                        "și fără hore peste melodie.")
+        hl_music.addWidget(self.hl_course_check)
         hl_music.addWidget(QLabel("Muzica sub vorbe:"))
         self.hl_duck_spin = QSpinBox()
         self.hl_duck_spin.setRange(-30, 0)
@@ -1605,6 +1610,12 @@ class MainWindow(QMainWindow):
         self.film_recipe_check.setToolTip("Implicit debifat. Bifat: ponderea momentelor, tiparul larg / mediu / detaliu "
                                           "și alternanța Mireasă ↔ Mire din filmele de referință.")
         film_row2.addWidget(self.film_recipe_check)
+        self.film_course_check = QCheckBox("Stil Regie Curs (Valuri emoționale, Chirurgie muzică, Spirală)")
+        self.film_course_check.setChecked(False)
+        self.film_course_check.setToolTip("Implicit debifat. Bifat: hook la început, final în crescendo, blocuri vizuale "
+                                          "după vorbire lungă, B-roll pe V2, amintiri peste jurăminte și la primul dans,\n"
+                                          "muzică decalată față de imagine și fără muzică peste hore.")
+        film_row2.addWidget(self.film_course_check)
         self.film_dance_check.setToolTip("Dansul nu mai intră întreg: planuri scurte peste sunetul continuu din sală / DJ, "
                                          "fără muzică de fundal.")
         film_row2.addWidget(self.film_dance_check)
@@ -1724,7 +1735,7 @@ class MainWindow(QMainWindow):
     def show_help(self):
         """Ghidul complet, în română sau engleză."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.8.0")
+        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.9.0")
         dlg.resize(980, 760)
         lay = QVBoxLayout(dlg)
         top = QHBoxLayout()
@@ -3009,6 +3020,7 @@ class MainWindow(QMainWindow):
             whole_moments=tuple(c.name for c in self.clusters if c.keep_whole and not c.is_drone),
             highlight_single_track=self.hl_single_check.isChecked(),
             highlight_music=tuple(self.hl_music_paths),
+            highlight_course=self.hl_course_check.isChecked(),
             highlight_recipe=self._recipe("highlights") if self.hl_recipe_check.isChecked() else None,
             highlight_music_length=self.hl_music_length_check.isChecked(),
             highlight_duck_db=float(self.hl_duck_spin.value()),
@@ -3266,6 +3278,7 @@ class MainWindow(QMainWindow):
                                         music=tuple(self.film_songs), duck_db=float(self.film_duck_spin.value()),
                                         reactions=self.film_react_check.isChecked(), **self._my_edit_clips(),
                                         short_dances=self.film_dance_check.isChecked(),
+                                        course=self.film_course_check.isChecked(),
                                         recipe=self._recipe("long") if self.film_recipe_check.isChecked() else None,
                                         music_folder=self.film_music_folder,
                                         moment_music=tuple(self.film_moment_music.items()),
@@ -3419,7 +3432,7 @@ class MainWindow(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("Organizare Media Varianta 08")
-    app.setApplicationVersion("8.8.0")
+    app.setApplicationVersion("8.9.0")
     app.setOrganizationName("Organizare Media Varianta 08")
     apply_light_theme(app)
     window = MainWindow()

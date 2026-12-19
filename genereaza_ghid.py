@@ -8,7 +8,7 @@ import sys
 from PyQt6.QtCore import QMarginsF
 from PyQt6.QtGui import QFont, QGuiApplication, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 
-VERSIUNE = "8.8.0"
+VERSIUNE = "8.9.0"
 NUME = f"Ghid_Utilizare_OrganizareMedia_v{VERSIUNE}.pdf"
 
 STIL = """
@@ -154,6 +154,19 @@ buchet) nimic nu e mutat înaintea lui.</li>
 sau „automat din folder, fără repetiții”. Pune cel puțin câte o melodie pentru fiecare moment.</li>
 <li><b>„Aplică rețeta de secvențe Long Film”</b> (debifată): cât primește fiecare moment, tiparul larg / mediu / detaliu și
 alternanța Mireasă ↔ Mire din filmele de referință. Lasă-o debifată dacă nunta nu e filmată în stilul lor.</li>
+</ul>
+
+<h3>Stil Regie Curs (8.9.0)</h3>
+<p>Bifa <b>„Stil Regie Curs”</b> din Film Principal și Highlights este <b>debifată implicit</b>; debifată, montajul nu se schimbă.</p>
+<ul>
+<li><b>Început și final:</b> hook de 15–30 s din cele mai puternice cadre; la sfârșit un crescendo de 45–90 s.</li>
+<li><b>Valuri:</b> după peste 90 s de vorbire urmează un bloc de imagini (nu în biserică).</li>
+<li><b>B-roll pe V2:</b> reacții peste tăieturile din discursuri; la jurăminte, amintiri din pregătiri și ședința foto, tot mai rare;
+la primul dans, cadre de dimineață.</li>
+<li><b>Muzica:</b> lipiturile cad la 16 cadre după tăietura video; scurtare intro + refren 1 → ultimul refren; ambianța la −17 dB.</li>
+<li><b>Anti-horă:</b> fără muzică din afară peste hore. Detectarea se face după descrierea cadrului și cuvinte, deci verifică petrecerea.</li>
+<li><b>Highlights</b> (cu muzică): doar hook, final, scurtarea melodiei, decalajul și anti-hora.</li>
+<li>După generare, dacă apare un număr mare la „Tranziții nepuse”, generează încă o dată.</li>
 </ul>
 
 <h2>Antrenarea din filme de referință (tab-ul 05 🎓 Antrenare)</h2>

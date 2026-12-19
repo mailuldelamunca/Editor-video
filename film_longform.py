@@ -249,7 +249,8 @@ def music_segments(speech: Sequence[Interval], quiet: Sequence[Interval], end: f
     return out
 
 
-def add_music(plan, songs: Sequence[Tuple[str, float]], segments: Sequence[Tuple[float, float, float]]) -> int:
+def add_music(plan, songs: Sequence[Tuple[str, float]], segments: Sequence[Tuple[float, float, float]],
+              impacts: Sequence[float] = ()) -> int:
     """Melodiile (cale, durată) una după alta, reluate până la sfârșitul filmului, tăiate după `segments`."""
     songs = [(p, d) for p, d in songs if d > 1.0]
     if not songs or not segments:
@@ -257,8 +258,12 @@ def add_music(plan, songs: Sequence[Tuple[str, float]], segments: Sequence[Tuple
     spans, t, k = [], 0.0, 0
     while t < plan.total_seconds - EPS:
         path, dur = songs[k % len(songs)]
-        spans.append((t, t + dur, mb._music_media(path, dur)))
-        t += dur
+        stop = t + dur
+        if len(songs) > 1:          # Regie Curs: melodia următoare intră pe un moment de impact din ultimele 20 s
+            hit = [x for x in impacts if stop - 20.0 <= x <= stop and x > t + 30.0]
+            stop = hit[-1] if hit else stop
+        spans.append((t, stop, mb._music_media(path, dur)))
+        t = stop
         k += 1
     if MUSIC_TRACK not in plan.audio_tracks:
         plan.audio_tracks.append(MUSIC_TRACK)
@@ -332,16 +337,18 @@ def add_moment_music(plan, spans: Sequence[Tuple[float, float, list]], speech: S
     total_n = 0
     for start, end, songs in spans:
         pieces, t = [], start
-        for path, dur in songs:
+        for entry in songs:                      # (cale, durată) sau (cale, durată, din secunda, cât) la chirurgie
             if t >= end - 0.2:
                 break
+            path, dur = entry[0], entry[1]
+            src, length = entry[2:4] if len(entry) > 2 else (0.0, dur)
             media = mb._music_media(path, dur)
-            stop = min(end, t + dur)
+            stop = min(end, t + length)
             for a, b, g in levels:
                 x, y = max(a, t), min(b, stop)
                 if y - x >= 0.2:
                     pieces.append(rt.PlacedClip(media=media, kind="audio", track_key=MUSIC_TRACK, track_index=index,
-                                                record_sec=x, src_in_sec=x - t, length_sec=y - x, moment="Muzica",
+                                                record_sec=x, src_in_sec=src + x - t, length_sec=y - x, moment="Muzica",
                                                 color="Blue", gain_db=g,
                                                 xfade_frames=mb.DUCK_XFADE if pieces else mb.FADE_OUT_FRAMES))
             t = stop

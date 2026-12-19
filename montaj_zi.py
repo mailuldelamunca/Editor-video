@@ -238,6 +238,28 @@ def build_day_highlight(base, options, analysis: dict, visuals: Dict[str, object
         if not it.media.is_drone and it.moment in zones:
             rest[zones.index(it.moment)].append(it)
 
+    hora: set = set()
+    if options.highlight_course:                  # v8.9.0: hook + final în crescendo + anti-horă (bifă)
+        import regie_curs
+        hora = regie_curs.hora_clips(base, [], visuals)
+        for z in list(rest):
+            rest[z] = [it for it in rest[z] if regie_curs._norm(it.media.path) not in hora]
+        pool = sorted((it for z in rest for it in rest[z]),
+                      key=lambda it: -regie_curs.shot_score(it.media.path, visuals, rt.stars_of(it.media)))
+        n_hook = sum(1 for s in slots if s["start"] < regie_curs.HOOK_SECONDS)
+        n_final = min(len(slots) // 3, sum(1 for s in slots if s["start"] >= end - regie_curs.FINAL_SECONDS))
+        hook = pool[:n_hook]
+        taken = {id(it) for it in hook}
+        fun = [it for it in pool if id(it) not in taken and regie_curs.PARTY_RE.search(regie_curs._plain(it.moment))]
+        couple = [it for it in pool if regie_curs.PHOTO_RE.search(regie_curs._plain(it.moment))][:regie_curs.FINAL_COUPLE]
+        final = (fun[:max(0, n_final - len(couple))] + couple)[:n_final]
+        used_up = {id(it) for it in hook + final}
+        for z in list(rest):
+            rest[z] = [it for it in rest[z] if id(it) not in used_up]
+        opening, closing = hook + opening, closing + final
+        plan.notes.append(f"Regie curs: hook de {len(hook)} cadre, final în crescendo de {len(final)} cadre, "
+                          f"{len(hora)} clipuri de horă lăsate pe dinafară (muzica din afară nu merge peste ele).")
+
     part_ids = set()
     for z in list(rest):
         before = {id(it) for it in rest[z]}
@@ -460,4 +482,8 @@ def build_day_highlight(base, options, analysis: dict, visuals: Dict[str, object
     on_beat = sum(1 for c in slots if c["on_beat"])
     plan.notes.append(f"Muzica: {analysis['bpm']:.0f} BPM, {len(slots)} poziții pe grilă ({on_beat} pe beat).")
     log(plan.notes[-1])
+    if options.highlight_course:
+        moved = regie_curs.offset_music_cuts(plan, mb.MUSIC_TRACK)
+        regie_curs.duck_ambient(plan, mb.MUSIC_TRACK)
+        plan.notes.append(f"Regie curs — muzică: {moved} lipituri decalate după tăietura video.")
     return plan

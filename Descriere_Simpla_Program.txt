@@ -1,5 +1,5 @@
 ORGANIZARE MEDIA — DESCRIERE SIMPLĂ A PROGRAMULUI
-Versiunea 8.8.0 (Varianta 08)
+Versiunea 8.9.0 (Varianta 08)
 
 (English version below.)
 
@@ -218,6 +218,13 @@ tine în Media Pool (nu schimbă nimic în Resolve). Butoanele 2 și 3
 le citesc și singure și nu le acoperă; un clip ales în tab-ul 03
 rămâne cum l-ai ales acolo. Culorile automate ale momentelor nu mai
 folosesc Blue, Yellow și Pink. Alegerile se țin minte pe folder.
+
+NOU ÎN 8.9.0: STIL REGIE CURS (BIFĂ, DEBIFATĂ IMPLICIT)
+--------------------------------------------------------
+- Hook la început, final în crescendo, blocuri de imagini după
+  vorbire lungă, reacții pe V2, amintiri peste jurăminte.
+- Muzică decalată față de imagine; fără muzică peste hore.
+- Debifată, montajul rămâne ca înainte.
 
 NOU ÎN 8.8.0: ORDINE, MUZICĂ PE MOMENTE, 4 MELODII, REȚETĂ
 ----------------------------------------------------------
@@ -568,6 +575,13 @@ nothing in Resolve). Buttons 2 and 3 read them by themselves and
 do not paint over them; a clip set in tab 03 stays as set there.
 Automatic moment colors no longer use Blue, Yellow and Pink.
 Choices are remembered per folder.
+
+NEW IN 8.9.0: COURSE DIRECTING STYLE (OFF BY DEFAULT)
+-----------------------------------------------------
+- Opening hook, crescendo finale, visual blocks after long speech,
+  reactions on V2, memories over the vows.
+- Music splices offset from picture cuts; no music over folk dances.
+- Unchecked, the edit is the same as before.
 
 NEW IN 8.8.0: ORDER, MUSIC PER MOMENT, 4 SONGS, RECIPE
 ------------------------------------------------------
