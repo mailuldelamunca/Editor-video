@@ -50,6 +50,16 @@ Aplicație desktop Python/PyQt6 care importă materialul video/audio în DaVinci
 - `Descriere_Simpla_Program.txt` (română + engleză, pas cu pas, fără etape sărite) descrie ce face programul.
 - La FIECARE update de acum încolo: actualizeaz-o (funcțiile noi, versiunea din antet) și include-o peste tot: în folderul variantei noi, în installer (`installer.iss`, secțiunea [Files]), în repo-ul GitHub și ca fișier atașat la release.
 
+## Varianta Finală / Release v9.0 — cerințe OBLIGATORII (cerute de utilizator, 2026-12-19)
+
+**„One-Click Setup”:** installerul final include tot ce e necesar ca programul să meargă din prima pe orice PC Windows curat, fără configurări manuale:
+- Python 3.13 + toate bibliotecile (OpenCV, NumPy, ONNX Runtime, faster-whisper) și FFmpeg, incluse direct;
+- instalare silențioasă a Ollama;
+- descărcare automată, cu bară de progres (la instalare sau la prima pornire), a modelului vizual (`gemma4:12b`) și a modelului Whisper;
+- opțiune de instalare offline: modelele se copiază automat dintr-un folder local `Modele_AI\` (stick USB).
+
+Detalii și puncte deschise: `TODO.md`, secțiunea „Release v9.0”.
+
 ## Reguli de proiect
 - Drona: recunoscută după numele folderului, nu după fișier (`is_drone`). În v7 e un Keyword „Drona” (Smart Bin), nu folder. Toată în timeline-ul principal (`append_drone`); nu se sincronizează. Din v8.0.0 (cererea utilizatorului, 2026-12-15) clipurile din Drona CU STELE sau cu rol de scenariu intră și în Highlights / Best Moment (`drone_star_items` → `extra`): ⭐ / ⭐⭐ / 🔵 / 🟡 la început, ⭐⭐⭐ / 🔴 la final, fără sunetul altor surse. Cele fără stele, nu.
 - Durata din 03/04 = tot timeline-ul (`highlight_total_seconds`, `best_total_seconds`); „Max. segment” = o bucată dintr-un clip; minimul e 1,5 s. `None` = comportamentul vechi (toate clipurile).

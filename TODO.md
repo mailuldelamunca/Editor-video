@@ -1,5 +1,26 @@
 # De făcut — Organizare Media Varianta 08
 
+## Release v9.0 — „One-Click Setup” (obligatoriu, cerut 2026-12-19)
+Installerul final trebuie să ruleze din prima pe un PC Windows curat, fără configurări manuale.
+- [ ] Python 3.13 cu OpenCV, NumPy, ONNX Runtime și faster-whisper incluse (azi programul caută un Python 3.13 instalat pe PC).
+- [ ] FFmpeg / ffprobe incluse.
+- [ ] Ollama instalat silențios.
+- [ ] Descărcare automată, cu bară de progres (la instalare / prima pornire): `gemma4:12b` și modelul Whisper.
+- [ ] Instalare offline: copiere automată din folderul local `Modele_AI\` (stick USB).
+- [ ] Test pe un PC / o mașină virtuală Windows curată.
+
+De lămurit înainte:
+- Modelul implicit pentru analiza vizuală din program e acum `qwen2.5vl:7b` (`modul_ai_stele.DEFAULT_MODEL`); `gemma4:12b` e folosit la antrenarea din referințe. Fie le includem pe amândouă, fie trecem totul pe `gemma4:12b` după o probă.
+- CUDA pentru faster-whisper și ce se întâmplă pe un PC fără placă NVIDIA.
+- Mărimea pachetului offline și condițiile de redistribuire (FFmpeg, Ollama, modelele).
+- DaVinci Resolve Studio nu se poate include: rămâne instalat de utilizator.
+
+## v8.7.0 (2026-12-19) — de verificat
+- [ ] Lavaliera 02: în `02_Film_Principal_30min_profil_124943` (proiect `TEST_Film_v87`) Resolve n-a pus o bucată din `20260719_2000_0148_32Float.wav`, la 631,4 s pe timeline (~10:31). De ascultat acolo și de găsit cauza (lot respins de `AppendToTimeline`, apoi respinsă și singură).
+- [ ] De ce Resolve respinge tot lotul de 40 de clipuri care conține acea bucată.
+- [ ] Filmul v8.7.0 n-a fost încă vizionat / ascultat.
+- [ ] „Învață din montajul meu” de încercat pe un timeline editat de utilizator.
+
 ## v8.6.0 (2026-12-18) — stabil Highlights
 Gata: regia vizuală, antrenarea din referințe, Highlights pe beat, Speech-uri cu lip-sync și J/L-Cut, ducking −24 dB fără pompaj sub 3 s, egalizare Speech −20 LUFS, Mute pe restul pistelor, maxim 3 decoruri pe moment. Manual: `Ghid_Utilizare_OrganizareMedia_v8.6.0.pdf`.
 
