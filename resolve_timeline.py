@@ -3148,13 +3148,20 @@ def build_in_resolve(
     placed, mismatches = 0, 0
     final_ti: Dict[int, object] = {}     # id(PlacedClip) -> clipul din timeline, după corecturi (pentru Link)
     placed_all = []     # (item din timeline, PlacedClip, info trimis) - pentru verificarea lungimii
+    rejected: List[str] = []
     for i in range(0, len(infos), 40):
         check_cancel("la plasarea clipurilor")
         chunk, chunk_meta = infos[i:i + 40], meta[i:i + 40]
         result = pool.AppendToTimeline(chunk) or []
         if len(result) != len(chunk):
             log(f"⚠ Resolve a plasat {len(result)} din {len(chunk)} clipuri în lotul {i // 40 + 1}.")
+        if not result:                      # v8.7.0: lot respins cu totul → pe rând, ca să nu rămână un gol
+            log("Reîncerc lotul clip cu clip ...")
+            result = [(pool.AppendToTimeline([info]) or [None])[0] for info in chunk]
         for j, (ti, it) in enumerate(zip(result, chunk_meta)):
+            if ti is None:
+                rejected.append(f"{it.media.filename} ({it.track_key}, {it.record_sec:.1f}s)")
+                continue
             placed += 1
             state["placed"] = placed
             placed_all.append((ti, it, chunk[j]))
@@ -3174,6 +3181,10 @@ def build_in_resolve(
             except Exception:
                 pass
         log(f"Plasat {min(i + 40, len(infos))}/{len(infos)} (video + audio) ...")
+
+    if rejected:
+        plan.warnings.append(f"⚠ Resolve nu a pus {len(rejected)} clipuri (ex. {rejected[0]}): pe timeline rămân goluri.")
+        log(plan.warnings[-1])
 
     # verificare exactă: fiecare clip (video și audio) trebuie să aibă lungimea planificată, altfel apar gap-uri sau
     # suprapuneri între clipuri, iar sunetul iese din video. Ce nu se potrivește se plasează din nou, cu endFrame corectat.

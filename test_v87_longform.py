@@ -155,5 +155,25 @@ check("Petrecere (fără regie vizuală): ~7 min din planuri scurte", 6.0 <= sum
       and max(b - a for a, b in spans_p) <= 12)
 check("Restaurant cu 2 clipuri: doar cât s-a filmat", party_minutes(2) <= 0.7)
 
+# clipuri fără XML
+from datetime import datetime, timedelta
+from media_organizer import inherit_camera
+
+
+def vid(name, utc, xml=True, cam="Sony_ILME-FX3A", folder="X:\\nunta"):
+    t = datetime.fromisoformat(utc)
+    return NS(path=os.path.join(folder, name), filename=name, file_type="Video", duration=10.0, utc_time=t,
+              device_name=cam if xml else "Camera_Video", sidecars=["x.xml"] if xml else [],
+              start_time=t + timedelta(hours=3) if xml else t, end_time=None, camera_inherited=False)
+
+
+a, b = vid("C1072.MP4", "2026-10-24T18:29:00"), vid("C1075.MP4", "2026-10-24T19:38:00", xml=False)
+other = vid("C1076.MP4", "2026-10-24T19:40:00", xml=False, folder="X:\\alt")
+check("fără XML: camera și fusul orar de la vecin", inherit_camera([a, b, other]) == 1 and b.device_name == a.device_name
+      and b.start_time == datetime(2026, 10, 24, 22, 38) and b.camera_inherited and other.device_name == "Camera_Video")
+two = [vid("C0001.MP4", "2026-10-24T10:00:00"), vid("C0002.MP4", "2026-10-24T10:05:00", cam="Sony_ILME-FX6"),
+       vid("C0003.MP4", "2026-10-24T10:10:00", xml=False)]
+check("două camere în aceeași serie: nu ghicește", inherit_camera(two) == 0)
+
 print("\nTOTUL OK" if OK else "\nEȘEC")
 sys.exit(0 if OK else 1)

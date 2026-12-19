@@ -1060,6 +1060,7 @@ Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.
 ## v8.7.0 (Long Form Film)
 - Film Principal: `film_longform.py` (max 3 detalii, J/L-Cut + reacții, egalizare −20 LUFS, muzică −24 dB, dans scurt max 3,5 min), petrecere 7 min, durată adaptivă; `montaj_meu.py` + „Învață din montajul meu”. Teste: `test_v87_longform.py`.
 - Referințe Long Film (6 filme) în profilul `film_principal`.
-- Verificat în Resolve pe `TEST_Film_v87` (timeline `..._105509`, 606 fișiere): 22,2 min, dans 3,5 min, fără goluri.
-- DE ȚINUT MINTE: clipurile Sony fără `*M01.XML` ajung „Camera_Video” (a doua cameră) și strică sincronizarea (C1073–C1180 din `D:\0000 Proiect In Lucru` nu au XML; cu ele, biserica a ieșit de 11 s). Posibilă îmbunătățire: modelul moștenit de la clipurile vecine.
+- Clip Sony fără `M01.XML`: `inherit_camera` (media_organizer.py) preia camera și fusul orar de la vecinii din același folder și aceeași serie (o singură cameră).
+- Lot respins de AppendToTimeline: clipurile se pun pe rând; ce nu intră apare în avertismente.
+- Verificat în Resolve pe `TEST_Film_v87` (`..._124943`, 679 fișiere, cu `09_Petrecere` 22:00 adăugat doar în test): 26,8 min, biserică 9,4, dans 3,5, petrecere 7,0; V1 fără goluri. 1 bucată de lavalieră 02 nepusă de Resolve (la 631 s), necercetată.
 - Netestat: „Învață din montajul meu” pe un timeline chiar editat de utilizator.

@@ -270,6 +270,7 @@ slabe. Dacă Ollama e oprit, aceste momente se fac cu montajul de dinainte.</p>
 <li><b>Vorbirea egalizată</b>: lavalierele și DJ-ul cu vorbire sunt aduse la −20 LUFS (cel mult +20 dB).</li>
 <li><b>🎵 Muzica de fundal</b>: una sau mai multe melodii; −24 dB sub vorbe, rămâne jos între vorbe aflate la sub 3 s, oprită în dans / tort / artificii.</li>
 <li>Cel mult 3 detalii / decoruri pe moment.</li>
+<li>Un clip Sony fără fișierul <code>M01.XML</code> preia camera și ora de la clipurile vecine din același folder.</li>
 <li><b>Momente de dans scurte</b> (bifat implicit): cel mult 3,5 min pe moment, planuri de ~5 s peste sunetul continuu din sală / DJ, fără muzică de fundal. Imaginea dansului nu mai e sincronă la cadru cu sunetul.</li>
 <li>Petrecerea (Restaurant / discursuri) primește până la 7 min, dacă s-a filmat destul; la clipuri noi se analizează doar ele.</li>
 <li><b>🧠 Învață din montajul meu</b>: după ce editezi timeline-ul „02_Film_Principal…” în Resolve, deschide-l și apasă butonul. Compară cu planul generat (clipuri scoase, rezerve urcate pe V1, durate) și actualizează profilul.</li>
@@ -613,6 +614,7 @@ repeated or weak shots. If Ollama is off, these moments are edited the way they 
 <li><b>Speech levelling</b> of lavalier / DJ pieces to −20 LUFS (+20 dB at most).</li>
 <li><b>Background music</b>: one or more songs; −24 dB under speech, stays low for gaps under 3 s, off during dance / cake / fireworks.</li>
 <li>At most 3 detail / decor shots per moment.</li>
+<li>A Sony clip without its <code>M01.XML</code> takes the camera and time zone from neighbouring clips in the same folder.</li>
 <li><b>Short dance moments</b> (on by default): up to 3.5 min per moment, ~5 s shots over continuous room / DJ sound, no background music. Dance picture is no longer frame-synced to the sound.</li>
 <li>The party (restaurant / speeches) gets up to 7 min when enough was filmed; only newly added clips are analysed.</li>
 <li><b>🧠 Învață din montajul meu</b>: after editing the “02_Film_Principal…” timeline in Resolve, press the button; it compares it with the generated plan and updates the profile.</li>

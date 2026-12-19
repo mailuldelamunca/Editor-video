@@ -267,6 +267,8 @@ class MediaFile:
     wow_at: Optional[float] = None  # v7.6: secunda din clip a cadrului marcat (bucata pentru Highlights/Best Moment se ia în jurul ei)
     scene_role: str = ""            # v8.0.0: "" / "inceput" / "cuprins" / "final" — impus de om, are prioritate peste stele
     scene_role_fixed: bool = False  # v8.0.0: ales în tab 03 → culoarea din Resolve nu-l mai schimbă la butoanele 2 / 3
+    utc_time: Optional[datetime] = None     # v8.7.0: ora din containerul video (UTC), pentru clipurile fără XML
+    camera_inherited: bool = False          # v8.7.0: camera și fusul orar preluate de la clipurile vecine
 
 
 def source_unit_for(path: Path) -> str:
@@ -620,6 +622,14 @@ class MediaScanner:
             device_name = encoded_by if encoded_by else "Audio Recorder"
             audio_category, role_label = self.detect_audio_category(file_path, encoded_by)
 
+        utc_time = None
+        if file_type == "Video":
+            try:
+                utc_time = datetime.fromisoformat(str(tags.get("creation_time") or v_tags.get("creation_time") or "")
+                                                  .replace("Z", "+00:00")).replace(tzinfo=None)
+            except ValueError:
+                pass
+
         start_time = None
         if file_type == "Video" and 'sony_info' in locals() and sony_info and sony_info.get("creation_date"):
             try:
@@ -692,7 +702,8 @@ class MediaScanner:
             wow_reason=wow_reason,
             wow_stars=1 if is_wow else 0,
             sidecars=sidecars,
-            source_unit=source_unit_for(file_path)
+            source_unit=source_unit_for(file_path),
+            utc_time=utc_time
         )
 
     def scan_directory(self, folder_path: str, exclude_dirs: Optional[List[str]] = None,
@@ -736,9 +747,44 @@ class MediaScanner:
                             mf.is_drone, mf.drone_subdir, mf.davinci_color = True, sub, DRONE_COLOR
                         media_files.append(mf)
 
+        self.inherited = inherit_camera(media_files)
         media_files.sort(key=lambda x: (x.start_time or datetime.min, natural_sort_key(x.filename)))
         return media_files
 
+
+
+CLIP_NAME_RE = re.compile(r"^([A-Za-z_]+)(\d+)$")
+
+
+def inherit_camera(files: List[MediaFile]) -> int:
+    """v8.7.0: un clip Sony fără `…M01.XML` ar ajunge „Camera Video” (a doua cameră, cu ora în UTC) și ar strica
+    sincronizarea pe toată ziua. Preia camera și fusul orar de la cel mai apropiat clip cu XML din același folder și
+    aceeași serie de nume — numai dacă în seria aceea există o singură cameră. Întoarce câte clipuri a reparat."""
+    donors: Dict[Tuple[str, str], List[Tuple[int, MediaFile]]] = {}
+    orphans = []
+    for f in files:
+        m = CLIP_NAME_RE.match(Path(f.filename).stem) if f.file_type == "Video" else None
+        if not m:
+            continue
+        key = (os.path.normcase(os.path.dirname(f.path)), m.group(1).upper())
+        if f.sidecars and f.utc_time and f.start_time and f.device_name != "Camera_Video":
+            donors.setdefault(key, []).append((int(m.group(2)), f))
+        elif not f.sidecars and f.utc_time and f.device_name == "Camera_Video":
+            orphans.append((key, int(m.group(2)), f))
+    done = 0
+    for key, number, f in orphans:
+        near = donors.get(key)
+        if not near or len({d.device_name for _n, d in near}) != 1:
+            continue
+        donor = min(near, key=lambda d: abs(d[0] - number))[1]
+        if abs((f.utc_time - donor.utc_time).total_seconds()) > 24 * 3600:
+            continue
+        zone = timedelta(minutes=15 * round((donor.start_time - donor.utc_time).total_seconds() / 900))
+        f.device_name, f.camera_inherited = donor.device_name, True
+        f.start_time = f.utc_time + zone
+        f.end_time = f.start_time + timedelta(seconds=f.duration)
+        done += 1
+    return done
 
 
 class ClusteringEngine:

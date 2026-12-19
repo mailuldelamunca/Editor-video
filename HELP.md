@@ -190,6 +190,7 @@ Filmul are **cât material bun există**: dacă iese sub 25 min, raportul o spun
 - **Vorbirea egalizată**: lavalierele și DJ-ul cu vorbire sunt aduse la −20 LUFS (cel mult +20 dB).
 - **🎵 Muzica de fundal**: una sau mai multe melodii; −24 dB sub vorbe, rămâne jos între vorbe aflate la sub 3 s, oprită în dans / tort / artificii.
 - Cel mult 3 detalii / decoruri pe moment.
+- Un clip Sony fără fișierul `M01.XML` preia camera și ora de la clipurile vecine din același folder.
 - **Momente de dans scurte** (bifat implicit): cel mult 3,5 min pe moment, planuri de ~5 s peste sunetul continuu din sală / DJ, fără muzică de fundal. Imaginea dansului nu mai e sincronă la cadru cu sunetul.
 - Petrecerea (Restaurant / discursuri) primește până la 7 min, dacă s-a filmat destul; la clipuri noi se analizează doar ele.
 - **🧠 Învață din montajul meu**: după ce editezi timeline-ul „02_Film_Principal…” în Resolve, deschide-l și apasă butonul. Compară cu planul generat (clipuri scoase, rezerve urcate pe V1, durate) și actualizează profilul.
@@ -455,6 +456,7 @@ The film is **as long as the good material allows**: if it is under 25 min the r
 - **Speech levelling** of lavalier / DJ pieces to −20 LUFS (+20 dB at most).
 - **Background music**: one or more songs; −24 dB under speech, stays low for gaps under 3 s, off during dance / cake / fireworks.
 - At most 3 detail / decor shots per moment.
+- A Sony clip without its `M01.XML` takes the camera and time zone from neighbouring clips in the same folder.
 - **Short dance moments** (on by default): up to 3.5 min per moment, ~5 s shots over continuous room / DJ sound, no background music. Dance picture is no longer frame-synced to the sound.
 - The party (restaurant / speeches) gets up to 7 min when enough was filmed; only newly added clips are analysed.
 - **🧠 Învață din montajul meu**: after editing the “02_Film_Principal…” timeline in Resolve, press the button; it compares it with the generated plan and updates the profile.

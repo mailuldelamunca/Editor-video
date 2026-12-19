@@ -2196,6 +2196,10 @@ class MainWindow(QMainWindow):
         wow_detected = sum(1 for f in files if f.is_wow_moment)
         restored = self._apply_saved_wow(files)
         self._apply_saved_roles(files)
+        inherited = sum(1 for f in files if f.camera_inherited)
+        if inherited:
+            self.log(f"⚠ {inherited} clipuri n-au fișierul M01.XML: camera și ora au fost preluate de la clipurile vecine "
+                     "(markerele ShotMark din ele nu se pot citi).")
         self.log(f"Scanare gata: {len(files)} fișiere găsite. (⭐ Markere FX6 găsite: {wow_detected})"
                  + (f" · stele puse de tine: {restored}" if restored else ""))
 
