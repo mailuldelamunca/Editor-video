@@ -263,6 +263,18 @@ la rând și nu la începutul unei scene; viteza = 25 / fps (50p → 50%).</li>
 <p>Filmul are <b>cât material bun există</b>: dacă iese sub 25 min, raportul o spune, dar nu se lungește cu cadre repetate sau
 slabe. Dacă Ollama e oprit, aceste momente se fac cu montajul de dinainte.</p>
 
+<h3>🎞 Film Principal în stil „Long Form Film” (v8.7.0, panoul 05)</h3>
+<ul>
+<li><b>Profil de stil: Film Principal (învățat)</b>: ritmul din filmele tale „Long Film”. Planurile pot coborî la 1–2 s; dacă materialul nu ajunge pentru durata minimă, programul le lungește și dă mai mult din biserică.</li>
+<li><b>Reacții J-Cut / L-Cut</b>: peste slujbă și discursuri imaginea trece pe miri / invitați, iar vocea continuă neîntreruptă.</li>
+<li><b>Vorbirea egalizată</b>: lavalierele și DJ-ul cu vorbire sunt aduse la −20 LUFS (cel mult +20 dB).</li>
+<li><b>🎵 Muzica de fundal</b>: una sau mai multe melodii; −24 dB sub vorbe, rămâne jos între vorbe aflate la sub 3 s, oprită în dans / tort / artificii.</li>
+<li>Cel mult 3 detalii / decoruri pe moment.</li>
+<li><b>Momente de dans scurte</b> (bifat implicit): cel mult 3,5 min pe moment, planuri de ~5 s peste sunetul continuu din sală / DJ, fără muzică de fundal. Imaginea dansului nu mai e sincronă la cadru cu sunetul.</li>
+<li>Petrecerea (Restaurant / discursuri) primește până la 7 min, dacă s-a filmat destul; la clipuri noi se analizează doar ele.</li>
+<li><b>🧠 Învață din montajul meu</b>: după ce editezi timeline-ul „02_Film_Principal…” în Resolve, deschide-l și apasă butonul. Compară cu planul generat (clipuri scoase, rezerve urcate pe V1, durate) și actualizează profilul.</li>
+</ul>
+
 <h3>🎓 Antrenare din filme de referință (v8.3.0, panoul 05 „Antrenare”)</h3>
 <ul>
 <li>Adaugi filmele tale <b>randate</b> ca referințe, pentru Film Principal sau pentru Highlights. Analiza și descrierea cu AI
@@ -593,6 +605,18 @@ a row and not at the start of a scene; speed = 25 / fps (50p → 50%).</li>
 </ul>
 <p>The film is <b>as long as the good material allows</b>: if it is under 25 min the report says so, but it is not padded with
 repeated or weak shots. If Ollama is off, these moments are edited the way they were before.</p>
+
+<h3>🎞 Main Film in “Long Form Film” style (v8.7.0, panel 05)</h3>
+<ul>
+<li><b>Trained Film Principal profile</b>: the rhythm of your “Long Film” references. If the footage cannot fill the minimum length, shots are lengthened and the ceremony gets more time.</li>
+<li><b>J-Cut / L-Cut reactions</b> over the ceremony and speeches: the picture moves to the couple or guests while the voice continues.</li>
+<li><b>Speech levelling</b> of lavalier / DJ pieces to −20 LUFS (+20 dB at most).</li>
+<li><b>Background music</b>: one or more songs; −24 dB under speech, stays low for gaps under 3 s, off during dance / cake / fireworks.</li>
+<li>At most 3 detail / decor shots per moment.</li>
+<li><b>Short dance moments</b> (on by default): up to 3.5 min per moment, ~5 s shots over continuous room / DJ sound, no background music. Dance picture is no longer frame-synced to the sound.</li>
+<li>The party (restaurant / speeches) gets up to 7 min when enough was filmed; only newly added clips are analysed.</li>
+<li><b>🧠 Învață din montajul meu</b>: after editing the “02_Film_Principal…” timeline in Resolve, press the button; it compares it with the generated plan and updates the profile.</li>
+</ul>
 
 <h3>🎓 Training from reference films (v8.3.0, tab 05 “Antrenare”)</h3>
 <ul>

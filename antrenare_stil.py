@@ -22,12 +22,14 @@ MIN_FILMS = {"film_principal": 1, "highlights": 1}
 
 # limite (min, max) pentru fiecare parametru învățat din Film Principal: niciun plan sub 1,5 s etc.
 LIMITS = {
-    "shot_shortest": (1.5, 3.0),
-    "calm_min_shot": (2.0, 5.0),
-    "shot_min": (2.5, 6.0),
-    "shot_max": (6.0, 14.0),
-    "scene_max_shot": (3.5, 9.0),
-    "piece_seconds": (3.0, 8.0),
+    # v8.7.0 (stil „Long Form Film”): limite coborâte; filmele de referință au planuri de ~1 s, dar la 25–30 min
+    # sub aceste valori nu ajunge materialul unei nunți
+    "shot_shortest": (1.0, 3.0),
+    "calm_min_shot": (1.5, 5.0),
+    "shot_min": (2.0, 6.0),
+    "shot_max": (5.0, 14.0),
+    "scene_max_shot": (3.0, 9.0),
+    "piece_seconds": (2.0, 8.0),
 }
 
 
@@ -126,6 +128,22 @@ def build_profile(films: Dict[str, dict], kind: str) -> Optional[dict]:
     return prof
 
 
+def apply_my_edit(profile: dict, edit: dict) -> dict:
+    """v8.7.0: duratele din montajul corectat de tine în Resolve au ultimul cuvânt asupra celor din referințe."""
+    durs = [float(d) for d in edit.get("shots", []) if d > 0]
+    if len(durs) < MIN_SHOTS:
+        return profile
+    p = dict(profile.get("params") or {})
+    for name, q in (("shot_shortest", 0.10), ("calm_min_shot", 0.25), ("shot_min", 0.50), ("piece_seconds", 0.50),
+                    ("scene_max_shot", 0.80), ("shot_max", 0.90)):
+        p[name] = _clamp(name, _pct(durs, q))
+    p["shot_shortest"] = min(p["shot_shortest"], p["calm_min_shot"])
+    p["calm_min_shot"] = min(p["calm_min_shot"], p["shot_min"])
+    p["scene_max_shot"] = max(p["scene_max_shot"], p["shot_min"])
+    p["shot_max"] = max(p["shot_max"], p["scene_max_shot"])
+    return {**profile, "params": p}
+
+
 def highlight_style(store: Optional[dict] = None) -> Optional[tuple]:
     """(plan scurt, plan lung) în secunde din profilul Highlights învățat; None dacă nu există. Doar pentru Highlights /
     Best Moment — Film Principal nu îl folosește."""
@@ -209,6 +227,11 @@ def learn(store: dict, kind: str, require_verified: bool = False) -> Optional[di
     films = {fid: f["analysis"] for fid, f in store.get("films", {}).items()
              if f.get("kind") == kind and f.get("analysis") and (f["analysis"].get("verified") or not require_verified)}
     prof = build_profile(films, kind)
+    if kind == "film_principal":
+        if prof and store.get("my_edit"):
+            prof = apply_my_edit(prof, store["my_edit"])
+        if not prof and require_verified:               # v8.7.0: fără tabele verificate, profilul existent rămâne
+            return store.get("profiles", {}).get(kind)
     if kind == "highlights":
         # v8.4.0: profilul Highlights se înlocuiește doar cu unul calculat; fără tabele (verificate) rămâne cel existent
         if not prof:

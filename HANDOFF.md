@@ -1056,3 +1056,10 @@ Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.
 - Cuprinde de la v8.2.0 încoace: regia vizuală (AI local, Film Principal), antrenarea din filme de referință (panoul 05 „Antrenare”), Highlights pe beat cu stil învățat, Speech-uri cu lip-sync + J-Cut/L-Cut, ducking −24 dB cu prag de 3 s, egalizare −20 LUFS, Mute pe restul pistelor, maxim 3 decoruri pe moment.
 - Documentație: `HELP.md` (din `help_text.py`), `TODO.md`, manual PDF generat cu `python genereaza_ghid.py` (cere PyQt6).
 - EXE-ul și installer-ul din `dist` au fost reconstruite după actualizarea de Help (tag-ul rămâne pe commit-ul de dinainte; codul e același).
+
+## v8.7.0 (Long Form Film)
+- Film Principal: `film_longform.py` (max 3 detalii, J/L-Cut + reacții, egalizare −20 LUFS, muzică −24 dB, dans scurt max 3,5 min), petrecere 7 min, durată adaptivă; `montaj_meu.py` + „Învață din montajul meu”. Teste: `test_v87_longform.py`.
+- Referințe Long Film (6 filme) în profilul `film_principal`.
+- Verificat în Resolve pe `TEST_Film_v87` (timeline `..._105509`, 606 fișiere): 22,2 min, dans 3,5 min, fără goluri.
+- DE ȚINUT MINTE: clipurile Sony fără `*M01.XML` ajung „Camera_Video” (a doua cameră) și strică sincronizarea (C1073–C1180 din `D:\0000 Proiect In Lucru` nu au XML; cu ele, biserica a ieșit de 11 s). Posibilă îmbunătățire: modelul moștenit de la clipurile vecine.
+- Netestat: „Învață din montajul meu” pe un timeline chiar editat de utilizator.

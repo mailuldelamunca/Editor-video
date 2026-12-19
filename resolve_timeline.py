@@ -3452,7 +3452,7 @@ def apply_item_effects(timeline, placed: List[Tuple[object, "PlacedClip"]], log:
         if it.kind == "audio" and it.gain_db:
             ok = _set_gain(ti, it.gain_db)
             out["gain" if ok else "gain_failed"] += 1
-            if it.track_key == "Vorbe":
+            if it.track_key != "Muzica":
                 out["speech_gain" if ok else "speech_gain_failed"] += 1
         if not it.enabled:
             try:

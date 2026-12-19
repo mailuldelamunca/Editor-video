@@ -1,5 +1,5 @@
 """
-Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.6.0)
+Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.7.0)
 - Fișierele rămân pe loc pe disc: nu se copiază și nu se mută nimic; în DaVinci Resolve doar se importă.
 - Momentele (inclusiv „00 MOMENTE WOW”) devin Smart Bins în Resolve, din Keywords puse pe fiecare clip și sunet.
 - Culoarea momentului = Clip Color pe clipuri și sunete; clipurile WOW sunt VERZI (Green).
@@ -524,7 +524,7 @@ class FilmThread(QThread):
             py = film.find_python()
             cv = film.check_motion(py) if py else None
             if cv:
-                paths = film.motion_candidates(base, self.clusters)
+                paths = film.motion_candidates(base, self.clusters, self.film_options.short_dances)
                 self.progress.emit(f"OpenCV {cv} în Python 3.13: analizez mișcarea în {len(paths)} clipuri "
                                    "(prima dată durează câteva minute; apoi e în cache).")
                 mdata = film.run_motion(paths, self.film_options, log=self.progress.emit, cancelled=stop, python_cmd=py)
@@ -536,12 +536,15 @@ class FilmThread(QThread):
             if self._cancel:
                 raise TimelineCancelled()
             # v8.2.0: regia vizuală — ce e în cadru, cu AI-ul LOCAL (Ollama), în momentele fără vorbire
-            if motion.data:
+            if True:                  # v8.7.0: toate clipurile (limita de detalii și cadrele de reacție au nevoie de ele)
                 import regie_vizuala as rv
                 import modul_ai_stele as ai
-                vis_files = {v.media.path: v.media for v in base.items if v.kind == "video"
-                             and film.visual_candidate(v.moment)}
+                vis_files = {v.media.path: v.media for v in base.items if v.kind == "video"}
                 if vis_files:
+                    import montaj_zi                        # analiza deja salvată merge și fără Ollama
+                    cached = montaj_zi.cached_visuals(list(vis_files))
+                    if cached:
+                        self.film_options = replace(self.film_options, visuals=cached)
                     model = ai.load_settings().get("model") or ai.DEFAULT_MODEL
                     try:
                         ai.check_ollama(model)
@@ -549,8 +552,13 @@ class FilmThread(QThread):
                                                     log=self.progress.emit, cancelled=stop)
                         self.film_options = replace(self.film_options, visuals=visuals)
                     except Exception as e:
-                        self.progress.emit(f"⚠ Regia vizuală sărită (AI local / Ollama: {e}); Pregătirile / First "
-                                           "Look / ședința foto / Întâmpinarea / Restaurantul se fac cu montajul vechi.")
+                        if cached:
+                            self.progress.emit(f"⚠ Ollama indisponibil ({e}): folosesc analiza vizuală deja salvată "
+                                               f"({len(cached)} din {len(vis_files)} clipuri).")
+                        else:
+                            self.progress.emit(f"⚠ Regia vizuală sărită (AI local / Ollama: {e}); Pregătirile / First "
+                                               "Look / ședința foto / Întâmpinarea / Restaurantul se fac cu montajul "
+                                               "vechi.")
             if self._cancel:
                 raise TimelineCancelled()
             plan = film.build_film_plan(base, self.clusters, transcripts, self.film_options, log=self.progress.emit,
@@ -568,6 +576,10 @@ class FilmThread(QThread):
             pool_items, resolve = tags.pop("pool_items", None), tags.pop("resolve", None)
             report = build_in_resolve(plan, replace(self.options, name=self.film_options.name), log=self.progress.emit,
                                       cancelled=stop, pool_items=pool_items, resolve=resolve)
+            try:                                    # v8.7.0: planul fiecărui timeline, pentru „Învață din montajul meu”
+                save_plan_json(plan, os.path.join(plans_dir(), f"Film_{report['timeline']}.json"))
+            except Exception:
+                pass
             report["notes"] = plan.notes
             report["transcript"] = text_path
             report["roles_read"] = tags.get("roles_read") or {}
@@ -844,7 +856,7 @@ class MainWindow(QMainWindow):
         help_btn.clicked.connect(self.show_help)
         header_layout.addWidget(help_btn)
         header_layout.addSpacing(10)
-        version_badge = QLabel("MEDIA WORKFLOW  ·  8.6.0")
+        version_badge = QLabel("MEDIA WORKFLOW  ·  8.7.0")
         version_badge.setObjectName("versionBadge")
         header_layout.addWidget(version_badge)
         main_layout.addLayout(header_layout)
@@ -1386,7 +1398,9 @@ class MainWindow(QMainWindow):
 
         film_box = QGroupBox("05   🎬 FILM PRINCIPAL · din vorbire (Whisper local, pe placa video)")
         film_box.setObjectName("surfaceCard")
-        film_layout = QHBoxLayout(film_box)
+        film_outer = QVBoxLayout(film_box)
+        film_layout = QHBoxLayout()
+        film_outer.addLayout(film_layout)
         film_layout.addWidget(QLabel("Nume:"))
         self.film_name_edit = QLineEdit(film.FilmOptions.name)
         self.film_name_edit.setMinimumWidth(190)
@@ -1446,6 +1460,39 @@ class MainWindow(QMainWindow):
                                  "pleacă de pe PC.\nCreează un timeline NOU în DaVinci Resolve; cele existente nu se ating.")
         self.film_btn.clicked.connect(self.start_film_principal)
         film_layout.addWidget(self.film_btn)
+        film_row2 = QHBoxLayout()                                        # v8.7.0
+        self.film_songs = []
+        self.film_music_btn = QPushButton("🎵 Muzica de fundal …")
+        self.film_music_btn.setToolTip("Una sau mai multe melodii, puse una după alta și reluate până la sfârșit.")
+        self.film_music_btn.clicked.connect(self.choose_film_music)
+        film_row2.addWidget(self.film_music_btn)
+        clear_music = QPushButton("✖")
+        clear_music.clicked.connect(lambda: self.set_film_music([]))
+        film_row2.addWidget(clear_music)
+        self.film_music_label = QLabel("fără muzică")
+        film_row2.addWidget(self.film_music_label)
+        film_row2.addWidget(QLabel("Muzica sub vorbe:"))
+        self.film_duck_spin = QSpinBox()
+        self.film_duck_spin.setRange(-30, 0)
+        self.film_duck_spin.setValue(-24)
+        self.film_duck_spin.setSuffix(" dB")
+        film_row2.addWidget(self.film_duck_spin)
+        self.film_react_check = QCheckBox("Reacții J-Cut / L-Cut")
+        self.film_react_check.setChecked(True)
+        film_row2.addWidget(self.film_react_check)
+        self.film_dance_check = QCheckBox("Momente de dans scurte (stil Long Form, max 3.5 min)")
+        self.film_dance_check.setChecked(True)
+        self.film_dance_check.setToolTip("Dansul nu mai intră întreg: planuri scurte peste sunetul continuu din sală / DJ, "
+                                         "fără muzică de fundal.")
+        film_row2.addWidget(self.film_dance_check)
+        film_row2.addStretch(1)
+        self.film_learn_btn = QPushButton("🧠 Învață din montajul meu")
+        self.film_learn_btn.setToolTip("Citește timeline-ul „02_Film_Principal…” din proiectul deschis, după ce l-ai "
+                                       "editat, îl compară cu planul generat și actualizează profilul de stil.\n"
+                                       "Nu schimbă nimic în Resolve.")
+        self.film_learn_btn.clicked.connect(self.learn_from_my_edit)
+        film_row2.addWidget(self.film_learn_btn)
+        film_outer.addLayout(film_row2)
         main_layout.addWidget(film_box)
 
         # 4. Bara de Jos: Butoane Acțiune & Progres
@@ -1554,7 +1601,7 @@ class MainWindow(QMainWindow):
     def show_help(self):
         """Ghidul complet, în română sau engleză."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.6.0")
+        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.7.0")
         dlg.resize(980, 760)
         lay = QVBoxLayout(dlg)
         top = QHBoxLayout()
@@ -2954,6 +3001,33 @@ class MainWindow(QMainWindow):
             cats[key] = ai_stele.norm_category(c.get("categorie"))
         return {"ai_scores": scores, "ai_categories": cats}
 
+    def set_film_music(self, paths):
+        self.film_songs = list(paths)
+        self.film_music_label.setText(", ".join(os.path.basename(p) for p in self.film_songs) or "fără muzică")
+
+    def choose_film_music(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "Muzica de fundal pentru Film Principal", "",
+                                                "Audio (*.mp3 *.wav *.m4a *.aac *.flac *.ogg);;Toate (*.*)")
+        if paths:
+            self.set_film_music(paths)
+
+    @staticmethod
+    def _my_edit_clips():
+        import antrenare_stil
+        edit = antrenare_stil.load_store().get("my_edit") or {}
+        return {"avoid": tuple(edit.get("removed", [])), "prefer": tuple(edit.get("promoted", []))}
+
+    def learn_from_my_edit(self):
+        import montaj_meu
+        from resolve_timeline import connect_resolve
+        try:
+            text = montaj_meu.run(connect_resolve(), plans_dir())
+        except Exception as e:
+            QMessageBox.warning(self, "Învață din montajul meu", str(e))
+            return
+        self.log(text)
+        QMessageBox.information(self, "Învață din montajul meu", text)
+
     def open_rituals_file(self):
         """Creează (dacă lipsește) și deschide lista cu frazele slujbei, în folderul de date al Variantei 08."""
         film.load_rituals(log=self.log)
@@ -3046,6 +3120,9 @@ class MainWindow(QMainWindow):
                                         model=self.film_model_combo.currentText(),
                                         church_seconds=self.film_church_spin.value() * 60.0,
                                         ceremony=self.film_ceremony_combo.currentData() or "auto",
+                                        music=tuple(self.film_songs), duck_db=float(self.film_duck_spin.value()),
+                                        reactions=self.film_react_check.isChecked(), **self._my_edit_clips(),
+                                        short_dances=self.film_dance_check.isChecked(),
                                         **self._ai_film_hints())
         profile_key = self.film_profile_combo.currentData()
         if profile_key:
@@ -3196,7 +3273,7 @@ class MainWindow(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("Organizare Media Varianta 08")
-    app.setApplicationVersion("8.6.0")
+    app.setApplicationVersion("8.7.0")
     app.setOrganizationName("Organizare Media Varianta 08")
     apply_light_theme(app)
     window = MainWindow()
