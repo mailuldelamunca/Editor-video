@@ -175,5 +175,131 @@ two = [vid("C0001.MP4", "2026-10-24T10:00:00"), vid("C0002.MP4", "2026-10-24T10:
        vid("C0003.MP4", "2026-10-24T10:10:00", xml=False)]
 check("două camere în aceeași serie: nu ghicește", inherit_camera(two) == 0)
 
+# v8.8.0: cronologie și reacții din vecinătate
+def react_at(times, barriers, windows=(20.0, 60.0)):
+    main = media("vorbitor.mp4")
+    others = [media(f"inv{int(x)}.mp4") for x in times]
+    b = rt.TimelinePlan(items=[clip(main, 1000, 0, 30)] + [clip(m, t, 0, 8) for m, t in zip(others, times)])
+    p = rt.TimelinePlan(items=[clip(main, 0, 0, 30)])
+    lf.add_reactions(p, b, [(0.0, 30.0)], [], {m.path: vis() for m in others}, rule=lambda m: (windows, barriers))
+    at = {m.path: t for m, t in zip(others, times)}
+    return sorted(at[i.media.path] for i in p.items if i.media is not main)
+
+
+check("treapta 1: ia vecinul din ±20 s, nu pe cel de la 45 s", react_at([1040, 1075], [])[0] == 1040
+      and 1075 not in react_at([1040, 1041, 1042, 1043, 1044, 1045, 1046, 1047, 1075], []))
+check("treapta 2: până la ±60 s", set(react_at([1075], [])) == {1075})
+check("treapta 3: nimic în fereastră → cadrul rămâne pe vorbitor", react_at([1200, 700], []) == [])
+check("bariera de sub-moment: nu trece în etapa următoare", react_at([1042], [1035]) == [])
+check("ancora audio: același lucru la petrecere", react_at([1040], [1032], (20.0,)) == [])
+rule = film._near_rule({"church": [5], "party": [7]})
+check("regula: biserică 20/60, petrecere 20, restul liber", rule("05_Biserica") == ((20.0, 60.0), [5])
+      and rule("09_Petrecere") == ((20.0,), [7]) and rule("01_Pregatiri_Mireasa") is None)
+check("ancore în transcriere", all(film.ANCHOR_RE.search(film._ascii(x)) for x in
+      ["Invităm nașii pe ringul de dans", "urmează dansul miresei", "vine tortul", "aruncă buchetul", "Dansul nașilor"])
+      and not film.ANCHOR_RE.search(film._ascii("la mulți ani tuturor")))
+
+# v8.8.0: muzică pe momente
+songs = [("a.mp3", 100.0), ("b.mp3", 300.0), ("c.mp3", 50.0), ("d.mp3", 60.0)]
+dur = dict(songs)
+picked, short = lf.pick_songs({"01_Pregatiri": "*", "04_First_Look": "a.mp3", "06_Sedinta": "*", "02_Mire": "*"},
+                              {"01_Pregatiri": 200, "04_First_Look": 40, "06_Sedinta": 100, "02_Mire": 500}, songs, dur)
+used = [p for v in picked.values() for p, _d in v]
+check("automat: fără repetiții, melodia aleasă de mână păstrată", len(used) == len(set(used))
+      and picked["04_First_Look"] == [("a.mp3", 100.0)] and picked["01_Pregatiri"] == [("b.mp3", 300.0)])
+check("melodii înlănțuite, iar lipsa e anunțată", [p for p, _d in picked["06_Sedinta"]] == ["c.mp3", "d.mp3"]
+      and short == ["02_Mire"])
+p = rt.TimelinePlan(items=[clip(media("v.mp4"), 0, 0, 200)], audio_tracks=[])
+n = lf.add_moment_music(p, [(10, 70, [("a.mp3", 100.0)]), (120, 180, [("c.mp3", 50.0), ("d.mp3", 60.0)])],
+                        [(30, 40)], -24.0)
+mu = sorted((i for i in p.items if i.track_key == lf.MUSIC_TRACK), key=lambda i: i.record_sec)
+first = [i for i in mu if i.record_sec < 100]
+check("fiecare moment: doar în intervalul lui, cu fade-in și fade-out", n == len(mu) and first[0].record_sec == 10
+      and first[0].xfade_frames == lf.mb.FADE_OUT_FRAMES and first[-1].fade_out_frames == lf.mb.FADE_OUT_FRAMES
+      and abs(first[-1].record_sec + first[-1].length_sec - 70) < 1e-6 and mu[-1].fade_out_frames > 0
+      and not any(70 < i.record_sec < 120 for i in mu))
+check("ducking -24 dB sub vorbe", min(i.gain_db for i in first) == -24.0 and max(i.gain_db for i in first) == 0.0)
+check("momentele de atmosferă", all(film.ATMOSPHERE_RE.search(x) for x in
+      ["01_Pregatiri_Mireasa", "02_Pregătiri_Mire", "04_First_Look", "06_Sedinta_Foto", "Ședință"])
+      and not film.ATMOSPHERE_RE.search("05_Biserica"))
+
+# v8.8.0: lista de melodii
+import muzica_beats as beats
+
+
+def song(dur, outro=None):
+    bt = [k * 0.5 for k in range(int(dur * 2))]
+    secs = [{"start": 0.0, "end": outro or dur, "label": "drop", "energy": 1.0}]
+    if outro:
+        secs.append({"start": outro, "end": dur, "label": "outro", "energy": 0.2})
+    return {"duration": dur, "bpm": 120.0, "confidence": 0.9, "beats": bt, "downbeats": bt[::4], "sections": secs,
+            "energy": {"hop": 0.5, "values": [1.0] * int(dur * 2)}}
+
+
+mix = beats.combine([("a.mp3", song(200.0)), ("b.mp3", song(30.0)), ("c.mp3", song(180.0, outro=160.0))], 150.0)
+parts = mix["parts"]
+check("ordinea aleasă, durata cerută (cel mult o măsură mai puțin)", [p["path"] for p in parts][:2] == ["a.mp3", "b.mp3"]
+      and 148.0 <= mix["duration"] <= 150.0)
+check("melodia scurtă intră întreagă, restul primește partea ei", mix["song_seconds"][1] == 30.0)
+check("tăieturile sunt pe început de măsură", all(p["src"] % 2.0 == 0 and (p["src"] + p["length"]) % 2.0 == 0
+                                                  for p in parts))
+check("melodia lungă păstrează outro-ul ei", parts[-1]["path"] == "c.mp3" and parts[-1]["src"] == 160.0
+      and abs(parts[-1]["src"] + parts[-1]["length"] - 180.0) < 1e-6)
+check("bucățile sunt lipite, fără goluri", all(abs(a["start"] + a["length"] - b["start"]) < 1e-6
+                                               for a, b in zip(parts, parts[1:])))
+import montaj_beat as mbeat
+plan_m = rt.TimelinePlan(audio_tracks=[])
+mbeat.finish_music(plan_m, [], [], mix["duration"], rt.TimelineOptions(), mix, "a.mp3")
+mus = sorted(plan_m.items, key=lambda i: i.record_sec)
+check("pista Muzica: fișierul și poziția din fiecare bucată", [i.media.filename for i in mus] ==
+      [p["path"] for p in parts] and mus[-1].src_in_sec == 160.0 and all(i.xfade_frames for i in mus[1:]))
+
+# v8.8.0: rețeta de secvențe
+import reteta
+
+
+def sh(start, dur, moment, size):
+    return {"start": start, "dur": dur, "moment": moment, "shot_size": size}
+
+
+ref = {"f1": [sh(0, 10, "getting_ready_bride", "wide"), sh(10, 10, "getting_ready_bride", "close"),
+              sh(20, 10, "getting_ready_groom", "wide"), sh(30, 10, "getting_ready_bride", "medium"),
+              sh(40, 60, "ceremony", "wide")]}
+r = reteta.build(ref, "long", [0.5])
+check("rețeta: ponderi, ordine, alternanță, mărimi", r["sections"]["ceremony"]["share"] == 0.6
+      and list(r["sections"])[-1] == "ceremony" and r["alternation"]["switches"] == 2
+      and r["shots"]["getting_ready_bride"]["next"]["wide"] == {"close": 1.0} and r["voice_share"] == 0.5)
+check("ghidul lizibil", "Mireasă ↔ Mire" in reteta.guide(r) and "Ceremonia" in reteta.guide(r))
+check("numele momentelor din program", [reteta.moment_key(n) for n in
+      ["01_Pregatiri_Mireasa", "02_Pregatiri_Mire", "04_First_Look", "05_Biserica", "06_Sedinta_Foto",
+       "09_Petrecere", "08_Dansul_Miresei", "03_Intampinare"]] == ["getting_ready_bride", "getting_ready_groom",
+      "first_look", "ceremony", "portraits", "reception", "dancing", None])
+w = reteta.weights(r, ["01_Pregatiri_Mireasa", "02_Pregatiri_Mire", "03_Intampinare"],
+                   {"01_Pregatiri_Mireasa": 100.0, "02_Pregatiri_Mire": 100.0, "03_Intampinare": 100.0})
+check("ponderi din rețetă, momentele necunoscute la aceeași scară", w["01_Pregatiri_Mireasa"] == 0.3
+      and w["02_Pregatiri_Mire"] == 0.1 and abs(w["03_Intampinare"] - 0.2) < 1e-9)
+flow = {"share": {}, "next": {"wide": {"close": 1.0}, "close": {"medium": 1.0}, "medium": {"wide": 1.0}}}
+check("tiparul de cadre: larg → detaliu → mediu", reteta.follow_sizes(
+      ["wide", "wide", "medium", "close"], lambda x: x, flow) == ["wide", "close", "medium", "wide"])
+ma, mm = media("a.mp4"), media("m.mp4")
+pl = rt.TimelinePlan(items=[clip(ma, k * 10, k * 10, 10) for k in range(4)] + [clip(mm, 40 + k * 10, k * 10, 10) for k in
+                     range(4)] + [clip(media("amb.wav"), 0, 0, 80, kind="audio")],
+                     moments=[rt.MomentSpan("01_Pregatiri_Mireasa", 0, 40, "Blue"),
+                              rt.MomentSpan("02_Pregatiri_Mire", 40, 40, "Blue")])
+n = reteta.alternate_prep(pl, 20.0)
+vid = [i.media.filename for i in sorted(pl.items, key=lambda i: i.record_sec) if i.kind == "video"]
+aud = [i for i in pl.items if i.kind == "audio"]
+check("Mireasă ↔ Mire întrețesute, sunetul tăiat la hotare", n == 4
+      and vid == ["a.mp4"] * 2 + ["m.mp4"] * 2 + ["a.mp4"] * 2 + ["m.mp4"] * 2
+      and abs(sum(i.length_sec for i in aud) - 80) < 1e-6 and len(aud) == 4)
+check("implicit debifat: fără rețetă în opțiuni", film.FilmOptions().recipe is None
+      and rt.TimelineOptions().highlight_recipe is None)
+
+mom = [rt.MomentSpan(n, a, 10, "Blue") for n, a in (("Mireasa", 0), ("Mire", 10), ("Mireasa", 20), ("Mire", 30),
+                                                    ("First_Look", 40))]
+spans, ch = film._music_spans(mom, {"Mireasa": "a.mp3", "Mire": "*", "First_Look": "*"})
+check("muzică peste blocurile întrețesute: o singură întindere", spans == {"First_Look": (40, 50),
+      "Mireasa + Mire": (0, 40)} and ch["Mireasa + Mire"] == "a.mp3")
+
 print("\nTOTUL OK" if OK else "\nEȘEC")
 sys.exit(0 if OK else 1)

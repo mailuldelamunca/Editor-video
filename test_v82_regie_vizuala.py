@@ -201,10 +201,10 @@ def run():
     fo3 = film.FilmOptions(target_seconds=60.0, min_seconds=10.0, visuals=vis3)
     quiet = film.choose(base3, cl3, [], fo3, motion=film.Motion(md3))
     sc3 = [sc for _x, sc in quiet["scenes"]]
-    g3 = [sh.group for sc in sc3 for sh in sc.shots]
-    order3 = [g for g, _l, _s in rv.RESTAURANT_GROUPS]
-    ok &= check(f"Restaurantul fără vorbire: regie vizuală ({' → '.join(dict.fromkeys(g3))})",
-                len(sc3) == 1 and g3 and [order3.index(g) for g in g3] == sorted(order3.index(g) for g in g3))
+    # v8.8.0: la Restaurant / Petrecere ordinea filmării e strictă (cauză → efect), nu ordinea pe grupuri
+    t3 = [sh.clip.record_sec + sh.window.start - sh.clip.src_in_sec for sc in sc3 for sh in sc.shots]
+    ok &= check(f"Restaurantul fără vorbire: regie vizuală, în ordinea filmării ({len(t3)} cadre)",
+                len(sc3) == 1 and t3 and t3 == sorted(t3))
     v3 = sorted((it for it in base3.items if it.kind == "video"), key=lambda c: c.record_sec)
     talk = [film.Span(v3[1].record_sec + 0.5, v3[1].record_sec + 9.5, "vă mulțumim tuturor că sunteți aici", f3[1].path),
             film.Span(v3[2].record_sec + 0.5, v3[2].record_sec + 6.0, "să ne trăiască mirii", f3[2].path)]

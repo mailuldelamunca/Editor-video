@@ -189,6 +189,9 @@ Filmul are **cât material bun există**: dacă iese sub 25 min, raportul o spun
 - **Reacții J-Cut / L-Cut**: peste slujbă și discursuri imaginea trece pe miri / invitați, iar vocea continuă neîntreruptă.
 - **Vorbirea egalizată**: lavalierele și DJ-ul cu vorbire sunt aduse la −20 LUFS (cel mult +20 dB).
 - **🎵 Muzica de fundal**: una sau mai multe melodii; −24 dB sub vorbe, rămâne jos între vorbe aflate la sub 3 s, oprită în dans / tort / artificii.
+- **🎶 Muzică pe momente** (v8.8.0): alegi folderul cu muzica ta licențiată; la Pregătiri, First Look și Ședința foto pui o melodie anume sau „Alege automat din folder, fără repetiții”. Fiecare moment are fade-in și fade-out proprii, −24 dB sub vorbe.
+- **Rețeta de secvențe** (v8.8.0, debifată implicit): „Aplică rețeta de secvențe Long Film” ia din filmele de referință cât primește fiecare moment, tiparul larg / mediu / detaliu și alternanța Mireasă ↔ Mire. La Highlights, bifa similară schimbă doar cota momentelor (cu muzică). Ghidul lizibil: `Ghid_Filmare_Si_Regie_LongFilm.md`, în folderul de setări al programului.
+- **Ordine și reacții** (v8.8.0): Restaurantul și Petrecerea rămân în ordinea filmării, iar după anunțurile din transcriere (dansul nașilor / miresei, tort, buchet) nimic nu e mutat înaintea lor. La biserică, reacțiile vin din ±20 s, apoi cel mult ±60 s în aceeași parte a slujbei; altfel imaginea rămâne pe vorbitor.
 - Cel mult 3 detalii / decoruri pe moment.
 - Un clip Sony fără fișierul `M01.XML` preia camera și ora de la clipurile vecine din același folder.
 - **Momente de dans scurte** (bifat implicit): cel mult 3,5 min pe moment, planuri de ~5 s peste sunetul continuu din sală / DJ, fără muzică de fundal. Imaginea dansului nu mai e sincronă la cadru cu sunetul.
@@ -203,6 +206,7 @@ Filmul are **cât material bun există**: dacă iese sub 25 min, raportul o spun
 ### 🎵 Highlights pe muzică, stil învățat și Speech-uri (v8.6.0, panoul 03)
 
 - **🎵 Muzica**: tăieturile cad pe beat; „Durata = melodia” face filmul cât melodia. Dacă filmul e mai scurt, muzica are fade-out de 2 s.
+- **Până la 4 melodii** (v8.8.0), în ordinea din listă. Când filmul e mai scurt decât melodiile, fiecare primește o parte egală și se încheie pe început de măsură (cu outro-ul ei, dacă încape).
 - **Toată ziua pe o melodie**: melodia se împarte pe toate momentele zilei (marcajul TOT nu se aplică aici).
 - **Maxim 3 detalii/decoruri pe moment** (bifat implicit): un moment fără oameni nu își repetă decorurile; secundele lui trec la momentele cu acțiune. Clipurile neanalizate trec întâi prin AI-ul local (Ollama). Debifat: fără limită.
 - **🎤 Speech-uri**: alegi frazele din transcrierile de lavalieră / DJ (făcute la generarea Filmului Principal). Fiecare Speech intră în momentul lui.
@@ -455,6 +459,9 @@ The film is **as long as the good material allows**: if it is under 25 min the r
 - **J-Cut / L-Cut reactions** over the ceremony and speeches: the picture moves to the couple or guests while the voice continues.
 - **Speech levelling** of lavalier / DJ pieces to −20 LUFS (+20 dB at most).
 - **Background music**: one or more songs; −24 dB under speech, stays low for gaps under 3 s, off during dance / cake / fireworks.
+- **🎶 Music per moment** (v8.8.0): pick your licensed music folder; for Preparations, First Look and the Photo session choose a song or “automatic from the folder, no repeats”. Each moment has its own fade-in and fade-out, −24 dB under speech.
+- **Sequence recipe** (v8.8.0, off by default): “Aplică rețeta de secvențe Long Film” takes each moment’s share, the wide / medium / close pattern and the bride ↔ groom alternation from your reference films. The Highlights box changes only the moment shares (with music). Readable guide: `Ghid_Filmare_Si_Regie_LongFilm.md` in the program’s settings folder.
+- **Order and reactions** (v8.8.0): Restaurant and Party stay in filming order, and nothing filmed after an announcement (godparents’ / bride’s dance, cake, bouquet) is moved before it. In church, reaction shots come from ±20 s, then at most ±60 s within the same part of the service; otherwise the picture stays on the speaker.
 - At most 3 detail / decor shots per moment.
 - A Sony clip without its `M01.XML` takes the camera and time zone from neighbouring clips in the same folder.
 - **Short dance moments** (on by default): up to 3.5 min per moment, ~5 s shots over continuous room / DJ sound, no background music. Dance picture is no longer frame-synced to the sound.
@@ -469,6 +476,7 @@ The film is **as long as the good material allows**: if it is under 25 min the r
 ### 🎵 Highlights on music, learned style and Speeches (v8.6.0, panel 03)
 
 - **🎵 Music**: cuts fall on the beat; “Durata = melodia” makes the film as long as the song. If the film is shorter, the music fades out over 2 s.
+- **Up to 4 songs** (v8.8.0), in list order. When the film is shorter than the songs, each gets an equal share and ends on the start of a bar (keeping its outro if it fits).
 - **The whole day on one song**: the song is shared among all moments (the TOT mark is ignored here).
 - **Max. 3 detail/decor shots per moment** (on by default): a moment without people does not repeat its decor; its seconds go to moments with action. Clips not yet analyzed go through the local AI (Ollama) first. Unchecked: no limit.
 - **🎤 Speeches**: pick phrases from the lavalier / DJ transcripts (made when the Main Film is generated). Each speech is placed inside its own moment.

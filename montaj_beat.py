@@ -564,13 +564,24 @@ def finish_music(plan, new_items, placed, end: float, options, analysis: dict, m
     import resolve_timeline as rt
     duck_db = float(options.highlight_duck_db)
     segs = duck_segments(placed, end, duck_db)
-    mm = _music_media(music, analysis["duration"])
-    for k, (a, b, g) in enumerate(segs):
-        new_items.append(rt.PlacedClip(media=mm, kind="audio", track_key=MUSIC_TRACK, record_sec=a, src_in_sec=a,
-                                       length_sec=b - a, moment="Muzica", color="Blue", gain_db=g,
-                                       xfade_frames=DUCK_XFADE if k else 0))
+    parts = analysis.get("parts") or [{"path": music, "start": 0.0, "src": 0.0, "length": analysis["duration"],
+                                        "file_duration": analysis["duration"]}]
+    medias = {p["path"]: _music_media(p["path"], p["file_duration"]) for p in parts}
+    k = 0
+    for part in parts:                                  # v8.8.0: mai multe melodii, una după alta
+        stop = segs[-1][1] if part is parts[-1] else part["start"] + part["length"]   # ultima: până la capătul filmului
+        for a, b, g in segs:
+            x, y = max(a, part["start"]), min(b, stop)
+            if y - x < 0.02:
+                continue
+            new_items.append(rt.PlacedClip(media=medias[part["path"]], kind="audio", track_key=MUSIC_TRACK,
+                                           record_sec=x, src_in_sec=part["src"] + x - part["start"], length_sec=y - x,
+                                           moment="Muzica", color="Blue", gain_db=g,
+                                           xfade_frames=DUCK_XFADE if k else 0))
+            k += 1
     # melodia mai lungă decât filmul: fade-out de ~2 s la capătul ei
-    if end < analysis["duration"] - 0.2:
+    cut_short = parts[-1]["src"] + parts[-1]["length"] < parts[-1]["file_duration"] - 0.2
+    if end < analysis["duration"] - 0.2 or cut_short:
         last = max((i for i, it in enumerate(new_items) if it.track_key == MUSIC_TRACK), key=lambda i: new_items[i].record_sec)
         new_items[last] = replace(new_items[last], fade_out_frames=FADE_OUT_FRAMES)
         plan.notes.append("Muzica: fade-out de 2 s la final (filmul e mai scurt decât melodia).")
@@ -672,6 +683,8 @@ def apply_music_to_plan(plan, options, analysis: dict, log=lambda m: None, speec
     placed += [(float(a), float(b)) for a, b in pairs]
     duck_db = float(options.highlight_duck_db)
     finish_music(plan, new_items, placed, end, options, analysis, music)
+    for path, secs in zip(options.highlight_music if analysis.get("parts") else (), analysis.get("song_seconds", ())):
+        plan.notes.append(f"Muzica {os.path.basename(path)}: {secs:.0f} s, încheiată pe început de măsură.")
     segs = duck_segments(placed, end, duck_db)
     plan.music_covered = (grid["cuts"][-1]["start"] + grid["cuts"][-1]["length"]) if grid["cuts"] else 0.0
     on_beat = sum(1 for c in grid["cuts"] if c["on_beat"])

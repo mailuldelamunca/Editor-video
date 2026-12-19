@@ -251,6 +251,77 @@ def find_sections(bar_times: List[float], bar_energy: List[float], duration: flo
     return joined
 
 
+# v8.8.0: până la 4 melodii, în ordinea aleasă, fiecare încheiată pe început de măsură
+MAX_SONGS = 4
+
+
+def _trim(a: dict, slot: float) -> List[tuple]:
+    """Bucățile (din fișier: început, lungime) care încap în `slot` secunde. Tăietura e mereu pe început de măsură; dacă
+    melodia are un outro care încape, el vine mai devreme (corpul până la o măsură, apoi finalul adevărat)."""
+    dur = a["duration"]
+    if slot >= dur - 0.05:
+        return [(0.0, dur)]
+    downs = [d for d in a["downbeats"] if d > 0]
+    outro = next((s for s in reversed(a["sections"]) if s["label"] == "outro"), None)
+    if outro:
+        ob = next((d for d in downs if d >= outro["start"] - 0.05), None)
+        if ob is not None:
+            tail = dur - ob
+            if tail <= slot * 0.5 and tail + 8.0 <= slot:
+                x = max((d for d in downs if d <= slot - tail), default=None)
+                if x is not None and x < ob:
+                    return [(0.0, x), (ob, tail)]
+    x = max((d for d in downs if d <= slot), default=None)
+    return [(0.0, x if x is not None and x >= slot * 0.5 else slot)]
+
+
+def combine(songs: List[tuple], total: Optional[float] = None) -> dict:
+    """[(cale, analiză)] → o singură analiză pe axa filmului, cu `parts` = ce bucată din ce fișier sună și unde.
+    Cu `total`, fiecare melodie primește o parte egală; ce nu folosește una trece la următoarele."""
+    durs = [a["duration"] for _p, a in songs]
+    if total is None or total >= sum(durs):
+        shares = durs
+    else:
+        shares, left, todo = [0.0] * len(durs), float(total), sorted(range(len(durs)), key=lambda i: durs[i])
+        for n, i in enumerate(todo):
+            shares[i] = min(durs[i], left / (len(todo) - n))
+            left -= shares[i]
+    out = {"v": VERSION, "beats": [], "downbeats": [], "sections": [], "parts": []}
+    hop = songs[0][1]["energy"]["hop"]
+    energy, t, goal = [], 0.0, 0.0
+    for (path, a), share in zip(songs, shares):
+        goal += share
+        start_of_song = t
+        for src, length in _trim(a, goal - t):
+            off = t - src
+            length = round(length * 25.0) / 25.0              # îmbinările cad pe cadre (25p)
+            out["parts"].append({"path": path, "start": round(t, 4), "src": round(src, 4),
+                                 "length": round(length, 4), "file_duration": a["duration"]})
+            out["beats"].append(round(t, 4))                  # la fiecare îmbinare se poate tăia
+            out["downbeats"].append(round(t, 4))
+            for key in ("beats", "downbeats"):
+                out[key] += [round(b + off, 4) for b in a[key] if src + 0.05 < b < src + length - 0.05]
+            for s in a["sections"]:
+                x, y = max(s["start"], src), min(s["end"], src + length)
+                if y - x > 0.05:
+                    out["sections"].append({**s, "start": round(x + off, 3), "end": round(y + off, 3)})
+            energy += a["energy"]["values"][int(src / hop):int((src + length) / hop)]
+            t += length
+    lengths = [sum(p["length"] for p in out["parts"] if p["path"] == path) for path, _a in songs]
+    out.update(duration=round(t, 3), energy={"hop": hop, "values": energy},
+               bpm=sorted(a["bpm"] for _p, a in songs)[len(songs) // 2],
+               confidence=min(a["confidence"] for _p, a in songs), song_seconds=lengths)
+    return out
+
+
+def playlist(paths, total: Optional[float] = None, ffmpeg: str = "ffmpeg") -> dict:
+    """Analiza pentru lista de melodii (cel mult 4). O singură melodie care nu trebuie scurtată: ca până acum."""
+    songs = [(p, analyze(p, ffmpeg)) for p in list(paths)[:MAX_SONGS]]
+    if len(songs) == 1 and (not total or total >= songs[0][1]["duration"] - 0.2):
+        return songs[0][1]
+    return combine(songs, total or None)
+
+
 def analyze_audio(y) -> dict:
     """Melodia (mono 22,05 kHz) → beat-uri, măsuri, energie, secțiuni."""
     import numpy as np

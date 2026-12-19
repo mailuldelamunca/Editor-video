@@ -1,5 +1,5 @@
 """
-Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.7.0)
+Aplicație Desktop de Organizare Media pentru Videografi & Fotografi (Varianta 08, v8.8.0)
 - Fișierele rămân pe loc pe disc: nu se copiază și nu se mută nimic; în DaVinci Resolve doar se importă.
 - Momentele (inclusiv „00 MOMENTE WOW”) devin Smart Bins în Resolve, din Keywords puse pe fiecare clip și sunet.
 - Culoarea momentului = Clip Color pe clipuri și sunete; clipurile WOW sunt VERZI (Green).
@@ -21,13 +21,14 @@ from PyQt6.QtWidgets import (
     QGridLayout, QScrollArea, QFrame, QAbstractSpinBox, QLabel, QPushButton, QLineEdit, QFileDialog, QComboBox, QSpinBox,
     QCheckBox, QProgressBar, QTextEdit, QTableWidget, QTableWidgetItem,
     QHeaderView, QGroupBox, QMessageBox, QTabWidget, QTimeEdit, QDoubleSpinBox, QRadioButton,
-    QDialog, QTextBrowser, QDialogButtonBox
+    QDialog, QTextBrowser, QDialogButtonBox, QListWidget
 )
 from PyQt6.QtCore import Qt, QEvent, QThread, pyqtSignal, QTime, QTimer
 from PyQt6.QtGui import QColor, QPixmap, QIcon, QPalette, QShortcut, QKeySequence
 
 from help_text import HELP_RO, HELP_EN
 from app_paths import roaming_dir, local_dir, legacy_store_path_07
+import reteta
 import modul_ai_stele as ai_stele
 import film_principal as film
 import antrenare_stil
@@ -735,6 +736,112 @@ class TimelineThread(QThread):
             self.error.emit(f"{type(e).__name__}: {e}")
 
 
+class MomentMusicDialog(QDialog):
+    """v8.8.0: folderul cu muzică și melodia fiecărui moment de atmosferă din Film Principal."""
+
+    def __init__(self, names, folder, chosen, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Muzică pe momente (Film Principal)")
+        self.setMinimumWidth(560)
+        self.folder = folder
+        layout = QVBoxLayout(self)
+        top = QHBoxLayout()
+        pick = QPushButton("📁 Folder cu muzică …")
+        pick.clicked.connect(self.choose_folder)
+        top.addWidget(pick)
+        self.folder_label = QLabel()
+        top.addWidget(self.folder_label, 1)
+        layout.addLayout(top)
+        grid = QGridLayout()
+        self.combos = {}
+        for row, name in enumerate(names):
+            grid.addWidget(QLabel(name), row, 0)
+            combo = QComboBox()
+            grid.addWidget(combo, row, 1)
+            self.combos[name] = combo
+        layout.addLayout(grid)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.fill(chosen)
+
+    def fill(self, chosen):
+        songs = film.longform.folder_songs(self.folder) if self.folder else []
+        self.folder_label.setText(f"{self.folder} — {len(songs)} melodii" if self.folder else "niciun folder ales")
+        for name, combo in self.combos.items():
+            combo.clear()
+            combo.addItem("fără muzică", "")
+            if songs:
+                combo.addItem("Alege automat din folder, fără repetiții", film.longform.AUTO)
+            for path in songs:
+                combo.addItem(os.path.basename(path), path)
+            combo.setCurrentIndex(max(0, combo.findData(chosen.get(name, ""))))
+
+    def choose_folder(self):
+        folder = QFileDialog.getExistingDirectory(self, "Folderul cu muzică licențiată", self.folder)
+        if folder:
+            self.folder = folder
+            self.fill({name: film.longform.AUTO for name in self.combos})
+
+    def choices(self) -> dict:
+        return {name: combo.currentData() for name, combo in self.combos.items() if combo.currentData()}
+
+
+class PlaylistDialog(QDialog):
+    """v8.8.0: cel mult 4 melodii pentru Highlights, în ordinea exactă din listă."""
+
+    def __init__(self, paths, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Melodiile pentru Highlights (max 4, în ordine)")
+        self.setMinimumWidth(560)
+        layout = QVBoxLayout(self)
+        self.list = QListWidget()
+        layout.addWidget(self.list)
+        row = QHBoxLayout()
+        for text, slot in (("➕ Adaugă …", self.add_songs), ("▲ Mai sus", lambda: self.move_song(-1)),
+                           ("▼ Mai jos", lambda: self.move_song(1)), ("✖ Scoate", self.remove_song)):
+            btn = QPushButton(text)
+            btn.clicked.connect(slot)
+            row.addWidget(btn)
+        layout.addLayout(row)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        self.fill(paths)
+
+    def fill(self, paths, current=0):
+        self._paths = list(paths)[:4]
+        self.list.clear()
+        self.list.addItems([f"{k}. {os.path.basename(p)}" for k, p in enumerate(self._paths, start=1)])
+        self.list.setCurrentRow(min(current, len(self._paths) - 1))
+
+    def paths(self) -> list:
+        return list(self._paths)
+
+    def add_songs(self):
+        picked, _ = QFileDialog.getOpenFileNames(self, "Melodii", "",
+                                                 "Audio (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.aif *.aiff);;Toate (*.*)")
+        new = [p for p in picked if p not in self._paths]
+        if len(self._paths) + len(new) > 4:
+            QMessageBox.information(self, "Muzica", "Cel mult 4 melodii: le-am păstrat pe primele.")
+        self.fill(self._paths + new, len(self._paths))
+
+    def move_song(self, step: int):
+        i = self.list.currentRow()
+        j = i + step
+        if 0 <= i < len(self._paths) and 0 <= j < len(self._paths):
+            paths = list(self._paths)
+            paths[i], paths[j] = paths[j], paths[i]
+            self.fill(paths, j)
+
+    def remove_song(self):
+        i = self.list.currentRow()
+        if 0 <= i < len(self._paths):
+            self.fill(self._paths[:i] + self._paths[i + 1:], i)
+
+
 class SpeechDialog(QDialog):
     """v8.4.0: frazele transcrise (3–15 s) din lavaliere / DJ; le bifezi pe cele care intră în Highlights."""
 
@@ -856,7 +963,7 @@ class MainWindow(QMainWindow):
         help_btn.clicked.connect(self.show_help)
         header_layout.addWidget(help_btn)
         header_layout.addSpacing(10)
-        version_badge = QLabel("MEDIA WORKFLOW  ·  8.7.0")
+        version_badge = QLabel("MEDIA WORKFLOW  ·  8.8.0")
         version_badge.setObjectName("versionBadge")
         header_layout.addWidget(version_badge)
         main_layout.addLayout(header_layout)
@@ -1307,8 +1414,8 @@ class MainWindow(QMainWindow):
         hl_layout.addWidget(self.hl_single_check)
         # v8.4.0: Highlights pe muzică (beat-uri + secțiuni, pe CPU)
         hl_music = QHBoxLayout()
-        self.hl_music_path = ""
-        self.hl_music_btn = QPushButton("🎵 Muzica …")
+        self.hl_music_paths = []
+        self.hl_music_btn = QPushButton("🎵 Muzica (max 4) …")
         self.hl_music_btn.setToolTip("Alege melodia pentru Highlights (rămâne pe disc; în Resolve intră pe pista „Muzica”).\n"
                                      "Programul îi găsește beat-urile, măsurile și secțiunile (intro / build-up / refren / outro) "
                                      "pe procesor, apoi tăie clipurile pe beat.")
@@ -1317,7 +1424,7 @@ class MainWindow(QMainWindow):
         self.hl_music_clear_btn = QPushButton("✖")
         self.hl_music_clear_btn.setMaximumWidth(34)
         self.hl_music_clear_btn.setToolTip("Fără muzică: Highlights ca până acum")
-        self.hl_music_clear_btn.clicked.connect(lambda: self.set_music(""))
+        self.hl_music_clear_btn.clicked.connect(lambda: self.set_music([]))
         hl_music.addWidget(self.hl_music_clear_btn)
         self.hl_music_label = QLabel("fără muzică (Highlights ca până acum)")
         hl_music.addWidget(self.hl_music_label, 1)
@@ -1326,6 +1433,11 @@ class MainWindow(QMainWindow):
         self.hl_music_length_check.setToolTip("Bifat: timeline-ul durează cât melodia, ultimul plan se termină odată cu ea.\n"
                                               "Nebifat: durata din „Durată timeline”.")
         hl_music.addWidget(self.hl_music_length_check)
+        self.hl_recipe_check = QCheckBox("Aplică rețeta de secvențe Highlights")
+        self.hl_recipe_check.setChecked(False)
+        self.hl_recipe_check.setToolTip("Implicit debifat. Bifat (cu muzică): cât primește fiecare moment se ia din "
+                                        "filmele de referință.")
+        hl_music.addWidget(self.hl_recipe_check)
         hl_music.addWidget(QLabel("Muzica sub vorbe:"))
         self.hl_duck_spin = QSpinBox()
         self.hl_duck_spin.setRange(-30, 0)
@@ -1471,6 +1583,12 @@ class MainWindow(QMainWindow):
         film_row2.addWidget(clear_music)
         self.film_music_label = QLabel("fără muzică")
         film_row2.addWidget(self.film_music_label)
+        self.film_music_folder, self.film_moment_music = "", {}
+        self.film_moment_music_btn = QPushButton("🎶 Muzică pe momente …")
+        self.film_moment_music_btn.setToolTip("Melodie separată pentru Pregătiri, First Look și Ședința foto, din "
+                                              "folderul tău cu muzică licențiată.")
+        self.film_moment_music_btn.clicked.connect(self.choose_moment_music)
+        film_row2.addWidget(self.film_moment_music_btn)
         film_row2.addWidget(QLabel("Muzica sub vorbe:"))
         self.film_duck_spin = QSpinBox()
         self.film_duck_spin.setRange(-30, 0)
@@ -1482,6 +1600,11 @@ class MainWindow(QMainWindow):
         film_row2.addWidget(self.film_react_check)
         self.film_dance_check = QCheckBox("Momente de dans scurte (stil Long Form, max 3.5 min)")
         self.film_dance_check.setChecked(True)
+        self.film_recipe_check = QCheckBox("Aplică rețeta de secvențe Long Film")
+        self.film_recipe_check.setChecked(False)
+        self.film_recipe_check.setToolTip("Implicit debifat. Bifat: ponderea momentelor, tiparul larg / mediu / detaliu "
+                                          "și alternanța Mireasă ↔ Mire din filmele de referință.")
+        film_row2.addWidget(self.film_recipe_check)
         self.film_dance_check.setToolTip("Dansul nu mai intră întreg: planuri scurte peste sunetul continuu din sală / DJ, "
                                          "fără muzică de fundal.")
         film_row2.addWidget(self.film_dance_check)
@@ -1601,7 +1724,7 @@ class MainWindow(QMainWindow):
     def show_help(self):
         """Ghidul complet, în română sau engleză."""
         dlg = QDialog(self)
-        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.7.0")
+        dlg.setWindowTitle("Help / Ajutor — Organizare Media 8.8.0")
         dlg.resize(980, 760)
         lay = QVBoxLayout(dlg)
         top = QHBoxLayout()
@@ -2885,14 +3008,15 @@ class MainWindow(QMainWindow):
             best_clip_max_seconds=float(self.bm_clip_max_spin.value()),
             whole_moments=tuple(c.name for c in self.clusters if c.keep_whole and not c.is_drone),
             highlight_single_track=self.hl_single_check.isChecked(),
-            highlight_music=(self.hl_music_path,) if self.hl_music_path else (),
+            highlight_music=tuple(self.hl_music_paths),
+            highlight_recipe=self._recipe("highlights") if self.hl_recipe_check.isChecked() else None,
             highlight_music_length=self.hl_music_length_check.isChecked(),
             highlight_duck_db=float(self.hl_duck_spin.value()),
             highlight_limit_details=self.hl_details_check.isChecked(),
             highlight_speeches=tuple(self.hl_speeches),
             highlight_style=antrenare_stil.highlight_style() if self.hl_style_combo.currentIndex() == 1 else None,
             highlight_camera_sound_off=self.hl_cam_off_check.isChecked(),
-            best_music=(self.hl_music_path,) if self.hl_music_path and self.bm_music_check.isChecked() else (),
+            best_music=tuple(self.hl_music_paths) if self.bm_music_check.isChecked() else (),
             best_music_length=self.hl_music_length_check.isChecked(),
             best_single_track=self.bm_single_check.isChecked(),
         )
@@ -3015,6 +3139,22 @@ class MainWindow(QMainWindow):
         if paths:
             self.set_film_music(paths)
 
+    def _recipe(self, kind: str):
+        """Rețeta de secvențe; dacă nu e încă extrasă, o extrag acum din ce e în cache (fără AI)."""
+        return reteta.load(kind) or reteta.extract(kind, log=self.log)
+
+    def choose_moment_music(self):
+        names = [c.name for c in self.clusters if not c.is_drone and film.ATMOSPHERE_RE.search(c.name)]
+        if not names:
+            QMessageBox.information(self, "Muzică pe momente", "Scanează întâi fișierele. Muzica pe momente se pune la "
+                                    "Pregătiri, First Look și Ședința foto.")
+            return
+        dlg = MomentMusicDialog(names, self.film_music_folder, self.film_moment_music, self)
+        if dlg.exec():
+            self.film_music_folder, self.film_moment_music = dlg.folder, dlg.choices()
+            self.film_moment_music_btn.setText(f"🎶 Muzică pe momente ({len(self.film_moment_music)}) …"
+                                               if self.film_moment_music else "🎶 Muzică pe momente …")
+
     @staticmethod
     def _my_edit_clips():
         import antrenare_stil
@@ -3043,10 +3183,9 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Cuvintele slujbei", f"Fișierul este aici:\n{path}\n\n({e})")
 
     def choose_music(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Melodia pentru Highlights", "",
-                                              "Audio (*.mp3 *.wav *.m4a *.aac *.flac *.ogg *.aif *.aiff);;Toate (*.*)")
-        if path:
-            self.set_music(path)
+        dlg = PlaylistDialog(self.hl_music_paths, self)
+        if dlg.exec():
+            self.set_music(dlg.paths())
 
     def choose_speeches(self):
         import montaj_beat
@@ -3086,29 +3225,29 @@ class MainWindow(QMainWindow):
             self.hl_speeches = tuple(dlg.picked())
             self.hl_speech_btn.setText(f"🎤 Speech-uri ({len(self.hl_speeches)}) …" if self.hl_speeches else "🎤 Speech-uri …")
 
-    def set_music(self, path: str):
-        """Alege / scoate melodia; analiza (beat-uri, măsuri, secțiuni) rulează pe procesor, ~1 s, cu cache."""
-        self.hl_music_path = ""
-        if not path:
+    def set_music(self, paths):
+        """Melodiile, în ordine (cel mult 4); analiza (beat-uri, măsuri, secțiuni) rulează pe procesor, cu cache."""
+        self.hl_music_paths = []
+        if not paths:
             self.hl_music_label.setText("fără muzică (Highlights ca până acum)")
             return
         import muzica_beats
-        import montaj_beat
+        lines = []
         try:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-            a = muzica_beats.analyze(path, FFMPEG_BIN)
+            for k, path in enumerate(list(paths)[:muzica_beats.MAX_SONGS], start=1):
+                a = muzica_beats.analyze(path, FFMPEG_BIN)
+                clear = muzica_beats.beat_confident(a)
+                lines.append(f"{k}. {os.path.basename(path)} — {int(a['duration'] // 60)}:{int(a['duration'] % 60):02d}, "
+                             f"{a['bpm']:.0f} BPM, " + ("beat clar" if clear else "⚠ fără beat clar"))
+                self.hl_music_paths.append(path)
+                self.log(f"🎵 Melodia {k}: {a['bpm']:.0f} BPM, încredere {a['confidence']:.2f}, {len(a['beats'])} beat-uri, "
+                         f"{len(a['downbeats'])} măsuri, {len(a['sections'])} secțiuni.")
         except Exception as e:
-            self.hl_music_label.setText(f"⚠ nu pot analiza melodia: {e}")
-            return
+            lines.append(f"⚠ nu pot analiza melodia: {e}")
         finally:
             QApplication.restoreOverrideCursor()
-        self.hl_music_path = path
-        clear = muzica_beats.beat_confident(a)
-        secs = " · ".join(f"{s['label']} {int(s['start'] // 60)}:{int(s['start'] % 60):02d}" for s in a["sections"])
-        self.hl_music_label.setText(f"{os.path.basename(path)} — {int(a['duration'] // 60)}:{int(a['duration'] % 60):02d}, {a['bpm']:.0f} BPM, "
-                                    + ("beat clar" if clear else "⚠ fără beat clar (tăieturi pe secțiuni)") + f"\n{secs}")
-        self.log(f"🎵 Melodia: {a['bpm']:.0f} BPM, încredere {a['confidence']:.2f}, {len(a['beats'])} beat-uri, "
-                 f"{len(a['downbeats'])} măsuri, {len(a['sections'])} secțiuni.")
+        self.hl_music_label.setText("\n".join(lines))
 
     def start_film_principal(self):
         if not self.clusters:
@@ -3127,6 +3266,9 @@ class MainWindow(QMainWindow):
                                         music=tuple(self.film_songs), duck_db=float(self.film_duck_spin.value()),
                                         reactions=self.film_react_check.isChecked(), **self._my_edit_clips(),
                                         short_dances=self.film_dance_check.isChecked(),
+                                        recipe=self._recipe("long") if self.film_recipe_check.isChecked() else None,
+                                        music_folder=self.film_music_folder,
+                                        moment_music=tuple(self.film_moment_music.items()),
                                         **self._ai_film_hints())
         profile_key = self.film_profile_combo.currentData()
         if profile_key:
@@ -3277,7 +3419,7 @@ class MainWindow(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("Organizare Media Varianta 08")
-    app.setApplicationVersion("8.7.0")
+    app.setApplicationVersion("8.8.0")
     app.setOrganizationName("Organizare Media Varianta 08")
     apply_light_theme(app)
     window = MainWindow()

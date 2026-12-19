@@ -123,6 +123,34 @@ class _Pool:
             if it.kind == "video":
                 self.used.setdefault(_norm(it.media.path), []).append((it.src_in_sec, it.src_in_sec + it.length_sec))
 
+    def take_near(self, moment: str, base_t: float, spoken: Interval, length: float, avoid_path: str,
+                  windows: Sequence[float], barriers: Sequence[float]):
+        """v8.8.0: reacție doar din vecinătate. `spoken` = clipul vorbit pe axa mare, `windows` = treptele (± secunde),
+        `barriers` = hotarele de sub-moment / anunțurile peste care nu se trece. None → rămâne cadrul pe vorbitor."""
+        seg_lo = max((b for b in barriers if b <= base_t), default=float("-inf"))
+        seg_hi = min((b for b in barriers if b > base_t), default=float("inf"))
+        for w in windows:
+            found = []
+            for c in self.clips:
+                if c.moment != moment or _norm(c.media.path) == _norm(avoid_path):
+                    continue
+                offset = c.record_sec - c.src_in_sec              # secunda din fișier + offset = axa mare
+                lo = max(c.src_in_sec, spoken[0] - w - offset, seg_lo - offset)
+                hi = min(c.src_in_sec + c.length_sec, spoken[1] + w - offset, seg_hi - offset)
+                busy = self.used.get(_norm(c.media.path), [])
+                starts = [min(max(base_t - offset, lo), hi - length), lo] + [b for _a, b in busy]
+                for x in starts:
+                    if x >= lo - EPS and x + length <= hi + EPS and all(x + length <= a or x >= b for a, b in busy):
+                        v = self.visuals[c.media.path]
+                        talking = any(a < x + offset + length and b > x + offset for a, b in self.base_speech)
+                        found.append(((talking, not getattr(v, "emotional", False), abs(x + offset - base_t)), c, x))
+                        break
+            if found:
+                _key, c, x = min(found, key=lambda t: t[0])
+                self.used.setdefault(_norm(c.media.path), []).append((x, x + length))
+                return c, x
+        return None
+
     def take(self, moment: str, near: float, length: float, avoid_path: str):
         def rank(c):
             v = self.visuals[c.media.path]
@@ -142,7 +170,7 @@ class _Pool:
 
 
 def add_reactions(plan, base, speech: Sequence[Interval], base_speech: Sequence[Interval], visuals: Optional[dict],
-                  hold: float = 5.0) -> Dict[str, int]:
+                  hold: float = 5.0, rule: Optional[Callable] = None) -> Dict[str, int]:
     """Taie imaginea planurilor lungi cu vorbire și pune reacții în ferestrele J / L și din interior. Modifică
     `plan.items`; sunetul nu se atinge."""
     counts = {"J-Cut": 0, "L-Cut": 0, "reacție": 0}
@@ -150,6 +178,7 @@ def add_reactions(plan, base, speech: Sequence[Interval], base_speech: Sequence[
         return counts
     pool = _Pool(base, plan, visuals, base_speech)
     moment_of = {_norm(it.media.path): it.moment for it in base.items if it.kind == "video"}
+    offset_of = {_norm(it.media.path): it.record_sec - it.src_in_sec for it in base.items if it.kind == "video"}
     out = []
     for it in sorted(plan.items, key=lambda i: (i.record_sec, i.kind != "video")):
         if it.kind != "video" or it.track_index != 1 or not it.enabled or it.speed != 1.0 \
@@ -159,7 +188,13 @@ def add_reactions(plan, base, speech: Sequence[Interval], base_speech: Sequence[
         s, e = it.record_sec, it.record_sec + it.length_sec
         cursor = s
         for a, b, kind in _windows(s, e, speech, hold):
-            got = pool.take(moment_of.get(_norm(it.media.path), it.moment), it.record_sec, b - a, it.media.path)
+            moment = moment_of.get(_norm(it.media.path), it.moment)
+            strict = rule(moment) if rule else None           # (trepte, bariere) pentru Biserică / petrecere
+            if strict is None:
+                got = pool.take(moment, it.record_sec, b - a, it.media.path)
+            else:
+                at = offset_of.get(_norm(it.media.path), 0.0) + it.src_in_sec
+                got = pool.take_near(moment, at + (a - s), (at, at + it.length_sec), b - a, it.media.path, *strict)
             if got is None:
                 continue
             clip, src = got
@@ -243,6 +278,78 @@ def add_music(plan, songs: Sequence[Tuple[str, float]], segments: Sequence[Tuple
         last = plan.items[-1]
         plan.items[-1] = replace(last, fade_out_frames=mb.FADE_OUT_FRAMES)
     return n
+
+
+# v8.8.0: muzică pe momentele de atmosferă
+AUDIO_EXT = (".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg")
+AUTO = "*"             # „alege automat din folder, fără repetiții”
+
+
+def folder_songs(folder: str) -> List[str]:
+    try:
+        names = sorted(os.listdir(folder), key=str.lower)
+    except OSError:
+        return []
+    return [os.path.join(folder, n) for n in names if n.lower().endswith(AUDIO_EXT)]
+
+
+def pick_songs(choices: Dict[str, str], lengths: Dict[str, float], songs: Sequence[Tuple[str, float]],
+               durations: Dict[str, float]) -> Tuple[Dict[str, list], List[str]]:
+    """{moment: [(cale, durată)]} pentru momentele din film. `choices`: moment → cale sau AUTO. Cele automate iau din
+    folder melodii nefolosite (se înlănțuie până acoperă momentul). Întoarce și momentele rămase fără muzică destulă."""
+    taken = {_norm(p) for p in choices.values() if p and p != AUTO}
+    free = [(p, d) for p, d in songs if _norm(p) not in taken and d > 1.0]
+    out, short = {}, []
+    for moment, choice in choices.items():
+        need = lengths.get(moment, 0.0)
+        if need <= 1.0 or not choice:
+            continue
+        if choice != AUTO:
+            got = [(choice, durations[choice])] if durations.get(choice, 0) > 1.0 else []
+        else:
+            got, have = [], 0.0
+            while free and have < need - 1.0:
+                # prima care acoperă singură restul; altfel prima din listă
+                k = next((i for i, (_p, d) in enumerate(free) if d >= need - have), 0)
+                got.append(free.pop(k))
+                have += got[-1][1]
+        if got:
+            out[moment] = got
+        if sum(d for _p, d in got) < need - 1.0:
+            short.append(moment)
+    return out, short
+
+
+def add_moment_music(plan, spans: Sequence[Tuple[float, float, list]], speech: Sequence[Interval],
+                     duck_db: float) -> int:
+    """Fiecare moment (început, sfârșit, melodii) cu fade-in și fade-out proprii și ducking sub vorbe."""
+    if MUSIC_TRACK not in plan.audio_tracks:
+        if not spans:
+            return 0
+        plan.audio_tracks.append(MUSIC_TRACK)
+    index = plan.audio_tracks.index(MUSIC_TRACK) + 1
+    levels = music_segments(speech, [], max([plan.total_seconds] + [end for _s, end, _m in spans]), duck_db)
+    total_n = 0
+    for start, end, songs in spans:
+        pieces, t = [], start
+        for path, dur in songs:
+            if t >= end - 0.2:
+                break
+            media = mb._music_media(path, dur)
+            stop = min(end, t + dur)
+            for a, b, g in levels:
+                x, y = max(a, t), min(b, stop)
+                if y - x >= 0.2:
+                    pieces.append(rt.PlacedClip(media=media, kind="audio", track_key=MUSIC_TRACK, track_index=index,
+                                                record_sec=x, src_in_sec=x - t, length_sec=y - x, moment="Muzica",
+                                                color="Blue", gain_db=g,
+                                                xfade_frames=mb.DUCK_XFADE if pieces else mb.FADE_OUT_FRAMES))
+            t = stop
+        if pieces:
+            pieces[-1] = replace(pieces[-1], fade_out_frames=mb.FADE_OUT_FRAMES)
+            plan.items += pieces
+            total_n += len(pieces)
+    return total_n
 
 
 # ---------------------------------------------------------------------------

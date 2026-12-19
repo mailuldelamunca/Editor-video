@@ -1064,3 +1064,16 @@ Ultimul task: v8.2.0 încheiat în cod + EXE / installer + planul antrenării.
 - Lot respins de AppendToTimeline: clipurile se pun pe rând; ce nu intră apare în avertismente.
 - Verificat în Resolve pe `TEST_Film_v87` (`..._124943`, 679 fișiere, cu `09_Petrecere` 22:00 adăugat doar în test): 26,8 min, biserică 9,4, dans 3,5, petrecere 7,0; V1 fără goluri. 1 bucată de lavalieră 02 nepusă de Resolve (la 631 s), necercetată.
 - Netestat: „Învață din montajul meu” pe un timeline chiar editat de utilizator.
+
+## 2026-12-19 — v8.8.0 — Claude Code
+- Tag de siguranță `v8.7-stabil` pe 5839f0c (urcat).
+- Petrecere / Restaurant: ordine strictă; `ANCHOR_RE` + `take_near` (reacții doar din vecinătate, fără să treacă de anunțuri).
+- Biserică: reacții ±20 s → ±60 s în același sub-moment (`church_barriers`), altfel cadrul rămâne pe vorbitor.
+- Film: muzică pe momente (`MomentMusicDialog`, `pick_songs`, `add_moment_music`).
+- Highlights: max 4 melodii (`PlaylistDialog`, `muzica_beats.playlist/combine`), tăiate pe măsură / outro.
+- Rețetă de secvențe (`reteta.py`, bife debifate implicit); rețetele și ghidul stau în roaming, nu în git.
+- Verificat în `TEST_Film_v87`: fără rețetă `..._135820` (26,8 min), cu rețetă `..._reteta` (27,1 min); biserica 93 planuri în ordine, 29 reacții sub 60 s; petrecerea fără întoarceri în timp.
+- Neverificat în Resolve: lista de 4 melodii, rețeta Highlights, muzica pe moment peste blocurile întrețesute; nicio ancoră audio găsită pe această nuntă.
+- Release: EXE + installer 8.8.0, ghid PDF 8.8.0.
+- Urmează (cerut de utilizator): regulile din cursul de montaj, ca bifă separată debifată.
+- Ultimul task: release v8.8.0 (build, commit, push).

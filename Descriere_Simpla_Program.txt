@@ -1,5 +1,5 @@
 ORGANIZARE MEDIA — DESCRIERE SIMPLĂ A PROGRAMULUI
-Versiunea 8.7.0 (Varianta 08)
+Versiunea 8.8.0 (Varianta 08)
 
 (English version below.)
 
@@ -218,6 +218,17 @@ tine în Media Pool (nu schimbă nimic în Resolve). Butoanele 2 și 3
 le citesc și singure și nu le acoperă; un clip ales în tab-ul 03
 rămâne cum l-ai ales acolo. Culorile automate ale momentelor nu mai
 folosesc Blue, Yellow și Pink. Alegerile se țin minte pe folder.
+
+NOU ÎN 8.8.0: ORDINE, MUZICĂ PE MOMENTE, 4 MELODII, REȚETĂ
+----------------------------------------------------------
+- Restaurant și Petrecere rămân în ordinea filmării; nimic nu trece
+  înaintea unui anunț (dansul nașilor / miresei, tort, buchet).
+- Biserica: reacții doar din ±20 s, apoi ±60 s în aceeași parte a
+  slujbei; altfel imaginea rămâne pe vorbitor.
+- Film Principal: muzică aleasă pe moment din folderul tău.
+- Highlights: până la 4 melodii în ordine, tăiate pe măsură.
+- Rețeta de secvențe din filmele de referință: două bife, debifate
+  implicit.
 
 NOU ÎN 8.0.0: DRONA ÎN HIGHLIGHTS ȘI BEST MOMENT
 -----------------------------------------------
@@ -557,6 +568,17 @@ nothing in Resolve). Buttons 2 and 3 read them by themselves and
 do not paint over them; a clip set in tab 03 stays as set there.
 Automatic moment colors no longer use Blue, Yellow and Pink.
 Choices are remembered per folder.
+
+NEW IN 8.8.0: ORDER, MUSIC PER MOMENT, 4 SONGS, RECIPE
+------------------------------------------------------
+- Restaurant and Party stay in filming order; nothing moves before
+  an announcement (godparents' / bride's dance, cake, bouquet).
+- Church: reactions only from ±20 s, then ±60 s within the same part
+  of the service; otherwise the picture stays on the speaker.
+- Main Film: music chosen per moment from your folder.
+- Highlights: up to 4 songs in order, cut on the bar.
+- Sequence recipe from your reference films: two boxes, off by
+  default.
 
 NEW IN 8.0.0: DRONE IN HIGHLIGHTS AND BEST MOMENT
 ------------------------------------------------

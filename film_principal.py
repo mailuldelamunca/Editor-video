@@ -33,6 +33,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from media_organizer import MomentCluster, stars_of, ROLE_BODY, FFPROBE_BIN
 from resolve_timeline import TimelinePlan, PlacedClip, MomentSpan, TimelineError, TimelineCancelled, FFMPEG_BIN
 import film_longform as longform
+import reteta
 from app_paths import local_dir, roaming_dir
 
 SPEECH_CATEGORIES = ("Lavaliere", "Recorder_DJ")          # ambientalul nu se transcrie (cererea utilizatorului)
@@ -41,6 +42,11 @@ KEY_MOMENT_RE = re.compile(r"dans|dance|vals|waltz|tort|cake|artific|firework|bu
 DANCE_RE = re.compile(r"dans|dance|vals|waltz", re.I)
 # petrecerea: primește o parte garantată din film (`restaurant_seconds`), dacă există atâta material
 PARTY_RE = re.compile(r"restaurant|petrecere|recep|discurs|toast", re.I)
+ATMOSPHERE_RE = re.compile(r"preg[aă]tiri|first.?look|[sș]edin[tțţ]", re.I)    # v8.8.0: momente cu muzica lor
+# anunțurile de la petrecere: nimic filmat după ele nu apare înaintea lor (fără diacritice)
+ANCHOR_RE = re.compile(r"dansul (nasilor|miresei|mirilor)|invit\w* (pe )?nasii|\btort|\bbuchet")
+CHURCH_WINDOWS = (20.0, 60.0)             # reacții la biserică: ±20 s, apoi cel mult ±60 s în același sub-moment
+PARTY_WINDOWS = (20.0,)
 # cuvinte care fac un bloc vorbit mai important (jurăminte, toasturi, mulțumiri)
 KEYWORDS = ("da", "jur", "promit", "te iubesc", "vă iubim", "sănătate", "noroc", "mulțumim", "mulțumesc", "felicit",
             "casă de piatră", "să trăiască", "trăiască", "amin", "binecuvânt", "cununi", "inel", "verigh", "toast")
@@ -101,6 +107,9 @@ class FilmOptions:
     equalize: bool = True                 # lavalierele / DJ-ul cu vorbire la −20 LUFS (AudioVolume)
     music: Tuple[str, ...] = ()           # muzica de fundal (una sau mai multe melodii); gol = fără
     duck_db: float = -24.0                # muzica sub vorbe
+    recipe: Optional[dict] = None         # v8.8.0: rețeta de secvențe Long Film (bifă, implicit fără)
+    music_folder: str = ""                # v8.8.0: folderul cu muzica licențiată
+    moment_music: Tuple[Tuple[str, str], ...] = ()   # (moment de atmosferă, melodie sau "*" = automat din folder)
     avoid: Tuple[str, ...] = ()           # clipuri scoase de tine din montajele corectate
     prefer: Tuple[str, ...] = ()          # clipuri urcate / adăugate de tine
     short_dances: bool = True             # momentele de dans montate scurt (stil Long Form)
@@ -665,6 +674,24 @@ def _clock(sec: float) -> str:
     return f"{h:02d}:{rem // 60:02d}:{rem % 60:02d}"
 
 
+def church_barriers(spans: List[Span], cover: List[Tuple[float, float]], ceremony: str, rituals: dict) -> List[float]:
+    """Hotarele sub-momentelor slujbei pe axa mare (începutul fiecărui pas găsit în transcriere și al ieșirii)."""
+    lo, hi = cover[0][0], cover[-1][1]
+    here = [s for s in spans if lo - 60 <= s.start <= hi + 60]
+    if ceremony not in ("ortodoxa", "catolica"):
+        ceremony, _sure = guess_ceremony(here, rituals)
+    steps = (rituals.get(ceremony) or DEFAULT_RITUALS[ceremony]).get("pasi", [])
+    found = find_ritual(here, steps)
+    out = []
+    for st in steps:
+        secs = float(st.get("secunde", 30))
+        if st.get("final"):
+            out.append(max(lo, hi - secs))
+        elif st["cheie"] in found:
+            out.append(found[st["cheie"]][0] - 0.25 * secs)
+    return sorted(out)
+
+
 def church_intervals(spans: List[Span], cover: List[Tuple[float, float]], budget: float, ceremony: str,
                      rituals: dict, blocks: List[Tuple[float, float, List[Span]]], videos: List[PlacedClip]):
     """Cele `budget` secunde ale bisericii: întâi momentele obligatorii ale slujbei, apoi celelalte în ordine, apoi
@@ -1086,6 +1113,7 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
     dance_total = sum(ln for _m, shots, _s, _e in dances for _c, _x, ln in shots)
     church = [m for m in order if is_church(m) and m not in key_names and m not in dance_names]
     church_kept: List[Tuple[float, float]] = []
+    barriers: List[float] = []
     if church:
         c_cover = union([x for m in church for x in avail[m]])
         budget = min(options.church_seconds, total(c_cover), options.target_seconds - total(required) - dance_total)
@@ -1095,6 +1123,7 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
             rituals = load_rituals(options.rituals_path, log)
             church_kept, c_notes = church_intervals(spans, c_cover, budget, options.ceremony, rituals, blocks, videos)
             notes += c_notes
+            barriers = church_barriers(spans, c_cover, options.ceremony, rituals)
     else:
         notes.append("Nu am găsit momentul bisericii după nume (biserică / cununie / slujbă / ceremonie): "
                      "toate momentele se împart la fel.")
@@ -1111,6 +1140,10 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
             by_moment[m] = clips
             avail[m] = subtract(union([(v.record_sec, v.record_sec + v.length_sec) for v in clips]), required)
     others = [m for m in others if total(avail[m]) >= 1.0]
+    anchors = sorted(s.start for s in spans if ANCHOR_RE.search(_ascii(s.text)))
+    if anchors and any(PARTY_RE.search(m) for m in others):
+        notes.append(f"Petrecere: {len(anchors)} anunțuri găsite în transcriere (dansuri, tort, buchet); niciun cadru "
+                     "nu trece de ele.")
     if n_props:
         notes.append(f"Detalii / decoruri: cel mult {options.max_props} pe moment ({n_props} clipuri lăsate deoparte).")
     dup_notes: List[str] = []
@@ -1134,8 +1167,10 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
     rest_names = [m for m in others if m not in party]
 
     def split(share_: float) -> Dict[str, float]:
-        got = _water_fill(max(0.0, left - reserved), {m: share_ * filmed[m] for m in rest_names},
-                          {m: filmed[m] for m in rest_names})
+        how = {m: filmed[m] for m in rest_names}
+        if options.recipe:
+            how = reteta.weights(options.recipe, rest_names, how)
+        got = _water_fill(max(0.0, left - reserved), {m: share_ * filmed[m] for m in rest_names}, how)
         return {**got, **party}
     for m, s in party.items():
         notes.append(f"Petrecere: {m} primește {s / 60:.1f} min (din {filmed[m] / 60:.1f} min filmate).")
@@ -1177,7 +1212,9 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
             sc = rv.scene_plan(m, clips, options.visuals, curves, need, motion.thumbs, _corr, stars_of,
                                min_shot=options.calm_min_shot, max_shot=options.scene_max_shot,
                                corrections=corrections, max_props=options.max_props,
-                               timeline_fps=options.timeline_fps)
+                               timeline_fps=options.timeline_fps, size_flow=_size_flow(options.recipe, m))
+            if PARTY_RE.search(m):               # petrecerea rămâne în ordinea strictă a filmării
+                sc.shots.sort(key=lambda sh: sh.clip.record_sec + sh.window.start - sh.clip.src_in_sec)
             on_tl = sum(sh.tl_len for sh in sc.shots)
             # petrecerea filmată mult: regia vizuală dă un cadru pe compoziție și nu umple bugetul → montaj pe bucăți
             party_fill = m in party and on_tl < 0.6 * need
@@ -1247,7 +1284,8 @@ def choose(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span],
     for n in notes:
         log(n)
     return {"kept": kept, "slow": sorted(slow, key=lambda p: p.x), "links": links, "yellow": yellow, "notes": notes,
-            "scenes": sorted(scenes, key=lambda s: s[0]), "dances": dances}
+            "scenes": sorted(scenes, key=lambda s: s[0]), "dances": dances,
+            "barriers": {"church": barriers, "party": anchors}}
 
 
 def choose_intervals(base: TimelinePlan, clusters: List[MomentCluster], spans: List[Span], options: FilmOptions,
@@ -1479,7 +1517,12 @@ def _build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcri
     plan.items = _merge_contiguous(plan.items)
     n_xfade = _add_crossfades(plan.items, options.xfade_frames)
     plan.total_seconds = cursor
-    _long_form(plan, base, spans, options, notes, log)
+    if options.recipe:
+        n_blocks = reteta.alternate_prep(plan, float(options.recipe.get("alternation", {}).get("block_seconds") or 0))
+        notes.append("Rețeta Long Film aplicată: ponderile momentelor și tiparul de cadre"
+                     + (f"; Mireasă ↔ Mire întrețesute în {n_blocks} blocuri." if n_blocks else "."))
+        log(notes[-1])
+    _long_form(plan, base, spans, options, notes, log, ch.get("barriers") or {})
     n_v = sum(1 for it in plan.items if it.kind == "video")
     cams_used = sorted({v.track_key for v in videos})
     if len(cams_used) == 1:
@@ -1519,13 +1562,29 @@ def _build_film_plan(base: TimelinePlan, clusters: List[MomentCluster], transcri
     return plan
 
 
+def _size_flow(recipe: Optional[dict], moment: str) -> Optional[dict]:
+    key = reteta.moment_key(moment) if recipe else None
+    return (recipe.get("shots") or {}).get(key) if key else None
+
+
+def _near_rule(barriers: dict) -> Callable[[str], Optional[tuple]]:
+    """v8.8.0: la biserică și petrecere reacțiile vin doar din vecinătate; în celelalte momente, ca înainte."""
+    def rule(moment: str) -> Optional[tuple]:
+        if is_church(moment):
+            return CHURCH_WINDOWS, barriers.get("church", [])
+        if PARTY_RE.search(moment):
+            return PARTY_WINDOWS, barriers.get("party", [])
+        return None
+    return rule
+
+
 def _long_form(plan: TimelinePlan, base: TimelinePlan, spans: List[Span], options: FilmOptions, notes: List[str],
-               log: Callable[[str], None]) -> None:
+               log: Callable[[str], None], barriers: Optional[dict] = None) -> None:
     """v8.7.0: reacții J / L, egalizarea vorbirii și muzica de fundal, pe planul gata montat."""
     speech = longform.film_speech(plan, base, spans)
     if options.reactions:
         got = longform.add_reactions(plan, base, speech, [(s.start, s.end) for s in spans], options.visuals,
-                                     hold=max(4.0, min(7.0, options.shot_max)))
+                                     hold=max(4.0, min(7.0, options.shot_max)), rule=_near_rule(barriers or {}))
         if any(got.values()):
             notes.append(f"Reacții peste vorbire: {got['J-Cut']} J-Cut, {got['L-Cut']} L-Cut, {got['reacție']} în "
                          "interior (doar imaginea se schimbă; sunetul merge neîntrerupt).")
@@ -1540,6 +1599,9 @@ def _long_form(plan: TimelinePlan, base: TimelinePlan, spans: List[Span], option
             log(notes[-1])
         if missing:
             plan.warnings.append(f"Vorbire: {missing} bucăți fără nivel măsurat; volumul lor a rămas neschimbat.")
+    own: List[Tuple[float, float]] = []          # v8.8.0: momentele cu muzica lor (cea de fundal le ocolește)
+    if options.moment_music:
+        own = _moment_music(plan, options, speech, notes, log)
     if options.music:
         import muzica_beats
         songs = []
@@ -1549,11 +1611,66 @@ def _long_form(plan: TimelinePlan, base: TimelinePlan, spans: List[Span], option
             except Exception as e:
                 plan.warnings.append(f"Muzica „{os.path.basename(path)}” nu se poate citi: {e}")
         quiet = [(m.record_sec, m.record_sec + m.length_sec) for m in plan.moments if KEY_MOMENT_RE.search(m.name)]
+        quiet += own
         n = longform.add_music(plan, songs, longform.music_segments(speech, quiet, plan.total_seconds, options.duck_db))
         if n:
             notes.append(f"Muzică de fundal: {n} segmente, {options.duck_db:.0f} dB sub vorbe (pauze sub 3 s: rămâne "
                          "jos), oprită în dans / tort / artificii.")
             log(notes[-1])
+
+
+def _music_spans(moments, choices: Dict[str, str]) -> Tuple[Dict[str, Tuple[float, float]], Dict[str, str]]:
+    """{moment: (început, sfârșit)} pentru momentele cu muzică. Momentele întrețesute de rețetă (același nume în mai
+    multe blocuri) primesc o singură întindere comună, cu muzica primului dintre ele ales: fără fade la fiecare bloc."""
+    ordered = sorted((m for m in moments), key=lambda m: m.record_sec)
+    names = [m.name for m in ordered]
+    woven = {n for n in names if names.count(n) > 1}
+    runs: List[list] = []                                   # [nume, început, sfârșit] pentru blocurile întrețesute
+    spans: Dict[str, Tuple[float, float]] = {}
+    for m in ordered:
+        a, b = m.record_sec, m.record_sec + m.length_sec
+        if m.name not in woven:
+            if m.name in choices:
+                spans[m.name] = (a, b)
+        elif runs and abs(runs[-1][2] - a) < 0.1:
+            runs[-1][0].append(m.name)
+            runs[-1][2] = b
+        else:
+            runs.append([[m.name], a, b])
+    out = {n: c for n, c in choices.items() if n not in woven}
+    for parts, a, b in runs:
+        chosen = [n for n in dict.fromkeys(parts) if choices.get(n)]
+        if chosen:
+            label = " + ".join(dict.fromkeys(parts))
+            spans[label] = (a, b)
+            out[label] = choices[chosen[0]]
+    return spans, out
+
+
+def _moment_music(plan: TimelinePlan, options: FilmOptions, speech, notes: List[str],
+                  log: Callable[[str], None]) -> List[Tuple[float, float]]:
+    """v8.8.0: melodia fiecărui moment de atmosferă. Întoarce intervalele care au primit muzică."""
+    import muzica_beats
+    choices = dict(options.moment_music)
+    spans, choices = _music_spans(plan.moments, choices)
+    paths = longform.folder_songs(options.music_folder) if options.music_folder else []
+    paths += [p for p in choices.values() if p != longform.AUTO and p not in paths]
+    durations: Dict[str, float] = {}
+    for path in paths:
+        try:
+            durations[path] = float(muzica_beats.analyze(path)["duration"])
+        except Exception as e:
+            plan.warnings.append(f"Muzica „{os.path.basename(path)}” nu se poate citi: {e}")
+    picked, short = longform.pick_songs(choices, {m: b - a for m, (a, b) in spans.items()},
+                                        list(durations.items()), durations)
+    order = sorted(picked, key=lambda m: spans[m][0])
+    longform.add_moment_music(plan, [(*spans[m], picked[m]) for m in order], speech, options.duck_db)
+    for m in order:
+        notes.append(f"Muzică {m}: " + ", ".join(os.path.basename(p) for p, _d in picked[m]))
+        log(notes[-1])
+    if short:
+        plan.warnings.append("Muzică lipsă sau prea puțină (fără repetiții) pentru: " + ", ".join(short))
+    return [spans[m] for m in order]
 
 
 def _add_crossfades(items: List[PlacedClip], frames: int) -> int:

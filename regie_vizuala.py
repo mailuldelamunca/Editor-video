@@ -542,7 +542,8 @@ def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dic
                timeline_fps: float = 25.0, min_quality: int = 4, dup_threshold: float = 0.92,
                groups=None, max_shot: float = 6.0, drop_below: int = 3,
                corrections: Optional[Dict[str, dict]] = None, max_props: int = 4,
-               jump_threshold: float = 0.85, people_per_size: int = 6, people_cap: int = 12) -> ScenePlan:
+               jump_threshold: float = 0.85, people_per_size: int = 6, people_cap: int = 12,
+               size_flow: Optional[dict] = None) -> ScenePlan:
     """Planul unei scene fără vorbire: cadrele pe grupuri (sau povestea în ordinea filmării), în fiecare subiect
     mini-secvențe larg → mediu → detaliu, tăiate pe mișcare, cât încape în `budget` secunde pe timeline.
     Reguli (cererea utilizatorului): niciodată două cadre la rând cu același subiect și aceeași mărime (sau din același
@@ -668,6 +669,9 @@ def scene_plan(moment: str, clips: List, visuals: Dict[str, Visual], curves: Dic
         else:
             desired = [sh for s in subs for sh in sorted(taken.get(s, []), key=lambda sh: (
                 SHOT_ORDER.get(sh.visual.shot, 1), sh.clip.record_sec))]
+            if size_flow:                            # v8.8.0: tiparul de mărimi din rețetă
+                import reteta
+                desired = reteta.follow_sizes(desired, lambda sh: sh.visual.shot, size_flow)
         good, bad = order_shots(desired, plan.shots[-1] if plan.shots else None, thumbs, corr, jump_threshold)
         plan.shots += good
         out_of_v1 += bad

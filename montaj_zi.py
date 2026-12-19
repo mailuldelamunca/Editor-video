@@ -267,7 +267,13 @@ def build_day_highlight(base, options, analysis: dict, visuals: Dict[str, object
         n_p = sum(1 for it in rest[z] if _is_prop(visuals.get(it.media.path))) if limit else 0
         return len(rest[z]) - n_p + min(PROPS_PER_MOMENT, n_p)
 
-    counts = allot(body, [math.sqrt(usable(z)) for z in live], [usable(z) for z in live], need)
+    how = [math.sqrt(usable(z)) for z in live]
+    if options.highlight_recipe:                  # v8.8.0: cota momentelor din rețeta Highlights (bifă)
+        import reteta
+        got = reteta.weights(options.highlight_recipe, names, dict(zip(names, how)))
+        how = [got[n] for n in names]
+        plan.notes.append("Rețeta Highlights aplicată: cotele momentelor din filmele de referință.")
+    counts = allot(body, how, [usable(z) for z in live], need)
 
     slots = slots[:len(opening) + sum(counts) + len(closing)]       # clipuri puține: filmul se oprește, nu lăsăm goluri
     if not slots:

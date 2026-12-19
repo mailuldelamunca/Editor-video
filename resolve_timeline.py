@@ -114,7 +114,8 @@ class TimelineOptions:
     highlight_single_track: bool = False  # v7.7: Highlights pe o singură pistă video (momentele TOT: camerele una sub alta)
     best_single_track: bool = False       # v7.7: la fel pentru Best Moment
     # v8.4.0: Highlights pe muzică (analiza + montajul pe beat: montaj_beat.py / muzica_beats.py). () = ca până acum
-    highlight_music: Tuple[str, ...] = ()           # melodia (fișier audio, rămâne pe disc); se folosește prima
+    highlight_music: Tuple[str, ...] = ()           # v8.8.0: cel mult 4 melodii, în ordine (fișiere, rămân pe disc)
+    highlight_recipe: Optional[dict] = None         # v8.8.0: rețeta de secvențe (bifă, implicit fără); doar pe muzică
     highlight_music_length: bool = True             # durata = melodia (altfel `highlight_total_seconds`, cu fade-out)
     highlight_duck_db: float = -24.0                # cât coboară muzica sub un Speech (0 = deloc)
     highlight_beats: Optional[Dict[str, int]] = None  # beat-uri pe plan pe secțiune (învățat din referințe); None = implicit
@@ -2460,14 +2461,15 @@ def _with_music(builder, base, options, log, extra, music, use_length, total_fie
     scurte decât cele ale lui `builder`, așa că se cer atâtea clipuri cât să ajungă până la sfârșitul melodiei."""
     import montaj_beat
     import muzica_beats
-    analysis = muzica_beats.analyze(music[0], FFMPEG_BIN)
+    analysis = muzica_beats.playlist(music, None if use_length else getattr(options, total_field), FFMPEG_BIN)
     given = getattr(options, total_field)
     want = analysis["duration"] if use_length else (given or analysis["duration"])
     speeches = montaj_beat.load_speeches(options.highlight_speeches, base.items)
     target, result = want, None
     for k in range(4):
         inner = replace(options, highlight_music=(), best_music=(), **{total_field: target})
-        result = montaj_beat.apply_music_to_plan(builder(base, inner, log, extra), options, analysis,
+        result = montaj_beat.apply_music_to_plan(builder(base, inner, log, extra),
+                                                 replace(options, highlight_music=tuple(music)), analysis,
                                                  (lambda m: None) if k < 3 else log, speeches=speeches, music=music[0],
                                                  use_length=use_length, total=given)
         covered = getattr(result, "music_covered", want)
@@ -2497,7 +2499,9 @@ def build_highlight_plan(
         import montaj_zi
         import muzica_beats
         music = options.highlight_music[0]
-        analysis = muzica_beats.analyze(music, FFMPEG_BIN)
+        analysis = muzica_beats.playlist(options.highlight_music,
+                                         None if options.highlight_music_length else options.highlight_total_seconds,
+                                         FFMPEG_BIN)
         visuals = montaj_zi.cached_visuals([it.media.path for it in base.items if it.kind == "video"])
         return montaj_zi.build_day_highlight(base, options, analysis, visuals,
                                              montaj_beat.load_speeches(options.highlight_speeches, base.items), extra, log,

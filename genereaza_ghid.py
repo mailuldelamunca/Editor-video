@@ -8,7 +8,7 @@ import sys
 from PyQt6.QtCore import QMarginsF
 from PyQt6.QtGui import QFont, QGuiApplication, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 
-VERSIUNE = "8.6.0"
+VERSIUNE = "8.8.0"
 NUME = f"Ghid_Utilizare_OrganizareMedia_v{VERSIUNE}.pdf"
 
 STIL = """
@@ -102,7 +102,8 @@ doar Highlights / Best Moment.</p>
 <h3>Cum faci un Highlights pe muzică</h3>
 <ol>
 <li>Bifează „Creează și acest timeline” și dă-i un nume.</li>
-<li>Apasă <b>„🎵 Muzica …”</b> și alege melodia. „Durata = melodia” face filmul cât ea; altfel pui durata dorită.</li>
+<li>Apasă <b>„🎵 Muzica (max 4) …”</b> și pune melodiile în ordinea dorită. „Durata = melodia” face filmul cât ele; altfel fiecare primește o parte egală din durata cerută și se încheie pe început de măsură.</li>
+<li>Opțional: <b>„Aplică rețeta de secvențe Highlights”</b> (debifată) ia cota momentelor din filmele de referință.</li>
 <li>Apasă <b>„🎤 Speech-uri …”</b> și bifează frazele (discursuri, jurăminte). Frazele apar după ce ai generat o dată Filmul Principal (atunci se face transcrierea).</li>
 <li>Apasă <b>„3. Timeline în DaVinci Resolve”</b>.</li>
 </ol>
@@ -144,6 +145,16 @@ fără cadre asemănătoare la rând, cu racord pe mișcare.</li>
 <li>Slow-Mo se pune doar pe clipuri filmate la 50p sau mai mult; sunetul lor stă dezactivat.</li>
 </ol>
 <p>Dacă materialul bun nu ajunge pentru 25 de minute, filmul iese mai scurt și raportul o spune.</p>
+<h3>Ordine, reacții și muzică (8.8.0)</h3>
+<ul>
+<li><b>Restaurant și Petrecere</b> rămân în ordinea filmării; după un anunț din transcriere (dansul nașilor / miresei, tort,
+buchet) nimic nu e mutat înaintea lui.</li>
+<li><b>Biserica:</b> reacțiile vin din ±20 s, apoi cel mult ±60 s în aceeași parte a slujbei; altfel imaginea rămâne pe vorbitor.</li>
+<li><b>„🎶 Muzică pe momente …”:</b> folderul cu muzica ta licențiată; la Pregătiri, First Look și Ședința foto alegi o melodie
+sau „automat din folder, fără repetiții”. Pune cel puțin câte o melodie pentru fiecare moment.</li>
+<li><b>„Aplică rețeta de secvențe Long Film”</b> (debifată): cât primește fiecare moment, tiparul larg / mediu / detaliu și
+alternanța Mireasă ↔ Mire din filmele de referință. Lasă-o debifată dacă nunta nu e filmată în stilul lor.</li>
+</ul>
 
 <h2>Antrenarea din filme de referință (tab-ul 05 🎓 Antrenare)</h2>
 <p>Programul învață ritmul, ordinea și tăieturile din filme montate de tine. Nu învață culoarea imaginii.</p>

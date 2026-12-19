@@ -15,6 +15,17 @@ De lămurit înainte:
 - Mărimea pachetului offline și condițiile de redistribuire (FFmpeg, Ollama, modelele).
 - DaVinci Resolve Studio nu se poate include: rămâne instalat de utilizator.
 
+## v8.9.0 — cerut: reguli din cursul de montaj (bifă separată, debifată implicit)
+- [ ] Hook 15–30 s; valuri emoționale; chirurgia muzicii (Refren 1 → ultimul Refren, tăietura audio decalată față de video).
+- [ ] Rezervor WOW pe V2; construcție în spirală; filtru anti-horă pe muzică.
+
+## v8.8.0 — de verificat
+- [ ] În Resolve: lista de 4 melodii, rețeta Highlights, muzica pe moment cu rețeta bifată.
+- [ ] Anunțurile de la petrecere pe o nuntă în care chiar se aud.
+
+## v8.8.0 — de făcut mai târziu
+- [ ] Rețetă personalizată scrisă ca text (aceleași chei ca `reteta_long_film.json`, vezi `reteta.py`).
+
 ## v8.7.0 (2026-12-19) — de verificat
 - [ ] Lavaliera 02: în `02_Film_Principal_30min_profil_124943` (proiect `TEST_Film_v87`) Resolve n-a pus o bucată din `20260719_2000_0148_32Float.wav`, la 631,4 s pe timeline (~10:31). De ascultat acolo și de găsit cauza (lot respins de `AppendToTimeline`, apoi respinsă și singură).
 - [ ] De ce Resolve respinge tot lotul de 40 de clipuri care conține acea bucată.
@@ -22,7 +33,7 @@ De lămurit înainte:
 - [ ] „Învață din montajul meu” de încercat pe un timeline editat de utilizator.
 
 ## v8.6.0 (2026-12-18) — stabil Highlights
-Gata: regia vizuală, antrenarea din referințe, Highlights pe beat, Speech-uri cu lip-sync și J/L-Cut, ducking −24 dB fără pompaj sub 3 s, egalizare Speech −20 LUFS, Mute pe restul pistelor, maxim 3 decoruri pe moment. Manual: `Ghid_Utilizare_OrganizareMedia_v8.6.0.pdf`.
+Gata: regia vizuală, antrenarea din referințe, Highlights pe beat, Speech-uri cu lip-sync și J/L-Cut, ducking −24 dB fără pompaj sub 3 s, egalizare Speech −20 LUFS, Mute pe restul pistelor, maxim 3 decoruri pe moment. Manual actual: `Ghid_Utilizare_OrganizareMedia_v8.8.0.pdf`.
 
 De făcut / de verificat:
 - [ ] În testul din Resolve 3 clipuri video au ieșit mai scurte decât planul (ex. `C0962.MP4`, 19 cadre în loc de 43) și 3 n-au fost legate (Link). Cauza necăutată.
